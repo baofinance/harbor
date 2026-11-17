@@ -44,7 +44,7 @@ gas_reports = [
   "Genesis_v1",
   "Minter_v4",
   "PeggedToken_v1",
-  "ReservePool_v1",
+  "ReservePool_v2",
   "StabilityPoolManager_v3",
   "StabilityPool_v3",
   "TokenDistributor_v1",

@@ -72,7 +72,7 @@ src/minter/PeggedToken_v1.sol:PeggedToken_v1
 | balanceOf                  |   2606 | 2.606e+03 |
 | burnFrom                   |  23778 | 2.378e+04 |
 | decimals                   |    288 | 2.880e+02 |
-| fairValue                  |  50654 | 5.065e+04 |
+| fairValue                  |  69553 | 6.955e+04 |
 | fairValueWithCallerPrice   |  46450 | 4.645e+04 |
 | initialize                 | 163733 | 1.637e+05 |
 | initializeMarkets          | 141320 | 1.413e+05 |
@@ -86,7 +86,7 @@ src/minter/PeggedToken_v1.sol:PeggedToken_v1
 | permit                     |  57392 | 5.739e+04 |
 | previewRedeemForCollateral |  58338 | 5.834e+04 |
 | proxiableUUID              |    352 | 3.520e+02 |
-| redeemForCollateral        | 340837 | 3.408e+05 |
+| redeemForCollateral        | 356672 | 3.567e+05 |
 | setMarketMinting           |   9541 | 9.541e+03 |
 | supportsInterface          |    882 | 8.820e+02 |
 | symbol                     |   3251 | 3.251e+03 |
@@ -95,6 +95,20 @@ src/minter/PeggedToken_v1.sol:PeggedToken_v1
 | transferFrom               |  35700 | 3.570e+04 |
 | transferOwnership          |   7877 | 7.877e+03 |
 | upgradeToAndCall           |  11051 | 1.105e+04 |
+
+src/minter/ReservePool_v2.sol:ReservePool_v2
+| function name     |   max |   display |
+|-------------------|-------|-----------|
+| REQUESTER_ROLE    |   239 | 2.390e+02 |
+| grantRoles        | 28621 | 2.862e+04 |
+| hasAllRoles       |  2636 | 2.636e+03 |
+| hasAnyRole        |  2591 | 2.591e+03 |
+| initialize        | 71778 | 7.178e+04 |
+| owner             |  4566 | 4.566e+03 |
+| requestBonus      | 39228 | 3.923e+04 |
+| supportsInterface |   897 | 8.970e+02 |
+| sweep             |  2821 | 2.821e+03 |
+| transferOwnership |  7855 | 7.855e+03 |
 
 src/minter/StabilityPoolManager_v3.sol:StabilityPoolManager_v3
 | function name            |    max |   display |

@@ -437,9 +437,10 @@ markets: market $i$'s part is $x\, m_i / \sum m$. Each part is redeemed at its m
 market's price and through its schedule, and paid in its wrapped collateral (§5.3). Every market then
 gives up the same fraction $x / \sum m$ of its anchor tokens, and of what backs them. Each
 $\min(C_i, m_i)$ and each $m_i$ is scaled by $1 - x / \sum m$, so the fair value is where it was. Each
-market rounds its part in the protocol's favor (A5), so a redemption never lowers the fair value, and
-may raise it by a wei. **Every holder is therefore paid the same fair value, whatever the order in
-which holders redeem** (R3).
+market rounds its part in the protocol's favor (A5), which can raise the fair value by a wei. The
+split rounds each part to a whole wei, which can leave a market priced below the others a wei more of
+the count, and lower the fair value by a wei. **Every holder is therefore paid the same fair value, to
+a wei, whatever the order in which holders redeem** (R3).
 Redeeming first gains nothing, so there is no run.
 
 **Nothing moves between markets.** Each market pays its part from its own collateral, at its own
@@ -2459,7 +2460,7 @@ C1 and C2 are scoped to configuration, not upgrade — see §7.5 and §9.10.
 |---|---|---|
 | **R1** | The anchor token keeps each listed market's minted count, and the counts sum to its total supply. | By construction — every mint and burn is made by a listed market and moves that market's count by its amount, and a burn beyond a market's count reverts; the counts a deployed token starts from are checked against its supply |
 | **R2** | A redemption through the anchor token is split over the listed markets by minted count: the parts sum to the amount, each is within a wei of its market's exact share, and none exceeds its market's count. | By construction |
-| **R3** | A redemption through the anchor token never lowers the anchor's fair value, whatever the order of redemptions: each market's part takes no more than its share of what backs that market's anchor tokens. | By construction, given R2 and A5; fuzz-tested across orders of redemption |
+| **R3** | A redemption through the anchor token never lowers the anchor's fair value by more than a wei, whatever the order of redemptions: each market's part takes no more than its share of what backs that market's anchor tokens. The wei is the split's rounding (R2): a part floored a wei short of its share at a market priced below the others leaves that market a wei more of the count. | By construction, given R2 and A5; fuzz-tested across depths of a depeg, amounts and orders of redemption |
 | **R4** | A market's anchor is redeemed for a fee only through the anchor token. The zero-fee redeem stays per market, for the owner and the zero-fee role. | By check — a market's fee-paying redeem accepts no other caller |
 | **R5** | No fee-paying anchor mint is served while the anchor's fair value is below 1. The zero-fee anchor mint is not judged. | By check — read at the middle price of every market of the anchor; the fee-capped mint takes nothing |
 | **R6** | A redemption through the anchor token is all or nothing. It reverts if a market it reaches cannot price its part, if a market would pay less than its minimum, or if no market would pay anything. A part its market would pay nothing for is burned for nothing while another part is paid. | By construction — the parts are redeemed in one transaction |
@@ -2879,8 +2880,8 @@ whoever holds last.
 **Why it fails.** No holder can choose the market. A market's anchor is redeemed for a fee only
 through the anchor token (R4), and the token splits every redemption over the markets by minted
 count, each part paid at its own market's price (§5.3). So every redemption takes the same fraction
-from every market and leaves the fair value where it was (R3): the first holder out and the last are
-paid the same. Minting at face to redeem at the fair value is closed too: a fee-paying anchor mint is
+from every market and leaves the fair value where it was, to a wei (R3): the first holder out and the
+last are paid the same. Minting at face to redeem at the fair value is closed too: a fee-paying anchor mint is
 refused while the fair value is below 1 (R5), and while it is 1 a redemption pays 1.
 
 **Residual risk.** Four routes still pay someone other than the fair value, and none is open to a
