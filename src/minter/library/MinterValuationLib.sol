@@ -4,7 +4,11 @@ pragma solidity 0.8.30;
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
+import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
+
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {ConfigIncentiveLib} from "@harbor/minter/library/ConfigIncentiveLib.sol";
+import {Config_v2} from "@harbor/minter/library/Config_v2.sol";
 
 /// @title MinterValuationLib
 /// @author rootminus0x1
@@ -16,8 +20,10 @@ import {ConfigIncentiveLib} from "@harbor/minter/library/ConfigIncentiveLib.sol"
 ///      Being internal it saves the Minter nothing in size, and it is not meant to - see `MinterAdjustments_v1`
 ///      for the code that actually leaves.
 ///
-///      Everything here is `pure`: state and immutables belong to the caller, which resolves them and passes
-///      primitives in. That is what lets the same code serve a contract and a `DELEGATECALL` library.
+///      Nothing here reaches the caller's storage or immutables by itself: the caller resolves them and passes them
+///      in, as values or as the storage that holds them. A view here reads only a contract it is given the address
+///      of, and `address(this)` is the Minter's, in the Minter and in a library it reaches by `DELEGATECALL`. That
+///      is what lets the same code serve a contract and a `DELEGATECALL` library.
 library MinterValuationLib {
     /// @notice The smallest pegged price the protocol can report: one wei of the 1e18-scaled price.
     /// @dev The operations price the pegged at 1e36 while `peggedTokenPrice()` reports it at 1e18, so a price
@@ -31,6 +37,36 @@ library MinterValuationLib {
     /// depressed price, which is the intended behaviour. Only a mint in the range the protocol has no way to
     /// describe reverts.
     uint256 internal constant MIN_REPORTABLE_PEGGED_PRICE_E36 = 1 ether;
+
+    /// @notice The most leverage a market sells, 1e18-scaled: the Minter's `MAX_LEVERAGE_RATIO()`.
+    /// @dev `K = 100` puts the floor at `K/(K-1)` = 1.0101. The cap refuses on every route, so no token is ever
+    /// sold carrying more than `K`.
+    uint256 internal constant MAX_LEVERAGE_RATIO = 100 ether;
+
+    /// @notice The min CR: the Minter's `MINIMUM_COLLATERAL_RATIO()`.
+    /// @dev `K/(K-1)` rounded UP to its 1e18 scale - the one place the two figures are related, so they cannot
+    /// disagree. Up, because this is the floor that enforces the cap: a market at or above it holds a residual of
+    /// at least `n/(K-1)` for a pegged supply `n`, so no leveraged token is sold carrying more than `K`. Rounded
+    /// down, a market standing in the last unit below the exact `K/(K-1)` would be sold a little more.
+    uint256 internal constant MINIMUM_COLLATERAL_RATIO =
+        (MAX_LEVERAGE_RATIO * 1 ether + (MAX_LEVERAGE_RATIO - 1 ether) - 1) / (MAX_LEVERAGE_RATIO - 1 ether);
+
+    /// @notice The Minter's three tokens: its immutables, which a library it reaches by `DELEGATECALL` cannot read.
+    /// @dev Passed by memory reference, so it costs one stack slot.
+    struct Tokens {
+        address wrappedCollateral;
+        address pegged;
+        address leveraged;
+    }
+
+    /// @notice One reading of the oracle: the band the collateral price lies in, in pegged tokens per collateral
+    /// token, and the band the wrapped-to-underlying rate lies in.
+    struct OracleReading {
+        uint256 minPrice;
+        uint256 maxPrice;
+        uint256 minRate;
+        uint256 maxRate;
+    }
 
     /// @notice The state a valuation is computed against, gathered once by the caller.
     /// @dev Passed by memory reference, so it costs one stack slot however many fields it carries — which is what
@@ -107,15 +143,15 @@ library MinterValuationLib {
     /// @param backing The collateral backing before the mint.
     /// @param price The collateral price the mint is valued at.
     /// @param peggedTokenBalance_ The pegged supply.
-    /// @param leveragedTokenBalance The leveraged supply before the mint.
+    /// @param leveragedTokenBalance_ The leveraged supply before the mint.
     function leveragedForCollateral(
         uint256 collateralAdded,
         uint256 backing,
         uint256 price,
         uint256 peggedTokenBalance_,
-        uint256 leveragedTokenBalance
+        uint256 leveragedTokenBalance_
     ) internal pure returns (uint256 leveragedMinted) {
-        if (leveragedTokenBalance > 0) {
+        if (leveragedTokenBalance_ > 0) {
             (uint256 collateralValueE36, uint256 peggedValueE36) = tokenValuesE36(peggedTokenBalance_, backing, price);
             if (collateralValueE36 > peggedValueE36) {
                 // `collateralAdded x price x supply / residual`, floored, without forming a product of three: the value
@@ -125,8 +161,8 @@ library MinterValuationLib {
                 uint256 wholeResiduals = Math.mulDiv(collateralAdded, price, residualE36);
                 uint256 remainderE36 = mulmod(collateralAdded, price, residualE36);
                 leveragedMinted =
-                    wholeResiduals * leveragedTokenBalance +
-                    Math.mulDiv(remainderE36, leveragedTokenBalance, residualE36);
+                    wholeResiduals * leveragedTokenBalance_ +
+                    Math.mulDiv(remainderE36, leveragedTokenBalance_, residualE36);
             }
         } else if (collateralAdded > 0) {
             uint256 postDepositValueE36 = (backing + collateralAdded) * price;
@@ -367,5 +403,133 @@ library MinterValuationLib {
             forCollateral = Math.mulDiv(collateralLeg, redeemable, peggedAskedFor);
             forLeveraged = redeemable - forCollateral;
         }
+    }
+
+    /// @notice The amount a redemption takes: the amount offered, capped at the amount the Minter manages.
+    /// @param amountIn The amount offered.
+    /// @param tokenBalance_ The amount of the token the Minter manages.
+    function redeemableQuiet(uint256 amountIn, uint256 tokenBalance_) internal pure returns (uint256 amountOut) {
+        amountOut = Math.min(amountIn, tokenBalance_);
+    }
+
+    // the market's counts
+    // -------------------
+
+    /// @notice The pegged tokens the calling Minter has minted, less those burned through it: the pegged token's
+    /// count of them.
+    /// @param peggedToken The Minter's pegged token.
+    function peggedTokenBalance(address peggedToken) internal view returns (uint256 peggedTokenBalance_) {
+        peggedTokenBalance_ = IPeggedToken_v1(peggedToken).mintedBy(address(this));
+    }
+
+    /// @notice The leveraged tokens the Minter manages: the whole supply, since only the Minter mints them.
+    /// @param leveragedToken The Minter's leveraged token.
+    function leveragedTokenBalance(address leveragedToken) internal view returns (uint256) {
+        return IERC20(leveragedToken).totalSupply();
+    }
+
+    // reading the oracle
+    // ------------------
+
+    /// @notice Reads the oracle - once per entry point, so every edge an operation uses comes from the same moment.
+    /// @dev Which edge each operation reads is decided at its call site, by one rule: whoever chooses to trade pays
+    /// the width of the bands, so every mint and redeem reads the edges that pay its caller less -
+    ///
+    /// | operation        | price | rate converting wrapped |
+    /// |------------------|-------|-------------------------|
+    /// | mint pegged      | min   | min                     |
+    /// | redeem pegged    | max   | max                     |
+    /// | mint leveraged   | max   | min                     |
+    /// | redeem leveraged | min   | max                     |
+    ///
+    /// - on the fee-paying and the free routes alike, and every dry run reads what its call reads. The one exception
+    /// is the rebalance: the stability pool redeems there as the market's backstop, not by choice, so the Minter's
+    /// `_freeRedeemAmounts` pays it at the middle of both bands. The market's own measures - the collateral ratio,
+    /// the token prices, the incentive bands, the leverage cap and the rebalance sizing - read the middle of the
+    /// price band, and the backing is the record, compared against the holding at the min rate (the Minter's
+    /// `_requireRecordIsCovered`).
+    ///
+    /// The readings are taken as the oracle gives them. It reverts when it cannot answer, and a zero it returns is
+    /// data, passed on like any other value.
+    /// @param priceOracle The Minter's price oracle.
+    function readOracle(address priceOracle) internal view returns (OracleReading memory reading) {
+        (reading.minPrice, reading.maxPrice, reading.minRate, reading.maxRate) = IWrappedPriceOracle(priceOracle)
+            .latestAnswer();
+    }
+
+    /// @notice The middle of the collateral price band: the average of its two edges, rounded half up.
+    function midPrice(OracleReading memory reading) internal pure returns (uint256 price) {
+        price = (reading.minPrice + reading.maxPrice + 1) / 2;
+    }
+
+    // the rules the market is judged by
+    // ---------------------------------
+
+    /// @notice Whether leverage may be sold against a market state, and the collateral ratio it was judged at.
+    /// @dev THE RULE, in one place. A leveraged token is a claim on the residual, whose sensitivity to the
+    /// collateral price is `CR/(CR-1)`, so a cap `K` on the leverage sold is a minimum `K/(K-1)` on the ratio at
+    /// which any is sold: the min CR. Judged against the backing the caller passes - never storage the caller may
+    /// have part-updated - which is the snapshot it priced its amounts from: every leveraged mint is judged before
+    /// the trade, on the market its price is taken from - the retail mint, the conversion, and the zero-fee mint
+    /// where leveraged tokens exist. Always at the middle of the price band, whatever edge the caller's amounts are
+    /// priced at: the ratio is computed exactly as `collateralRatio()` computes it, so a retail caller that
+    /// `leveragedMintable()` let through is not turned away here. The dry runs judge by it too, so no forecast shows
+    /// a mint its call reverts.
+    ///
+    /// One mint is judged on the market it leaves instead - the caller passing the snapshot with its deposit
+    /// credited: the zero-fee mint of a market's first leveraged tokens, where no holder exists to be diluted and
+    /// there is no price to get wrong. A market with no pegged and no collateral reads a ratio of exactly one, below
+    /// the min CR, so a retail mint cannot open it; a genesis does, by that mint. Through the retail mint or the
+    /// conversion a market's first leveraged tokens are judged before the trade like any others.
+    function leveragedMintable(
+        uint256 backing,
+        OracleReading memory reading,
+        uint256 peggedTokenBalance_
+    ) internal pure returns (bool mintable, uint256 collateralRatio_) {
+        collateralRatio_ = collateralRatio(backing, midPrice(reading), peggedTokenBalance_);
+        mintable = collateralRatio_ >= MINIMUM_COLLATERAL_RATIO;
+    }
+
+    /// @notice Whether a retail pegged mint may start from a market state, and the collateral ratio it was judged at.
+    /// @dev A pegged mint lowers the collateral ratio, so from at or below the min CR it could only leave the market
+    /// below it: it needs the market above. Judged at the middle price, as `collateralRatio()` computes it; the walk
+    /// then cuts the mint where the ratio reaches the min CR. The incentive config may forbid minting higher up; it
+    /// cannot allow it lower.
+    function peggedMintable(
+        uint256 backing,
+        OracleReading memory reading,
+        uint256 peggedTokenBalance_
+    ) internal pure returns (bool mintable, uint256 collateralRatio_) {
+        collateralRatio_ = collateralRatio(backing, midPrice(reading), peggedTokenBalance_);
+        mintable = collateralRatio_ > MINIMUM_COLLATERAL_RATIO;
+    }
+
+    /// @notice The incentive ratio of the band the market sits in now, judged at the middle of the price band as
+    /// every measure of the market is.
+    /// @dev On a bound, an action that raises the ratio - redeeming pegged, minting leveraged - is priced in the band
+    /// above, where its walk starts, and one that lowers it in the band below: each reports the band it trades in. A
+    /// dry run that uses nothing reports this same figure, from its own reading.
+    /// @param incentiveConfig The Minter's incentive config, one entry per action.
+    /// @param action The action, a `Config_v2` action index.
+    /// @param backing The recorded backing.
+    /// @param reading The caller's reading of the oracle.
+    /// @param peggedTokenBalance_ The pegged tokens the Minter has minted.
+    function lookupIncentiveRatio(
+        ConfigIncentiveLib.ActionIncentive[4] storage incentiveConfig,
+        uint action, // solhint-disable-line explicit-types
+        uint256 backing,
+        OracleReading memory reading,
+        uint256 peggedTokenBalance_
+    ) internal view returns (int256 incentiveRatio) {
+        ConfigIncentiveLib.ActionIncentive memory config_ = incentiveConfig[action];
+        // solhint-disable-next-line explicit-types
+        uint band = findBand(
+            config_,
+            backing,
+            midPrice(reading),
+            peggedTokenBalance_,
+            action == Config_v2.REDEEM_PEGGED || action == Config_v2.MINT_LEVERAGED
+        );
+        incentiveRatio = ConfigIncentiveLib._incentiveRatio(config_, band);
     }
 }

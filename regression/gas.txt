@@ -17,7 +17,7 @@ src/minter/Minter_v3.sol:Minter_v3
 | donateWrappedCollateral                          |  82080 | 8.208e+04 |
 | feeReceiver                                      |   2442 | 2.442e+03 |
 | freeMintLeveragedToken                           | 154004 | 1.540e+05 |
-| freeMintPeggedToken                              | 171832 | 1.718e+05 |
+| freeMintPeggedToken                              | 175118 | 1.751e+05 |
 | freeRedeemDryRun                                 |  36186 | 3.619e+04 |
 | freeRedeemLeveragedToken                         |  91972 | 9.197e+04 |
 | freeRedeemPeggedToken                            | 117356 | 1.174e+05 |
@@ -34,8 +34,8 @@ src/minter/Minter_v3.sol:Minter_v3
 | mintLeveragedToken                               | 187898 | 1.879e+05 |
 | mintLeveragedTokenDryRun                         |  79879 | 7.988e+04 |
 | mintLeveragedTokenIncentiveRatio                 |  31132 | 3.113e+04 |
-| mintPeggedToken(uint256,address,uint256)         | 181547 | 1.815e+05 |
-| mintPeggedToken(uint256,address,uint256,uint256) | 156823 | 1.568e+05 |
+| mintPeggedToken(uint256,address,uint256)         | 185002 | 1.850e+05 |
+| mintPeggedToken(uint256,address,uint256,uint256) | 160109 | 1.601e+05 |
 | mintPeggedTokenDryRun(uint256)                   |  82453 | 8.245e+04 |
 | mintPeggedTokenDryRun(uint256,uint256)           |  61942 | 6.194e+04 |
 | mintPeggedTokenIncentiveRatio                    |  30026 | 3.003e+04 |
@@ -49,19 +49,19 @@ src/minter/Minter_v3.sol:Minter_v3
 | redeemLeveragedTokenDryRun                       |  70788 | 7.079e+04 |
 | redeemLeveragedTokenIncentiveRatio               |  29106 | 2.911e+04 |
 | redeemPeggedForCollateralRatio                   |  26718 | 2.672e+04 |
-| redeemPeggedToken                                | 182152 | 1.822e+05 |
+| redeemPeggedToken                                | 185403 | 1.854e+05 |
 | redeemPeggedTokenDryRun                          |  66402 | 6.640e+04 |
 | redeemPeggedTokenIncentiveRatio                  |  30153 | 3.015e+04 |
 | reservePool                                      |   2411 | 2.411e+03 |
 | revokeRoles                                      |   9456 | 9.456e+03 |
 | supportsInterface                                |    943 | 9.430e+02 |
-| sweep                                            |  42391 | 4.239e+04 |
+| sweep                                            |  40396 | 4.040e+04 |
 | transferOwnership                                |   7855 | 7.855e+03 |
 | updateConfig                                     | 297200 | 2.972e+05 |
 | updateFeeReceiver                                |  28634 | 2.863e+04 |
 | updatePriceOracle                                |  28598 | 2.860e+04 |
 | updateReservePool                                |  28592 | 2.859e+04 |
-| upgradeToAndCall                                 |  11034 | 1.103e+04 |
+| upgradeToAndCall                                 |  11056 | 1.106e+04 |
 
 src/minter/StabilityPoolManager_v2.sol:StabilityPoolManager_v2
 | function name            |    max |   display |
@@ -81,7 +81,7 @@ src/minter/StabilityPoolManager_v2.sol:StabilityPoolManager_v2
 | initialize               |  94276 | 9.428e+04 |
 | owner                    |   4633 | 4.633e+03 |
 | proxiableUUID            |    375 | 3.750e+02 |
-| rebalance                | 952560 | 9.526e+05 |
+| rebalance                | 956136 | 9.561e+05 |
 | rebalanceBountyCeiling   |   2346 | 2.346e+03 |
 | rebalanceBountyRatio     |   2399 | 2.399e+03 |
 | rebalanceCutRatio        |   2348 | 2.348e+03 |
@@ -95,7 +95,7 @@ src/minter/StabilityPoolManager_v2.sol:StabilityPoolManager_v2
 | updateHarvestConfig      |  72914 | 7.291e+04 |
 | updateRebalanceConfig    |  72875 | 7.288e+04 |
 | updateRebalanceThreshold |  27914 | 2.791e+04 |
-| upgradeToAndCall         |  11012 | 1.101e+04 |
+| upgradeToAndCall         |  11056 | 1.106e+04 |
 | yieldVault               |   4875 | 4.875e+03 |
 | yieldVaultCount          |   2458 | 2.458e+03 |
 
@@ -142,7 +142,7 @@ src/minter/StabilityPool_v3.sol:StabilityPool_v3
 | registerRewardToken           |  75166 | 7.517e+04 |
 | requestWithdrawal             |  74395 | 7.440e+04 |
 | rewardData                    |   5003 | 5.003e+03 |
-| sweep                         |  49771 | 4.977e+04 |
+| sweep                         |  49749 | 4.975e+04 |
 | symbol                        |    577 | 5.770e+02 |
 | totalAssetSupply              |   2423 | 2.423e+03 |
 | totalAssetSupplyHistory       |   4884 | 4.884e+03 |
@@ -153,7 +153,7 @@ src/minter/StabilityPool_v3.sol:StabilityPool_v3
 | unregisterRewardToken         |  93685 | 9.368e+04 |
 | updateEarlyWithdrawalFeeRatio |  10846 | 1.085e+04 |
 | updateFeeReceiver             |  28049 | 2.805e+04 |
-| withdraw                      | 302630 | 3.026e+05 |
+| withdraw                      | 302586 | 3.026e+05 |
 | withdrawalFeeFreeAmount       |  16619 | 1.662e+04 |
 | withdrawalRequest             |   2791 | 2.791e+03 |
 | withdrawalWindow              |    375 | 3.750e+02 |

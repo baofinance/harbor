@@ -23,7 +23,6 @@ import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IMintable} from "@bao/interfaces/IMintable.sol";
 import {IBurnableFrom} from "@bao/interfaces/IBurnableFrom.sol";
 
-import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {IReservePool} from "@harbor/interfaces/IReservePool.sol";
 
 import {ConfigIncentiveLib} from "@harbor/minter/library/ConfigIncentiveLib.sol";
@@ -31,6 +30,7 @@ import {Config_v2} from "@harbor/minter/library/Config_v2.sol";
 import {MinterAdjustments_v1} from "@harbor/minter/library/MinterAdjustments_v1.sol";
 import {MinterValuationLib} from "@harbor/minter/library/MinterValuationLib.sol";
 import {MinterBacking_v1} from "@harbor/minter/library/MinterBacking_v1.sol";
+import {MinterDryRuns_v1} from "@harbor/minter/library/MinterDryRuns_v1.sol";
 import {RebalanceSizing_v1} from "@harbor/minter/library/RebalanceSizing_v1.sol";
 
 /// @title Harbor Minter
@@ -141,17 +141,12 @@ contract Minter_v4 is
     address public immutable LEVERAGED_TOKEN;
 
     /// @inheritdoc IMinter_v4
-    /// @dev `K = 100` puts the floor at `K/(K-1)` = 1.0101. The cap refuses on every route, so no token is ever
-    /// sold carrying more than `K`.
-    uint256 public constant override MAX_LEVERAGE_RATIO = 100 ether;
+    /// @dev Defined in `MinterValuationLib`, beside the rule that reads it.
+    uint256 public constant override MAX_LEVERAGE_RATIO = MinterValuationLib.MAX_LEVERAGE_RATIO;
 
     /// @inheritdoc IMinter_v4
-    /// @dev `K/(K-1)` rounded UP to its 1e18 scale - the one place the two figures are related, so they cannot
-    /// disagree. Up, because this is the floor that enforces the cap: a market at or above it holds a residual of
-    /// at least `n/(K-1)` for a pegged supply `n`, so no leveraged token is sold carrying more than `K`. Rounded
-    /// down, a market standing in the last unit below the exact `K/(K-1)` would be sold a little more.
-    uint256 public constant override MINIMUM_COLLATERAL_RATIO =
-        (MAX_LEVERAGE_RATIO * 1 ether + (MAX_LEVERAGE_RATIO - 1 ether) - 1) / (MAX_LEVERAGE_RATIO - 1 ether);
+    /// @dev Defined in `MinterValuationLib`, beside the rule that reads it.
+    uint256 public constant override MINIMUM_COLLATERAL_RATIO = MinterValuationLib.MINIMUM_COLLATERAL_RATIO;
 
     /////////////
     // Storage //
@@ -292,10 +287,10 @@ contract Minter_v4 is
     /// @inheritdoc IMinter_v4
     function collateralRatio() external view override returns (uint256 collateralRatio_) {
         MinterStorage storage $ = _getMinterStorage();
-        OracleReading memory reading = _readOracle($.priceOracle);
+        MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
         collateralRatio_ = MinterValuationLib.collateralRatio(
             $.underlyingCollateral,
-            _midPrice(reading),
+            MinterValuationLib.midPrice(reading),
             _peggedTokenBalance()
         );
     }
@@ -303,54 +298,20 @@ contract Minter_v4 is
     /// @inheritdoc IMinter_v4
     function leverageRatio() external view override returns (uint256 ratio) {
         MinterStorage storage $ = _getMinterStorage();
-        OracleReading memory reading = _readOracle($.priceOracle);
-        ratio = MinterValuationLib.leverageRatio(_peggedTokenBalance(), $.underlyingCollateral, _midPrice(reading));
+        MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
+        ratio = MinterValuationLib.leverageRatio(
+            _peggedTokenBalance(),
+            $.underlyingCollateral,
+            MinterValuationLib.midPrice(reading)
+        );
     }
 
     /// @inheritdoc IMinter_v4
     function leveragedMintable() external view override returns (bool mintable) {
         MinterStorage storage $ = _getMinterStorage();
-        OracleReading memory reading = _readOracle($.priceOracle);
-        (mintable, ) = _leveragedMintable($.underlyingCollateral, reading, _peggedTokenBalance());
-    }
-
-    /// @notice Whether leverage may be sold against a market state, and the collateral ratio it was judged at.
-    /// @dev THE RULE, in one place. A leveraged token is a claim on the residual, whose sensitivity to the
-    /// collateral price is `CR/(CR-1)`, so a cap `K` on the leverage sold is a minimum `K/(K-1)` on the ratio at
-    /// which any is sold: the min CR. Judged against the backing the caller passes - never storage the caller may
-    /// have part-updated - which is the snapshot it priced its amounts from: every leveraged mint is judged before
-    /// the trade, on the market its price is taken from - the retail mint, the conversion, and the zero-fee mint
-    /// where leveraged tokens exist. Always at the middle of the price band, whatever edge the caller's amounts are
-    /// priced at: the ratio is computed exactly as `collateralRatio()` computes it, so a retail caller that
-    /// `leveragedMintable()` let through is not turned away here. The dry runs judge by it too, so no forecast shows
-    /// a mint its call reverts.
-    ///
-    /// One mint is judged on the market it leaves instead - the caller passing the snapshot with its deposit
-    /// credited: the zero-fee mint of a market's first leveraged tokens, where no holder exists to be diluted and
-    /// there is no price to get wrong. A market with no pegged and no collateral reads a ratio of exactly one, below
-    /// the min CR, so a retail mint cannot open it; a genesis does, by that mint. Through the retail mint or the
-    /// conversion a market's first leveraged tokens are judged before the trade like any others.
-    function _leveragedMintable(
-        uint256 backing,
-        OracleReading memory reading,
-        uint256 peggedTokenBalance_
-    ) private pure returns (bool mintable, uint256 collateralRatio_) {
-        collateralRatio_ = MinterValuationLib.collateralRatio(backing, _midPrice(reading), peggedTokenBalance_);
-        mintable = collateralRatio_ >= MINIMUM_COLLATERAL_RATIO;
-    }
-
-    /// @notice Whether a retail pegged mint may start from a market state, and the collateral ratio it was judged at.
-    /// @dev A pegged mint lowers the collateral ratio, so from at or below the min CR it could only leave the market
-    /// below it: it needs the market above. Judged at the middle price, as `collateralRatio()` computes it; the walk
-    /// then cuts the mint where the ratio reaches the min CR. The incentive config may forbid minting higher up; it
-    /// cannot allow it lower.
-    function _peggedMintable(
-        uint256 backing,
-        OracleReading memory reading,
-        uint256 peggedTokenBalance_
-    ) private pure returns (bool mintable, uint256 collateralRatio_) {
-        collateralRatio_ = MinterValuationLib.collateralRatio(backing, _midPrice(reading), peggedTokenBalance_);
-        mintable = collateralRatio_ > MINIMUM_COLLATERAL_RATIO;
+        MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
+        // slither-disable-next-line unused-return only whether leverage is sold is reported
+        (mintable, ) = MinterValuationLib.leveragedMintable($.underlyingCollateral, reading, _peggedTokenBalance());
     }
 
     /// @dev The revert, at every point leveraged is minted - both retail mints, the zero-fee mint and the conversion
@@ -358,10 +319,14 @@ contract Minter_v4 is
     /// judged and the min CR, so a caller turned away knows by how much.
     function _requireLeveragedMintable(
         uint256 backing,
-        OracleReading memory reading,
+        MinterValuationLib.OracleReading memory reading,
         uint256 peggedTokenBalance_
     ) private pure {
-        (bool mintable, uint256 collateralRatio_) = _leveragedMintable(backing, reading, peggedTokenBalance_);
+        (bool mintable, uint256 collateralRatio_) = MinterValuationLib.leveragedMintable(
+            backing,
+            reading,
+            peggedTokenBalance_
+        );
         if (!mintable) {
             revert BelowMinimumCollateralRatio(collateralRatio_, MINIMUM_COLLATERAL_RATIO);
         }
@@ -370,12 +335,12 @@ contract Minter_v4 is
     /// @inheritdoc IMinter_v4
     function leveragedTokenPrice() external view override returns (uint256 nav) {
         MinterStorage storage $ = _getMinterStorage();
-        OracleReading memory reading = _readOracle($.priceOracle);
+        MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
         nav =
             MinterValuationLib.leveragedTokenPriceE36(
                 _peggedTokenBalance(),
                 $.underlyingCollateral,
-                _midPrice(reading),
+                MinterValuationLib.midPrice(reading),
                 _leveragedTokenBalance()
             ) / 1 ether;
     }
@@ -387,12 +352,12 @@ contract Minter_v4 is
         if (peggedTokenBalance_ == 0) {
             nav = 1 ether;
         } else {
-            OracleReading memory reading = _readOracle($.priceOracle);
+            MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
             // slither-disable-next-line unused-return only the pegged value is needed here
             (, uint256 peggedValueE36) = MinterValuationLib.tokenValuesE36(
                 peggedTokenBalance_,
                 $.underlyingCollateral,
-                _midPrice(reading)
+                MinterValuationLib.midPrice(reading)
             );
             nav = peggedValueE36 / peggedTokenBalance_;
         }
@@ -415,8 +380,8 @@ contract Minter_v4 is
         // lands on the target rather than short of it or past it.
         MinterStorage storage $ = _getMinterStorage();
         uint256 peggedTokenBalance_ = _peggedTokenBalance();
-        OracleReading memory reading = _readOracle($.priceOracle);
-        uint256 price = _midPrice(reading);
+        MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
+        uint256 price = MinterValuationLib.midPrice(reading);
         uint256 collateralTokenBalance_ = $.underlyingCollateral;
         (peggedForCollateral, peggedForLeveraged) = RebalanceSizing_v1.split(
             targetCollateralRatio,
@@ -434,47 +399,50 @@ contract Minter_v4 is
     // incentive ratios
     // ----------------
 
-    /// @dev The incentive ratio of the band the market sits in now, judged at the middle of the price band as every
-    /// measure of the market is. On a bound, an action that raises the ratio - redeeming pegged, minting leveraged - is
-    /// priced in the band above, where its walk starts, and one that lowers it in the band below: each reports the band
-    /// it trades in. A dry run that uses nothing reports this same figure, from its own reading.
+    /// @dev `MinterValuationLib.lookupIncentiveRatio` against this market's config, backing and count.
     function _lookupIncentiveRatio(
         uint action, // solhint-disable-line explicit-types
-        OracleReading memory reading
-    ) internal view returns (int256 incentiveRatio) {
+        MinterValuationLib.OracleReading memory reading
+    ) private view returns (int256 incentiveRatio) {
         MinterStorage storage $ = _getMinterStorage();
-        ConfigIncentiveLib.ActionIncentive memory config_ = $.incentiveConfig[action];
-        // solhint-disable-next-line explicit-types
-        uint band = MinterValuationLib.findBand(
-            config_,
+        incentiveRatio = MinterValuationLib.lookupIncentiveRatio(
+            $.incentiveConfig,
+            action,
             $.underlyingCollateral,
-            _midPrice(reading),
-            _peggedTokenBalance(),
-            action == Config_v2.REDEEM_PEGGED || action == Config_v2.MINT_LEVERAGED
+            reading,
+            _peggedTokenBalance()
         );
-        incentiveRatio = ConfigIncentiveLib._incentiveRatio(config_, band);
     }
 
     /// @inheritdoc IMinter_v4
     function mintPeggedTokenIncentiveRatio() external view override returns (int256 incentiveRatio) {
-        incentiveRatio = _lookupIncentiveRatio(Config_v2.MINT_PEGGED, _readOracle(_getMinterStorage().priceOracle));
+        incentiveRatio = _lookupIncentiveRatio(
+            Config_v2.MINT_PEGGED,
+            MinterValuationLib.readOracle(_getMinterStorage().priceOracle)
+        );
     }
 
     /// @inheritdoc IMinter_v4
     function redeemPeggedTokenIncentiveRatio() external view override returns (int256 incentiveRatio) {
-        incentiveRatio = _lookupIncentiveRatio(Config_v2.REDEEM_PEGGED, _readOracle(_getMinterStorage().priceOracle));
+        incentiveRatio = _lookupIncentiveRatio(
+            Config_v2.REDEEM_PEGGED,
+            MinterValuationLib.readOracle(_getMinterStorage().priceOracle)
+        );
     }
 
     /// @inheritdoc IMinter_v4
     function mintLeveragedTokenIncentiveRatio() external view override returns (int256 incentiveRatio) {
-        incentiveRatio = _lookupIncentiveRatio(Config_v2.MINT_LEVERAGED, _readOracle(_getMinterStorage().priceOracle));
+        incentiveRatio = _lookupIncentiveRatio(
+            Config_v2.MINT_LEVERAGED,
+            MinterValuationLib.readOracle(_getMinterStorage().priceOracle)
+        );
     }
 
     /// @inheritdoc IMinter_v4
     function redeemLeveragedTokenIncentiveRatio() external view override returns (int256 incentiveRatio) {
         incentiveRatio = _lookupIncentiveRatio(
             Config_v2.REDEEM_LEVERAGED,
-            _readOracle(_getMinterStorage().priceOracle)
+            MinterValuationLib.readOracle(_getMinterStorage().priceOracle)
         );
     }
 
@@ -520,40 +488,8 @@ contract Minter_v4 is
             uint256 rate
         )
     {
-        wrappedCollateralIn = Token.allOfQuiet(_msgSender(), WRAPPED_COLLATERAL_TOKEN, wrappedCollateralIn);
-        MinterStorage storage $ = _getMinterStorage();
-        OracleReading memory reading = _readOracle($.priceOracle);
-        (price, rate) = (reading.minPrice, reading.minRate); // the edges the mint reads
-        uint256 peggedTokenBalance_ = _peggedTokenBalance();
-        // At or below the min CR, or while the pegged token's fair value is below 1, the call refuses, so nothing
-        // would be minted: the amounts stay zero, and the incentive ratio below falls back to the band's, as it does
-        // wherever nothing is used.
-        (bool mintable, ) = _peggedMintable($.underlyingCollateral, reading, peggedTokenBalance_);
-        if (mintable && IPeggedToken_v1(PEGGED_TOKEN).fairValue() >= 1 ether) {
-            // slither-disable-next-line unused-return a dry run does not touch the backing record
-            (wrappedFee, peggedMinted, wrappedCollateralUsed, ) = MinterAdjustments_v1.mintPeggedAdjustments(
-                $.incentiveConfig[Config_v2.MINT_PEGGED],
-                wrappedCollateralIn,
-                MinterValuationLib.CollateralRatioData(
-                    $.underlyingCollateral,
-                    price,
-                    rate,
-                    peggedTokenBalance_,
-                    _leveragedTokenBalance()
-                ),
-                maxFeeRatio,
-                MINIMUM_COLLATERAL_RATIO
-            );
-        }
-        if (peggedMinted > 0) {
-            incentiveRatio = int256(Math.mulDiv(wrappedFee, 1 ether, wrappedCollateralUsed));
-        } else {
-            // The call takes nothing from a mint that buys no whole pegged token - the plain mint reverts, the
-            // capped one reports nothing consumed - and its dry run says the same: nothing used, no fee, and the
-            // ratio of the band the market is in.
-            (wrappedFee, wrappedCollateralUsed) = (0, 0);
-            incentiveRatio = _lookupIncentiveRatio(Config_v2.MINT_PEGGED, reading);
-        }
+        (incentiveRatio, wrappedFee, wrappedCollateralUsed, peggedMinted, price, rate) = MinterDryRuns_v1
+            .mintPeggedTokenDryRun(_getMinterStorage(), _tokens(), wrappedCollateralIn, maxFeeRatio);
     }
 
     /// @inheritdoc IPeggedTokenMarket_v1
@@ -575,8 +511,8 @@ contract Minter_v4 is
         peggedIn = Token.allOfQuiet(_msgSender(), PEGGED_TOKEN, peggedIn);
         MinterStorage storage $ = _getMinterStorage();
         uint256 peggedTokenBalance_ = _peggedTokenBalance();
-        peggedIn = _redeemableQuiet(peggedIn, peggedTokenBalance_);
-        OracleReading memory reading = _readOracle($.priceOracle);
+        peggedIn = MinterValuationLib.redeemableQuiet(peggedIn, peggedTokenBalance_);
+        MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
         (price, rate) = (reading.maxPrice, reading.maxRate); // the edges the redeem reads
         // slither-disable-next-line unused-return a dry run does not touch the backing record
         (wrappedFee, wrappedSubsidy, wrappedCollateralReturned, ) = MinterAdjustments_v1.redeemPeggedAdjustments(
@@ -630,48 +566,15 @@ contract Minter_v4 is
             uint256 rate
         )
     {
-        wrappedCollateralIn = Token.allOfQuiet(_msgSender(), WRAPPED_COLLATERAL_TOKEN, wrappedCollateralIn);
-        MinterStorage storage $ = _getMinterStorage();
-        OracleReading memory reading = _readOracle($.priceOracle);
-        (price, rate) = (reading.maxPrice, reading.minRate); // the edges the mint reads
-
-        {
-            uint256 backing = $.underlyingCollateral;
-            // Below the min CR the call reverts, so nothing would be minted: the amounts stay zero, and the incentive
-            // ratio below falls back to the band's, as it does wherever nothing is used.
-            (bool mintable, ) = _leveragedMintable(backing, reading, _peggedTokenBalance());
-            if (mintable) {
-                // slither-disable-next-line unused-return a dry run does not touch the backing record
-                (wrappedFee, wrappedSubsidy, leveragedMinted, wrappedCollateralUsed, ) = MinterAdjustments_v1
-                    .mintLeveragedAdjustments(
-                        $.incentiveConfig[Config_v2.MINT_LEVERAGED],
-                        wrappedCollateralIn,
-                        MinterValuationLib.CollateralRatioData(
-                            backing,
-                            price,
-                            rate,
-                            _peggedTokenBalance(),
-                            _leveragedTokenBalance()
-                        ),
-                        IERC20(WRAPPED_COLLATERAL_TOKEN).balanceOf($.reservePool)
-                    );
-            }
-        }
-        // slither-disable-next-line incorrect-equality
-        if (wrappedCollateralUsed == 0) {
-            incentiveRatio = _lookupIncentiveRatio(Config_v2.MINT_LEVERAGED, reading);
-        } else {
-            uint256 incentive;
-            int256 sign;
-            if (wrappedFee > wrappedSubsidy) {
-                incentive = wrappedFee - wrappedSubsidy;
-                sign = 1;
-            } else {
-                incentive = wrappedSubsidy - wrappedFee;
-                sign = -1;
-            }
-            incentiveRatio = sign * int256(Math.mulDiv(incentive, 1 ether, wrappedCollateralUsed));
-        }
+        (
+            incentiveRatio,
+            wrappedFee,
+            wrappedSubsidy,
+            wrappedCollateralUsed,
+            leveragedMinted,
+            price,
+            rate
+        ) = MinterDryRuns_v1.mintLeveragedTokenDryRun(_getMinterStorage(), _tokens(), wrappedCollateralIn);
     }
 
     /// @inheritdoc IMinter_v4
@@ -689,35 +592,14 @@ contract Minter_v4 is
             uint256 rate
         )
     {
-        leveragedIn = Token.allOfQuiet(_msgSender(), LEVERAGED_TOKEN, leveragedIn);
-        MinterStorage storage $ = _getMinterStorage();
-        uint256 leveragedTokenBalance_ = _leveragedTokenBalance();
-        leveragedIn = _redeemableQuiet(leveragedIn, leveragedTokenBalance_);
-        OracleReading memory reading = _readOracle($.priceOracle);
-        (price, rate) = (reading.minPrice, reading.maxRate); // the edges the redeem reads
-
-        // slither-disable-next-line unused-return a dry run does not touch the backing record
-        (wrappedFee, leveragedRedeemed, wrappedCollateralReturned, ) = MinterAdjustments_v1.redeemLeveragedAdjustments(
-            $.incentiveConfig[Config_v2.REDEEM_LEVERAGED],
-            leveragedIn,
-            MinterValuationLib.CollateralRatioData(
-                $.underlyingCollateral,
-                price,
-                rate,
-                _peggedTokenBalance(),
-                leveragedTokenBalance_
-            )
-        );
-        // slither-disable-next-line incorrect-equality
-        incentiveRatio = wrappedCollateralReturned == 0
-            ? _lookupIncentiveRatio(Config_v2.REDEEM_LEVERAGED, reading)
-            : int256(Math.mulDiv(wrappedFee, 1 ether, wrappedCollateralReturned + wrappedFee));
+        (incentiveRatio, wrappedFee, leveragedRedeemed, wrappedCollateralReturned, price, rate) = MinterDryRuns_v1
+            .redeemLeveragedTokenDryRun(_getMinterStorage(), _tokens(), leveragedIn);
     }
 
     /// @inheritdoc IMinter_v4
     function harvestable() external view returns (uint256 wrappedAmount) {
         MinterStorage storage $ = _getMinterStorage();
-        uint256 rate = _readOracle($.priceOracle).minRate;
+        uint256 rate = MinterValuationLib.readOracle($.priceOracle).minRate;
         // At a rate of zero the holding is worth nothing, so there is no yield in it: nothing is harvestable, whatever
         // the record says. The measure below divides by the rate and has no answer there.
         if (rate == 0) {
@@ -735,7 +617,10 @@ contract Minter_v4 is
     function impairment() external view returns (uint256 recorded, uint256 held) {
         MinterStorage storage $ = _getMinterStorage();
         recorded = $.underlyingCollateral;
-        held = MinterValuationLib.heldAsCollateral(WRAPPED_COLLATERAL_TOKEN, _readOracle($.priceOracle).minRate);
+        held = MinterValuationLib.heldAsCollateral(
+            WRAPPED_COLLATERAL_TOKEN,
+            MinterValuationLib.readOracle($.priceOracle).minRate
+        );
     }
 
     //////////////////////////////
@@ -845,7 +730,7 @@ contract Minter_v4 is
         uint256 maxFeeRatio
     ) internal nonReentrant returns (uint256 peggedOut, uint256 wrappedCollateralUsed) {
         MinterStorage storage $ = _getMinterStorage();
-        OracleReading memory reading = _readOracle($.priceOracle);
+        MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
 
         wrappedCollateralIn = Token.allOf(_msgSender(), WRAPPED_COLLATERAL_TOKEN, wrappedCollateralIn);
 
@@ -853,7 +738,7 @@ contract Minter_v4 is
         uint256 underlyingCollateral_ = $.underlyingCollateral;
         _requireRecordIsCovered(underlyingCollateral_, reading.minRate);
         {
-            (bool mintable, uint256 collateralRatio_) = _peggedMintable(
+            (bool mintable, uint256 collateralRatio_) = MinterValuationLib.peggedMintable(
                 underlyingCollateral_,
                 reading,
                 peggedTokenBalance_
@@ -961,7 +846,7 @@ contract Minter_v4 is
         uint256 peggedTokenBalance_ = _peggedTokenBalance();
         peggedIn = Token.allOf(_msgSender(), PEGGED_TOKEN, peggedIn);
         peggedIn = _redeemable(PEGGED_TOKEN, peggedIn, peggedTokenBalance_);
-        OracleReading memory reading = _readOracle($.priceOracle);
+        MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
 
         uint256 underlyingCollateral_ = $.underlyingCollateral;
         _requireRecordIsCovered(underlyingCollateral_, reading.minRate);
@@ -1033,7 +918,7 @@ contract Minter_v4 is
 
         MinterValuationLib.CollateralRatioData memory crData;
         {
-            OracleReading memory reading = _readOracle($.priceOracle);
+            MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
             uint256 backing = $.underlyingCollateral;
             _requireRecordIsCovered(backing, reading.minRate);
             _requireLeveragedMintable(backing, reading, _peggedTokenBalance());
@@ -1104,7 +989,7 @@ contract Minter_v4 is
 
         uint256 leveragedTokenBalance_ = _leveragedTokenBalance();
         leveragedIn = _redeemable(LEVERAGED_TOKEN, leveragedIn, leveragedTokenBalance_);
-        OracleReading memory reading = _readOracle($.priceOracle);
+        MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
 
         uint256 underlyingCollateral_ = $.underlyingCollateral;
         _requireRecordIsCovered(underlyingCollateral_, reading.minRate);
@@ -1158,7 +1043,7 @@ contract Minter_v4 is
     ) external override onlyOwnerOrRoles(ZERO_FEE_ROLE) nonReentrant returns (uint256 peggedOut) {
         MinterStorage storage $ = _getMinterStorage();
         // The fee-paying mint's edges: the low edge of both bands.
-        OracleReading memory reading = _readOracle($.priceOracle);
+        MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
         uint256 price = reading.minPrice;
         uint256 underlyingCollateralInE36 = wrappedCollateralIn * reading.minRate;
 
@@ -1221,7 +1106,7 @@ contract Minter_v4 is
                 _redeemable(PEGGED_TOKEN, peggedForCollateral + peggedForLeveraged, peggedTokenBalance_)
             );
 
-            OracleReading memory reading = _readOracle($.priceOracle);
+            MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
 
             // Snapshot original state so both paths price against the same pre-burn balances,
             // consistent with how redeemPeggedForCollateralRatio computed the amounts.
@@ -1248,7 +1133,9 @@ contract Minter_v4 is
             // that yields nothing has priced the pegged at nothing, and burning against that price
             // destroys the redeemer's claim outright rather than settling it - which on this path
             // means a rebalance consuming the stability pool's deposit and returning it nothing.
-            // The fee-paying redeem already reverts on the same condition, by the same name.
+            // The fee-paying redeem does burn a part it pays nothing for: it is one part of a redemption the pegged
+            // token splits over its markets, and the token refuses a redemption that no market pays for. This redeem
+            // is not split, so the refusal is here.
             if (peggedForCollateral > 0) {
                 // slither-disable-next-line incorrect-equality
                 if (wrappedCollateralOut == 0) {
@@ -1291,20 +1178,21 @@ contract Minter_v4 is
         uint256 peggedForLeveraged
     ) external view override returns (uint256 wrappedCollateralOut, uint256 leveragedOut) {
         MinterStorage storage $ = _getMinterStorage();
-        OracleReading memory reading = _readOracle($.priceOracle);
+        MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
         uint256 backing = $.underlyingCollateral;
         uint256 peggedTokenBalance_ = _peggedTokenBalance();
         // The legs the call redeems: at most what this minter minted, and none where it minted none.
         (peggedForCollateral, peggedForLeveraged) = MinterValuationLib.freeRedeemLegs(
             peggedForCollateral,
             peggedForLeveraged,
-            _redeemableQuiet(peggedForCollateral + peggedForLeveraged, peggedTokenBalance_)
+            MinterValuationLib.redeemableQuiet(peggedForCollateral + peggedForLeveraged, peggedTokenBalance_)
         );
         // The call reverts a conversion below the min CR, and the whole redeem with it, so neither leg is reported.
         // A redeem without a conversion is not judged, by the call or here.
         bool callReverts;
         if (peggedForLeveraged > 0) {
-            (bool mintable, ) = _leveragedMintable(backing, reading, peggedTokenBalance_);
+            // slither-disable-next-line unused-return only whether the conversion reverts is needed
+            (bool mintable, ) = MinterValuationLib.leveragedMintable(backing, reading, peggedTokenBalance_);
             callReverts = !mintable;
         }
         if (!callReverts) {
@@ -1338,7 +1226,7 @@ contract Minter_v4 is
         uint256 peggedForLeveraged,
         uint256 peggedTokenBalance_,
         uint256 underlyingCollateral_,
-        OracleReading memory reading
+        MinterValuationLib.OracleReading memory reading
     )
         internal
         view
@@ -1351,7 +1239,7 @@ contract Minter_v4 is
                 peggedForLeveraged,
                 peggedTokenBalance_,
                 underlyingCollateral_,
-                _midPrice(reading),
+                MinterValuationLib.midPrice(reading),
                 (reading.minRate + reading.maxRate + 1) / 2, // the middle rate, rounded half up
                 _leveragedTokenBalance()
             );
@@ -1363,7 +1251,7 @@ contract Minter_v4 is
         address receiver
     ) external override onlyOwnerOrRoles(ZERO_FEE_ROLE) nonReentrant returns (uint256 leveragedOut) {
         MinterStorage storage $ = _getMinterStorage();
-        OracleReading memory reading = _readOracle($.priceOracle);
+        MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
         uint256 backing = $.underlyingCollateral;
         _requireRecordIsCovered(backing, reading.minRate);
 
@@ -1412,7 +1300,7 @@ contract Minter_v4 is
         leveragedIn = _redeemable(LEVERAGED_TOKEN, leveragedIn, leveragedTokenBalance_);
 
         // The fee-paying redeem's edges: the low price and the high rate.
-        OracleReading memory reading = _readOracle($.priceOracle);
+        MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
         uint256 price = reading.minPrice;
         uint256 backing = $.underlyingCollateral;
         _requireRecordIsCovered(backing, reading.minRate);
@@ -1528,20 +1416,16 @@ contract Minter_v4 is
         uint256 amountIn,
         uint256 tokenBalance_
     ) private pure returns (uint256 amountOut) {
-        amountOut = _redeemableQuiet(amountIn, tokenBalance_);
+        amountOut = MinterValuationLib.redeemableQuiet(amountIn, tokenBalance_);
         // slither-disable-next-line incorrect-equality
         if (amountOut == 0) {
             revert NoRedeemableTokens(token_);
         }
     }
 
-    function _redeemableQuiet(uint256 amountIn, uint256 tokenBalance_) private pure returns (uint256 amountOut) {
-        amountOut = Math.min(amountIn, tokenBalance_);
-    }
-
     /// @notice The pegged tokens this market has minted, less those burned through it: the pegged token's count.
-    function _peggedTokenBalance() private view returns (uint256 peggedTokenBalance_) {
-        peggedTokenBalance_ = IPeggedToken_v1(PEGGED_TOKEN).mintedBy(address(this));
+    function _peggedTokenBalance() private view returns (uint256) {
+        return MinterValuationLib.peggedTokenBalance(PEGGED_TOKEN);
     }
 
     /// @notice Reverts while the collateral record claims more collateral than the holding stands up.
@@ -1575,50 +1459,14 @@ contract Minter_v4 is
     }
 
     /// @notice Returns the amount of leveraged tokens being managed
-    function _leveragedTokenBalance() internal view returns (uint256) {
-        return IERC20(LEVERAGED_TOKEN).totalSupply();
+    function _leveragedTokenBalance() private view returns (uint256) {
+        return MinterValuationLib.leveragedTokenBalance(LEVERAGED_TOKEN);
     }
 
-    // reading the oracle
-    // ------------------
-
-    /// @notice One reading of the oracle: the band the collateral price lies in, in pegged tokens per collateral
-    /// token, and the band the wrapped-to-underlying rate lies in.
-    struct OracleReading {
-        uint256 minPrice;
-        uint256 maxPrice;
-        uint256 minRate;
-        uint256 maxRate;
-    }
-
-    /// @notice Reads the oracle - once per entry point, so every edge an operation uses comes from the same moment.
-    /// @dev Which edge each operation reads is decided at its call site, by one rule: whoever chooses to trade pays
-    /// the width of the bands, so every mint and redeem reads the edges that pay its caller less -
-    ///
-    /// | operation        | price | rate converting wrapped |
-    /// |------------------|-------|-------------------------|
-    /// | mint pegged      | min   | min                     |
-    /// | redeem pegged    | max   | max                     |
-    /// | mint leveraged   | max   | min                     |
-    /// | redeem leveraged | min   | max                     |
-    ///
-    /// - on the fee-paying and the free routes alike, and every dry run reads what its call reads. The one exception
-    /// is the rebalance: the stability pool redeems there as the market's backstop, not by choice, so
-    /// `_freeRedeemAmounts` pays it at the middle of both bands. The market's own measures - the collateral ratio,
-    /// the token prices, the incentive bands, the leverage cap and the rebalance sizing - read the middle of the
-    /// price band, and the backing is the record, compared against the holding at the min rate
-    /// (`_requireRecordIsCovered`).
-    ///
-    /// The readings are taken as the oracle gives them. It reverts when it cannot answer, and a zero it returns is
-    /// data, passed on like any other value.
-    function _readOracle(address priceOracle_) private view returns (OracleReading memory reading) {
-        (reading.minPrice, reading.maxPrice, reading.minRate, reading.maxRate) = IWrappedPriceOracle(priceOracle_)
-            .latestAnswer();
-    }
-
-    /// @notice The middle of the collateral price band: the average of its two edges, rounded half up.
-    function _midPrice(OracleReading memory reading) private pure returns (uint256 price) {
-        price = (reading.minPrice + reading.maxPrice + 1) / 2;
+    /// @notice This market's tokens, for the libraries it reaches by `DELEGATECALL`, which cannot read its
+    /// immutables.
+    function _tokens() private view returns (MinterValuationLib.Tokens memory) {
+        return MinterValuationLib.Tokens(WRAPPED_COLLATERAL_TOKEN, PEGGED_TOKEN, LEVERAGED_TOKEN);
     }
 
     // Harvesting support
