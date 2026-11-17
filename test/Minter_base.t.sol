@@ -30,6 +30,9 @@ import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 
 import {Deployed} from "@bao/Deployed.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
+import {MockPeggedTokenMarket} from "@harbor-test/mocks/MockPeggedTokenMarket.sol";
+import {MockERC20} from "@bao-test/mocks/MockERC20.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IBaoUSD} from "@harbor-test/IBaoUSD.sol";
 import {LibString} from "@solady/utils/LibString.sol";
 import {Array} from "@bao-test/utils/Array.sol";
@@ -83,6 +86,8 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
     int constant disallow = 10000;
 
     address peggedToken;
+    /// @dev Another market of the pegged token, which mints the tokens the suite sets positions up with.
+    address otherMarket;
     address wrappedCollateralToken;
     address collateralToken;
 
@@ -112,10 +117,8 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
             IMintable(peggedToken).mint(receiver, amount);
             vm.stopPrank();
         } else {
-            // if the pegged token does not have an operator, we mint it directly
-            vm.startPrank(owner());
-            IMintable(peggedToken).mint(receiver, amount);
-            vm.stopPrank();
+            // otherwise the tokens are minted elsewhere: by another market of the pegged token
+            MockPeggedTokenMarket(otherMarket).mintPegged(receiver, amount);
         }
         vm.label(peggedToken, "peggedToken");
     }
@@ -395,9 +398,10 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
         vm.startPrank(owner());
         IBaoRoles(minter).grantRoles(zeroFee, zeroFeeRole);
         IBaoRoles(minter).grantRoles(donor, IMinter_v3(minter).DONOR_ROLE());
-        // The suite mints pegged tokens directly to set up positions. The deploy grants MINTER only to the
-        // minter, which is correct for production, so the test's own minting rights are granted here.
-        IBaoRoles(peggedToken).grantRoles(owner(), IMintableRole(peggedToken).MINTER_ROLE());
+        // The suite sets up positions in pegged tokens minted elsewhere: by another market of the pegged token,
+        // which only a market on its list can be. The deploy lists only this market's minter, as production does.
+        otherMarket = address(new MockPeggedTokenMarket(peggedToken, address(new MockERC20("other", "OTHER", 18))));
+        IPeggedToken_v1(peggedToken).addMarket(otherMarket);
         vm.stopPrank();
 
         // free* is onlyOwnerOrRoles, so the owner is authorised without ZERO_FEE_ROLE. Guard that no setup path

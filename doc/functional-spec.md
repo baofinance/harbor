@@ -1,14 +1,17 @@
 # Harbor — Functional Specification
 
-**Status:** complete — sections 1–11.
+**Status:** complete — sections 1–11. One part is specified ahead of its code: the anchor token's
+redemption at its fair value across its markets, and the refusal of fee-paying anchor mints below it
+(§2.4, §5.3, §8.6). It needs a new implementation of the anchor token, `Minter_v4` and
+`StabilityPoolManager_v3`.
 
 This document describes **what the Harbor protocol achieves** — the outcomes it delivers, for whom,
 and under what conditions. It is distilled from the code, its comments, and the existing
-documentation; it does not precede the implementation.
+documentation; it does not precede the implementation, except for the part the status names.
 
 It deliberately avoids naming contracts, libraries and functions except where a name is itself part
-of the external surface (an ERC-20 token, a role, a public entry point a keeper must call). A
-**follow-up design document** maps every function described here onto the contracts and libraries
+of the external surface (an ERC-20 token, a role, a public entry point a keeper must call). The
+[design document](design.md) maps every function described here onto the contracts and libraries
 that provide it.
 
 ---
@@ -43,8 +46,8 @@ Harbor measures its own health with a single number, the **collateral ratio**: t
 collateral backing it, divided by the value of the anchor tokens it has minted. At a collateral ratio
 above 1, every anchor token is fully backed and the surplus belongs to the sail tokens. At exactly
 1, the sail tokens are worthless and the anchor tokens are exactly covered. Below 1 the anchor token
-has *depegged* — it can no longer be redeemed for its face value, only for its pro-rata share of
-what collateral remains.
+has *depegged* — the market can no longer redeem it for its face value, only for its pro-rata share
+of what collateral remains, and every holder of the anchor is paid less than 1 for it (§2.4).
 
 Everything the protocol does — pricing, fees, subsidies, rebalancing — is aimed at keeping the
 collateral ratio comfortably above 1, and at making the *approach* to 1 progressively more
@@ -75,13 +78,16 @@ front-end application.
 Harbor is deployed once per **market** — a (collateral asset, anchor underlying) pair. Each market
 has its own sail token, its own stability pools, its own collateral ratio and its own solvency. The
 **anchor token is shared**: there is one per underlying on a chain, and every market with that
-underlying mints and burns it. Each market tracks the anchor tokens it minted itself and redeems no
-more than those (§2.1), so a stress event in one market has no mechanical effect on another's books.
-The anchor's holders are not independent in the same way. A holder can redeem at any market that
-minted the token, so a market's shortfall falls in the end on whoever holds its anchor last. That is
-why a rebalance converts a depegged market's pools (§5.6). A market might pair, for example, wstETH
-or fxSAVE collateral with an underlying such as ETH, BTC, EUR,
-gold, silver or a market-capitalisation index.
+underlying mints and burns it. The anchor token counts what each market minted, and no market redeems
+more than its own count (§2.1), so a stress event in one market has no mechanical effect on another's
+books.
+The anchor's holders are not independent in the same way: they hold one token, backed by every market
+together. So holders redeem through the anchor token itself. It splits each redemption over its
+markets by what each minted, and pays every holder the anchor's **fair value**, whatever the order in
+which holders redeem (§2.4, §5.3). A market's shortfall is therefore shared by every holder of its
+anchor. The market's own stability pools bear it first: a rebalance converts them at their market's
+own price (§5.6). A market might pair, for example, wstETH or fxSAVE collateral with an underlying
+such as ETH, BTC, EUR, gold, silver or a market-capitalization index.
 
 Throughout this document "the system" means one such market.
 
@@ -94,15 +100,19 @@ Throughout this document "the system" means one such market.
 | Asset | What it is | Who holds it |
 |---|---|---|
 | **Collateral** | The asset backing the market, in two forms: the **collateral token** it is accounted in — e.g. stETH, fxUSD — and the yield-bearing **wrapped collateral token** actually held, e.g. wstETH, fxSAVE. The wrapper is worth progressively more collateral token over time. | The protocol (backing both tokens it has minted) |
-| **Anchor token** (*ha*) | An ERC-20 whose value tracks a chosen underlying — a currency, commodity or index. Redeemable from the protocol for collateral. | Users, stability pools, the yield layer |
+| **Anchor token** (*ha*) | An ERC-20 whose value tracks a chosen underlying — a currency, commodity or index. Redeemed through itself, for a part of the wrapped collateral of every market of its underlying (§5.3). | Users, stability pools, the yield layer |
 | **Sail token** (*hs*) | An ERC-20 whose value is the *residual*: the collateral value left over after every anchor token is covered. A leveraged long on the collateral. | Users, the leveraged stability pool |
 
-Two properties of the anchor token matter for the design:
+Three properties of the two tokens matter for the design:
 
-- It is an **ordinary ERC-20** and may be minted by means other than this market — by every other
-  market with the same underlying on the same chain, and by a Harbor deployment on another chain.
-  Each market therefore tracks how many anchor tokens *it* minted and will never redeem more than
-  that, so tokens minted elsewhere cannot drain this market's collateral.
+- The anchor token is **shared**: every market with the same underlying on the same chain mints it,
+  and the token keeps the list of those markets (§2.4). The token counts how many anchor tokens
+  each market minted, and no market redeems more than its count, so no redemption takes more of a
+  market's collateral than backs the tokens that market minted.
+- Holders redeem **through the anchor token**, never at a market. The token splits a redemption over
+  its markets by what each minted, and each market pays its part at its own price, in its own wrapped
+  collateral (§5.3). So every holder is paid the anchor's fair value, whatever the order in which
+  holders redeem (§2.4).
 - The sail token, by contrast, is **exclusive to its market**: only that market mints and burns it,
   and its total supply is exactly what the market has minted.
 
@@ -328,16 +338,19 @@ $p = 10^{-18}$ multiplies the anchor supply by $10^{18}$ while every reported pr
 |---|---|---|
 | `mintPeggedToken` | `BelowMinimumCollateralRatio` | `BelowMinimumCollateralRatio` |
 | `freeMintPeggedToken` | `ZeroPeggedTokenPrice` | `ZeroPeggedTokenPrice` |
-| `redeemPeggedToken` | `ReturnZeroAmount` | `ReturnZeroAmount` for a redemption whose share of the 99 wei floors to zero |
-| `freeRedeemPeggedToken` | `ReturnZeroAmount`; `BelowMinimumCollateralRatio` first if a conversion is asked for | as `redeemPeggedToken`; `BelowMinimumCollateralRatio` first if a conversion is asked for |
+| `redeemForCollateral`, on the anchor token | `RedemptionPaysNothing` if no market of the anchor would pay anything; otherwise this market's part is burned for nothing | as for backing 0, for a part whose share of the 99 wei floors to zero |
+| `redeemPeggedToken`, the anchor token's call for this market's part | burns the part for nothing | pays the part its share of the 99 wei, rounded down: nothing for a part under about 1% of this market's minted count |
+| `freeRedeemPeggedToken` | `ReturnZeroAmount`; `BelowMinimumCollateralRatio` first if a conversion is asked for | `ReturnZeroAmount` for a redemption whose share of the 99 wei floors to zero; `BelowMinimumCollateralRatio` first if a conversion is asked for |
 | `mintLeveragedToken` | `BelowMinimumCollateralRatio` | `BelowMinimumCollateralRatio` |
 | `redeemLeveragedToken` | `ReturnZeroAmount` | `ReturnZeroAmount` |
 | `freeRedeemLeveragedToken` | `ReturnZeroAmount` | `ReturnZeroAmount` |
 
-Every path refuses, and each refuses by name. At 99 wei held the anchor redeems are the exception: a
-redemption is paid its pro-rata share of what is held, so one of about 1% of the anchor supply or more
-(here, about 2,000 tokens) is paid a wei or more and goes through. Three properties hold across the
-table, and each is worth stating separately because each was once false:
+Every path refuses, and each refuses by name, with one exception: a market's part of a redemption
+through the anchor token is burned for what it is worth, its share of the holding rounded down, which
+here is nothing. The redemption as a whole refuses only if no market would pay anything (§5.3). At 99
+wei held the anchor redeems are paid their pro-rata share of what is held, so one of about 1% of this
+market's minted count or more (here, about 2,000 tokens) is paid a wei or more. Three properties hold
+across the table, and each is worth stating separately because each was once false:
 
 1. **The refusal does not depend on configuration.** The fee band table may disallow anchor minting
    below some ratio, and every production config does — but that is market policy, and a market
@@ -346,7 +359,10 @@ table, and each is worth stating separately because each was once false:
    table's correctness is not load-bearing for safety.
 2. **Nothing is burned for nothing.** A redeem that would return no collateral refuses rather than
    taking the anchor or the sail against it. On the zero-fee path this is the rebalance: without the
-   guard a rebalance consumed the stability pool's deposit and returned it nothing.
+   guard a rebalance consumed the stability pool's deposit and returned it nothing. A redemption
+   through the anchor token is judged as a whole. It refuses if no market would pay anything.
+   Otherwise a market's part that would be paid nothing is burned for nothing: the holder's claim on
+   that market is worth less than a wei of its collateral.
 3. **Both sail paths refuse long before the anchor price approaches zero.** The mint is refused by
    the leverage cap anywhere below the leverage floor (§2.3); each redeem, retail and zero-fee, tests
    `collateralValue <= peggedValue` and reverts, paying nothing, for *any* undercollateralisation.
@@ -360,7 +376,7 @@ route a genesis uses, it is not settled here.
 **The invariant.** For any market with anchor tokens outstanding:
 
 > `peggedTokenPrice() == min(1e18, collateralRatio())`, and it is zero if and only if
-> `recognisedBacking * price < peggedTokenBalance`.
+> `recognisedBacking * price < minted`, where `minted` is the anchor tokens the market has minted.
 
 A consumer that must not silently value a holding at nothing should assert the second clause, or
 treat a zero price as a halt condition rather than a valuation.
@@ -394,6 +410,86 @@ distinguishable, provided the oracle conforms.
 
 With no sail tokens outstanding the price is 1 by definition, keyed off the sail supply rather than
 the collateral, the same convention the anchor uses.
+
+#### The anchor's fair value across its markets
+
+The anchor price above is one market's. One anchor token is shared by every market of its underlying
+(§1.4), and their prices can differ: a market below the peg backs each anchor token it minted with
+its pro-rata share, while another backs each with 1. If each market redeemed its own anchor for
+whoever asked, the holders who redeemed first would be paid 1 by the healthy markets until their
+counts ran out. The holders who redeemed last would bear the depegged market's whole shortfall. Each
+early redemption would lower what was left for the rest, so every holder would race to redeem first:
+a run.
+
+So holders redeem through the anchor token, and it pays every holder the anchor's **fair value**:
+what the markets together back per anchor token.
+
+$$\text{fair value} = \frac{\sum_i \min(C_i,\ m_i)}{\sum_i m_i} = \frac{\sum_i p_i\, m_i}{\sum_i m_i}$$
+
+For each market $i$ of the anchor, $C_i$ is the value of its collateral, $m_i$ the anchor tokens it
+minted, and $p_i = \min(1,\ C_i / m_i)$ its anchor price. Each is read at the middle of the market's
+price band, as the market's own measures are (§2.5). So the fair value is the average of the markets'
+anchor prices, weighted by what each minted. It is 1 while no market of the anchor is below the peg,
+and below 1 while any market with anchor tokens outstanding is.
+
+**A redemption is split by minted count.** A redemption of $x$ anchor tokens is split over the
+markets: market $i$'s part is $x\, m_i / \sum m$. Each part is redeemed at its market, at that
+market's price and through its schedule, and paid in its wrapped collateral (§5.3). Every market then
+gives up the same fraction $x / \sum m$ of its anchor tokens, and of what backs them. Each
+$\min(C_i, m_i)$ and each $m_i$ is scaled by $1 - x / \sum m$, so the fair value is where it was. Each
+market rounds its part in the protocol's favor (A5), so a redemption never lowers the fair value, and
+may raise it by a wei. **Every holder is therefore paid the same fair value, whatever the order in
+which holders redeem** (R3).
+Redeeming first gains nothing, so there is no run.
+
+**Nothing moves between markets.** Each market pays its part from its own collateral, at its own
+price. Its books, its collateral ratio and its sail price move as they would for a redemption of that
+part at it alone (US-7). A sail holder is unaffected by the other markets of the anchor.
+
+For example, take two markets of one anchor. Market A minted 100 anchor tokens and holds collateral
+worth 80, so its anchor price is 0.8. Market B minted 100 and holds collateral worth 150. The fair
+value is (80 + 100) / 200 = 0.9. A holder redeems 10:
+
+| Redemption of 10 | Paid | Market A after | Market B after | Fair value after |
+|---|---|---|---|---|
+| If market B redeemed all 10 | 10 | 80 against 100 | 140 against 90 | 170 / 190 ≈ 0.895 |
+| Through the anchor token, 5 at each market | 5 × 0.8 + 5 × 1 = 9 | 76 against 95 | 145 against 95 | 171 / 190 = 0.9 |
+
+Were every holder to redeem at market B in turn, the first 100 tokens out would be paid 1 each and
+the last 100 would be paid 0.8 each. Through the anchor token, every one of them is paid 0.9.
+
+**What moves the fair value.** The markets' collateral prices move it. A donation raises it, and a
+recognized impairment lowers it (§2.1). The rebalance moves it too, because it pays one market's pools
+at that market's price alone (§5.6):
+
+- **Above the peg**, a rebalance pays the market's pools 1 per anchor token. While the fair value is
+  below 1, that lowers it for every other holder.
+- **At or below the peg**, a rebalance converts the market's pools at its own price, below the fair
+  value. That raises the fair value for every other holder: the depegged market's pools bear its
+  shortfall first.
+
+While the fair value is 1, a mint at face leaves it at 1. While it is below 1, a fee-paying anchor
+mint is refused (US-1.7): the token would be worth less than the collateral paid for it, and the
+difference would go to every other holder. The zero-fee mint is not judged (§5.1).
+
+**The list of markets.** The anchor token keeps the list of its markets. For each market it records
+whether it may mint, and how many anchor tokens it has minted, less those burned through it. No other
+contract keeps that count: the market reads its own from the token. A redemption reaches every market
+on the list that has anchor tokens outstanding.
+
+- The owner adds a market to the list, which its deployment does. Only the markets on the list mint
+  and burn the anchor token. A minter that is not a market, such as a bridge from another chain, would
+  need a mechanism of its own. None exists.
+- The owner can stop a market's minting, and resume it. Stopping takes effect at once and works at any
+  time, because it is also the brake on a faulty market.
+- A market stays on the list for good, so the list only grows and its order never changes. A market
+  whose minting is stopped goes on redeeming its part while it has anchor tokens outstanding:
+  removed, its tokens would be paid from the other markets' collateral. A market with nothing minted
+  has no part, and a redemption does not call it.
+- A market burns no more than its count. The counts sum to the token's total supply (R1).
+- The anchor token reports the fair value, its list of markets, and each market's count. The fair
+  value cannot be read while a market with anchor tokens outstanding cannot be priced: it reverts, as
+  that market's price does.
 
 ### 2.5 Price and rate
 
@@ -450,7 +546,8 @@ it is paid in sail. **At or below the peg the rebalance converts the pools.** An
 there takes its share of the backing with it, so no amount redeemed moves the ratio. Both pools give
 up all the anchor they can, up to what the market has minted, and both are paid wrapped collateral:
 each anchor token its share of the backing. A depositor in a market's pool earns that market's
-return, so a depeg of that market is a risk they carry (§5.6).
+return, so a depeg of that market is a risk they carry: their pool bears its shortfall before the
+anchor's other holders (§2.4, §5.6).
 
 Two structural bounds govern each pool, and both are **numerical-precision parameters, not risk
 limits**:
@@ -496,6 +593,11 @@ difference being paid out of the backing.
 Users are told the actual subsidy available, not the configured one, by the dry-run functions
 (§4, §5.3).
 
+Each market has its own reserve pool. A redemption through the anchor token is split over every
+market of the anchor (§5.3), so each market's part is charged or subsidized by that market's
+schedule, from that market's reserve pool. Below the peg the deployed schedules pay no subsidy
+(US-5).
+
 ### 2.9 Terminology
 
 The terms introduced above — anchor and sail token, wrapped collateral, underlying, collateral and
@@ -538,8 +640,9 @@ flowchart TB
 
 **Anchor holder.** Wants to hold value that tracks an underlying asset without holding the asset
 itself. Cares that the token is redeemable near face value, that redemption is available when
-needed, and that fees are predictable. Has no obligation to the system and can exit at any time
-(subject to fees).
+needed, that fees are predictable, and that no other holder is paid more for redeeming first. Has no
+obligation to the system, and can exit whenever every market of its anchor can be priced (subject to
+fees).
 
 **Sail holder.** Wants leveraged long exposure to the collateral without borrowing, without a
 liquidation price, and without a funding rate. Accepts that the position's leverage *varies* with
@@ -592,6 +695,8 @@ pause mechanism. Beyond the upgrade, it can:
 - point the Minter at any non-zero price source, and set the fee and reserve destinations;
 - register yield vaults, and recognise an impairment (§2.1);
 - grant the zero-fee, donor, harvester and fee-exempt-withdrawal roles;
+- add a market to the anchor token's list of markets, for good, and stop or resume that market's
+  minting (§2.4);
 - sweep tokens: any token, in any amount, from the Minter and from the genesis contract; and, from a
   stability pool, any token other than the anchor in full, and the anchor down to the pool's floor
   without writing down depositors' balances.
@@ -607,7 +712,7 @@ recipients; they hold no authority.
 
 | Actor | Must trust | Need not trust |
 |---|---|---|
-| Anchor holder | Owner, price source | Other users, keepers |
+| Anchor holder | Owner, the price source of every market of the anchor | Other users, whatever order they redeem in; keepers |
 | Sail holder | Owner, price source | Other users, keepers |
 | Stability-pool depositor | Owner, price source, rebalance sizing | Individual keepers — anyone may rebalance |
 | Genesis depositor | Owner (to end genesis on fair terms, and not to sweep the deposits), price source (the opening mints are priced from it) | — |
@@ -647,6 +752,10 @@ Acceptance criteria:
    sits just *above* the market's rebalance threshold, not at a ratio of 1 — so new anchor claims
    stop being minted before the system enters rebalance territory, rather than once it is already
    under-covered.
+7. Minting is **refused while the anchor's fair value is below 1** (§2.4), whatever this market's own
+   ratio: a token minted at face would be worth only the fair value, and the difference would go to
+   the anchor's other holders. The fee-capped mint takes nothing instead of reverting (US-3). The
+   zero-fee mint is not judged (§5.1).
 
 ---
 
@@ -666,8 +775,12 @@ Acceptance criteria:
 4. The dry-run reports the **available** subsidy, reduced if the reserve pool cannot fund the
    configured one.
 5. Where the operation would be **refused** outright — a sail mint below the leverage floor (§2.3),
-   or an anchor redemption that would return no collateral — the dry-run reports that nothing would
-   transact: every amount zero, with the incentive ratio of the band the market is in.
+   an anchor mint while the anchor's fair value is below 1 (US-1.7), or an anchor redemption no
+   market would pay anything for — the dry-run reports that nothing would transact: every amount
+   zero, with the incentive ratio of the band the market is in. A market's part that would be paid
+   nothing is reported as redeemed for nothing (§5.3).
+6. A redemption through the anchor token has its own preview, `previewRedeemForCollateral(amount)`,
+   which returns what each market would pay for its part, from that market's own dry run.
 
 *Note: the dry-run binds only to the state at the time of the call. Another user's transaction
 landing first can move the collateral ratio into a different fee band. Criterion US-1.3's minimum-out
@@ -689,6 +802,7 @@ Acceptance criteria:
 4. If even the cheapest available band exceeds the cap, the operation returns zero rather than
    reverting — unless a minimum output was also specified, which zero cannot satisfy, in which case
    it reverts.
+5. While the anchor's fair value is below 1, the operation returns zero in the same way (US-1.7).
 
 ---
 
@@ -698,15 +812,25 @@ Acceptance criteria:
 > position.*
 
 Acceptance criteria:
-1. Redeeming burns anchor tokens and returns wrapped collateral at the validated price.
-2. When the system is unhealthy the redemption attracts a **subsidy** rather than a fee — the holder
-   receives more than the arithmetic rate, funded by the reserve pool, because the redemption
-   improves the collateral ratio.
-3. If the reserve pool cannot fund the full subsidy, the redemption still completes with whatever
+1. Redeeming through the anchor token burns anchor tokens and returns, from each market of the
+   anchor, its part of the amount by minted count, in that market's wrapped collateral and at that
+   market's validated price (§5.3).
+2. Every holder is paid the anchor's **fair value**, whatever the order in which holders redeem
+   (§2.4). No holder can redeem at a market directly, so none can pick a better-backed one.
+3. Each market's part is priced by that market's schedule. Where a market is stressed, its part
+   attracts a **subsidy** rather than a fee: the holder receives more than the arithmetic rate,
+   funded by that market's reserve pool, because the part improves its collateral ratio.
+4. If a reserve pool cannot fund the full subsidy, the redemption still completes with whatever
    subsidy is available.
-4. **Redemption is always permitted.** No configuration can disallow it, at any collateral ratio, so
-   an anchor holder always has an exit (§7.5).
-5. The protocol will not redeem more anchor tokens than it minted, regardless of how many exist.
+5. **Redemption is permitted whenever every market of the anchor with anchor tokens outstanding can
+   be priced.** No configuration can disallow it, at any collateral ratio (§7.5). A market whose
+   price feed has failed, or whose collateral impairment is not recognized, halts the anchor's
+   redemption until it can be priced again (§10.7).
+6. No market redeems more anchor tokens than it minted, regardless of how many exist.
+7. The caller supplies one minimum per market. The redemption reverts rather than any market
+   delivering less.
+8. The caller may nominate a receiver, and may supply `type(uint256).max` to mean their whole
+   balance.
 
 ---
 
@@ -716,14 +840,20 @@ Acceptance criteria:
 > token is worth when the backing is short.*
 
 Acceptance criteria:
-1. Below a collateral ratio of 1, the anchor token's reported price is its pro-rata share of the
+1. Below a collateral ratio of 1, a market's reported anchor price is its pro-rata share of the
    remaining collateral, not 1.
-2. Redemption remains available and is priced from that share.
-3. Redemption at a depeg is **subsidised, not penalised** — every deployed incentive config pays anchor
-   holders 1% to redeem below the peg, from the reserve pool as far as it holds. That is how the
-   deployed configs are calibrated, not a rule the code enforces: the config loader would accept one
-   that charged there. A redemption at the pro-rata share leaves the ratio unchanged, so the subsidy
-   does not buy health; it keeps the exit worth taking.
+2. The anchor token reports the anchor's fair value across its markets, below 1 while any of them is
+   depegged (§2.4). That is what a redemption pays, before fees and subsidies.
+3. Redemption remains available, through the anchor token. Every holder is paid the same fair value,
+   whatever the order in which holders redeem, so redeeming first gains nothing.
+4. A depegged market's part of a redemption is **neither charged nor subsidized**: every deployed
+   incentive config pays nothing below the peg. That is how the deployed configs are calibrated, not
+   a rule the code enforces: the config loader would accept a fee or a subsidy there. The part is
+   paid the market's pro-rata share, which leaves its ratio unchanged, so a subsidy would buy no
+   health. No holder chooses the market either, so a subsidy would change nobody's choice: it would
+   only pay whoever redeemed first while the reserve lasted.
+5. A depegged market's stability pools bear its shortfall first: a rebalance converts them at that
+   market's own price, below the fair value (US-10.6).
 
 ### 4.2 Sail holder
 
@@ -815,7 +945,8 @@ Acceptance criteria:
    the pool can give and the market has minted: each anchor token is paid its share of the backing
    (§5.6). It does not move the
    collateral ratio. The depositor carries the risk of their market's depeg, which is the risk the
-   pool's return pays for.
+   pool's return pays for. Their anchor is converted at their market's price, below the anchor's
+   fair value, so their pool bears the market's shortfall before the anchor's other holders (§2.4).
 
 ---
 
@@ -977,13 +1108,15 @@ Acceptance criteria:
 
 Acceptance criteria:
 1. Minting anchor tokens can be **capped by fee ratio**, so compounding never mints at a punitive
-   rate (US-3).
+   rate (US-3). The capped mint takes nothing while the anchor's fair value is below 1, so a vault
+   never mints at face a token worth less (US-1.7).
 2. A **dry run of a deposit** reports what it would credit, so a vault pricing a deposit need not
    assume the credit equals the input.
 3. Withdrawal can be **exempted from the early-withdrawal fee**, so a protocol-internal exit is not
    penalised.
-4. The anchor token's price is reported **depeg-aware**, so a pool position can be valued correctly
-   when the anchor is under-covered.
+4. Each market reports its anchor price **depeg-aware**, and the anchor token reports the anchor's
+   **fair value** across its markets (§2.4). So a vault can value the anchor it holds at what a
+   redemption pays, and a pool position at what a conversion pays its market's pools (§5.6).
 5. Rewards can be claimed **selectively and partially**, rather than all tokens at once.
 6. Registered vaults are **poked automatically** after every rebalance and harvest, so compounding
    tracks reward arrival without a separate keeper schedule.
@@ -1115,11 +1248,15 @@ no fee charged on either side.
   depositor's claim — a deliberate seam for offering a founding bonus.
 - `endGenesis` is **owner-only and irreversible**. Depositors trust the owner to close on fair terms;
   this is noted as a trust assumption in §3.3.
+- **Ending genesis is not judged by the anchor's fair value.** Its anchor tokens are minted at face
+  by the zero-fee mint. A genesis ended while another market of the anchor is depegged gives its
+  depositors anchor tokens worth the fair value, below 1, and the difference to the anchor's other
+  holders (§2.4). When to close is part of the trust placed in the owner.
 
 ### 5.2 Minting anchor tokens
 
 **Trigger:** user action. **Precondition:** the collateral ratio is above the schedule's disallow
-floor — in deployed markets, just above the rebalance threshold.
+floor — in deployed markets, just above the rebalance threshold — and the anchor's fair value is 1.
 
 ```mermaid
 sequenceDiagram
@@ -1127,11 +1264,17 @@ sequenceDiagram
     actor U as User
     participant M as Minter
     participant O as Price source
+    participant A as Anchor token
     participant F as Fee receiver
 
     U->>M: mintPeggedToken(collateralIn, receiver, minOut [, maxFeeRatio])
     M->>O: latestAnswer()
     O-->>M: min/max price, min/max rate
+    M->>A: the anchor's fair value
+    note over A: every market's price<br/>and minted count
+    alt fair value below 1
+        M-->>U: revert by name, or with a fee cap, nothing taken
+    end
     note over M: choose the conservative end<br/>for a mint
 
     loop for each collateral-ratio band crossed
@@ -1159,49 +1302,91 @@ its fee rises as health worsens.
 - Where a band is configured as disallowed, the mint **fills up to that boundary** and stops, rather
   than reverting — the user gets what was available.
 - Rounding is always in the protocol's favour, so a mint never mints more than the exact formula.
+- **No mint at face below the fair value.** While a market of the anchor is below the peg, the anchor
+  is worth less than 1, and a mint at face would give the difference to every other holder. The mint
+  is refused, at every market of the anchor, and the fee-capped mint takes nothing (US-1.7).
 
 ### 5.3 Redeeming anchor tokens
 
-**Trigger:** user action. **Precondition:** the protocol has minted at least the amount being
-redeemed.
+**Trigger:** user action, on the anchor token. **Precondition:** every market of the anchor with
+anchor tokens outstanding can be priced.
+
+A holder redeems through the anchor token, never at a market. The token splits the amount over its
+markets by what each minted (§2.4). Each market redeems its part at its own price and through its own
+schedule, and pays its own wrapped collateral to the receiver. The holder receives a wrapped
+collateral token from each market: together worth the amount at the anchor's fair value, less each
+market's fee and the width of its price band, plus any subsidy.
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor U as User
-    participant M as Minter
+    participant A as Anchor token
+    participant M as Each market's Minter
     participant O as Price source
     participant R as Reserve pool
     participant F as Fee receiver
 
-    U->>M: redeemPeggedToken(peggedIn, receiver, minCollateralOut)
-    M->>O: latestAnswer()
-    O-->>M: min/max price, min/max rate
-    M->>M: check peggedIn ≤ amount this protocol minted
+    U->>A: redeemForCollateral(amount, receiver, minWrappedCollateralOut[])
+    note over A: one minimum per listed market,<br/>in the list's order
+    A->>A: take the amount from the caller
+    note over A: split by minted count:<br/>part = amount × count ÷ sum of counts
 
-    alt system healthy — a fee applies
-        M->>F: fee (wrapped collateral)
-    else system unhealthy — a subsidy applies
-        M->>R: request subsidy
-        R-->>M: subsidy, or as much as is left
-        note over M: subsidy added to the user's proceeds<br/>reduced silently if the pool is short
+    loop for each market with a part
+        A->>M: redeem the part for the receiver,<br/>with that market's minimum
+        M->>O: latestAnswer()
+        O-->>M: min/max price, min/max rate
+        alt a fee applies at this market's ratio
+            M->>F: fee (wrapped collateral)
+        else a subsidy applies
+            M->>R: request subsidy
+            R-->>M: subsidy, or as much as is left
+        end
+        M->>A: burn the part
+        M-->>U: wrapped collateral (+ subsidy) to the receiver
     end
 
-    U-->>M: burn anchor tokens
-    M-->>U: wrapped collateral (+ subsidy)
-    note over M: anchor supply falls<br/>collateral ratio rises
+    alt no market paid anything
+        A-->>U: revert RedemptionPaysNothing
+    end
+    note over M: every market's anchor claim<br/>falls by the same fraction
 ```
 
-**Outcome.** The user holds collateral; the system has fewer anchor claims. The collateral ratio
-**rises** — this action restores health, which is why it is subsidised when health is poor.
+**Outcome.** The holder holds a wrapped collateral token from each market. Each market has fewer
+anchor claims: above the peg its collateral ratio rises, and at or below the peg it stays where it
+is, the part having taken its pro-rata share. The anchor's fair value is where it was, or a wei
+higher, so the next
+holder is paid the same (§2.4).
 
 **Notable properties.**
-- Configuration **cannot** disallow this action; the validation rules reject a 100% fee here. An
-  anchor holder always has an exit.
-- The subsidy is best-effort. An exhausted reserve pool reduces it to whatever remains — possibly
-  zero — without failing the redemption.
-- The protocol tracks what it has minted and refuses to redeem beyond it, so anchor tokens minted by
-  another chain's deployment cannot drain this market.
+- **Every holder is paid the same fair value, whatever the order.** Each market's part is its share of
+  the amount by minted count, so every market gives up the same fraction of its anchor tokens and of
+  what backs them (R3). Redeeming first gains nothing.
+- **The holder cannot choose the market.** A market's fee-paying redeem accepts the anchor token as its
+  only caller (R4). The zero-fee redeem stays per market, for the owner and the zero-fee role, and the
+  stability-pool manager rebalances through it (§5.6).
+- **Nothing moves between markets.** Each market pays its part from its own collateral, so its books,
+  its collateral ratio and its sail price move as they would for a redemption of that part at it
+  alone.
+- **No market redeems more than it minted.** Each part is at most its market's count (R2), since the
+  listed markets' counts together equal the token's supply (R1).
+- **One minimum per market.** The caller supplies a minimum for each listed market, in the order of the
+  token's list, which never changes (§2.4). A call with a different number of minimums reverts, and so
+  does the whole redemption if any market would pay less than its minimum.
+- **All or nothing.** A market that cannot price its part reverts the whole redemption: its feed has
+  failed, or its collateral impairment is not recognized (§10.7). A market whose part is zero is not
+  called.
+- **A part worth less than a wei of its market's collateral is burned for nothing.** The holder's claim
+  on that market rounds down to nothing (A5), and the other markets pay theirs. Where no market would
+  pay anything, the redemption reverts `RedemptionPaysNothing`.
+- **Configuration cannot refuse it** (§7.5): no market's schedule can disallow its part. Each part is
+  charged a fee or paid a subsidy by its market's schedule, and the subsidy is best-effort (§2.8). Below
+  the peg the deployed schedules do neither (US-5).
+- **The caller's own tokens only.** The call takes the amount from the caller, and `type(uint256).max`
+  means the caller's whole balance. A contract redeeming for another holder takes the tokens with an
+  allowance first.
+- **The preview is exact.** `previewRedeemForCollateral(amount)` returns what each market would pay for
+  its part, from that market's own dry run, for the state at the time of the call (US-2).
 
 ### 5.4 Minting and redeeming sail tokens
 
@@ -1365,11 +1550,12 @@ collateral route, and pays each pool its anchor's share of the backing in wrappe
 repairs nothing: it is a conversion at the market's own price, for three reasons.
 
 - **The anchor is shared** (§1.4). Without the conversion a depositor in a depegged market's pool
-  could withdraw and redeem at a healthy market for 1, and the shortfall would fall on whoever redeems
-  last.
+  could withdraw and redeem through the anchor token at the anchor's fair value, above their market's
+  own price. The market's shortfall would then be shared by every holder of the anchor, rather than
+  borne first by its own pools.
 - **Whoever earns a market's return carries its risk.** The pool earns its market's harvests.
-- **Every other anchor holder is better backed afterwards.** The pool's anchor leaves with no more
-  than its share of the backing.
+- **Every other anchor holder is better backed afterwards.** The pool's anchor leaves at its market's
+  price, below the anchor's fair value, so the fair value rises for every other holder (§2.4).
 
 What it costs: the sail holders' share of a recovery falls by the collateral that leaves, and the
 pools have little left to give when the price recovers, until new deposits arrive.
@@ -1404,7 +1590,7 @@ sequenceDiagram
     end
 
     opt below the leverage floor (leveragedMintable() is false)
-        SPM->>M: size the collateral route to the floor,<br/>or the threshold if lower;<br/>at or below the peg, all the market's anchor<br/>the pools can give
+        SPM->>M: size the collateral route to the floor,<br/>or the threshold if lower,<br/>at or below the peg, all the market's anchor<br/>the pools can give
         note over SPM: split pro rata to deposits,<br/>each within the most its pool can give
         SPM->>PC: sweep anchor tokens
         SPM->>PL: sweep anchor tokens
@@ -1587,7 +1773,8 @@ flowchart TB
     subgraph core["Harbor core"]
         SPM["StabilityPool<br/>Manager"]
         SP["Stability pools"]
-        MIN["Minter"]
+        AT["Anchor token<br/><i>one per underlying</i>"]
+        MIN["Minter<br/><i>one per market</i>"]
     end
 
     subgraph feeds["Below the core"]
@@ -1596,7 +1783,9 @@ flowchart TB
 
     SPM -->|"<b>the only call out:</b><br/>compound() after every<br/>rebalance and harvest"| HY
     HY -->|"deposit, withdraw fee-exempt,<br/>claim, deposit dry run"| SP
-    HY -->|"fee-capped mint + dry run,<br/>redeem, depeg-aware price"| MIN
+    HY -->|"fee-capped mint + dry run,<br/>depeg-aware price"| MIN
+    HY -->|"redeem for collateral + preview,<br/>fair value"| AT
+    AT -->|"each market's part"| MIN
     PO -->|"prices every mint,<br/>redeem and rebalance"| MIN
 
     style core fill:#e9f5ee,stroke:#2d6a4f
@@ -1615,7 +1804,8 @@ rebalance and harvest so reinvestment tracks reward arrival without a separate k
 | Fee-capped minting, and its dry run | A vault compounding collateral into anchor tokens must not mint at a punitive fee (US-3) |
 | Deposit dry run on a stability pool | So a vault pricing a deposit never assumes the credit equals the input |
 | Fee exemption on stability-pool withdrawal | So a protocol-internal exit is not charged the early-withdrawal fee |
-| Depeg-aware anchor price | So a vault values its pool position correctly when the anchor is under-covered |
+| Depeg-aware anchor price, per market | So a vault values a pool position at what a conversion pays its market's pools when that market is under-covered (§5.6) |
+| The anchor's fair value, from the anchor token | So a vault values the anchor it holds at what a redemption pays (§2.4) |
 | Selective and partial reward claiming | So a vault can take one reward token, or part of one |
 
 **Downward** it requires a validated price — an invalid, zero or stale reading reverts rather
@@ -1879,7 +2069,9 @@ returning a substitute:
 revert. This is fail-safe rather than fail-open — the protocol refuses to transact at an unknown
 price rather than transacting at a wrong one — but it is a genuine **liveness** cost, and it is the
 one background dependency whose failure halts the market. It is carried into §9 as an availability
-risk rather than a solvency one.
+risk rather than a solvency one. It stops more than its own market: the anchor's redemption, and
+fee-paying anchor mints, stop at every market of the anchor while any market with anchor tokens
+outstanding cannot be priced (§10.7).
 
 Note that stability-pool deposits, withdrawals and reward claims **do not read the oracle**, so
 depositors retain access to their positions even while the market is halted.
@@ -1983,7 +2175,7 @@ One deployed class, the 1.30 threshold, to show the real shape:
 
 | Collateral ratio | Mint anchor | Redeem anchor | Mint sail | Redeem sail |
 |---|---|---|---|---|
-| **< 1.00×** (depegged) | **disallowed** | −1% | **99.9999%** (see below) | **disallowed** |
+| **< 1.00×** (depegged) | **disallowed** | 0% | **99.9999%** (see below) | **disallowed** |
 | 1.00 – 1.10× | **disallowed** | −0.75% | −2.5% | 4% |
 | 1.10 – 1.29× | **disallowed** | −0.3% | −1% | 4% |
 | 1.29 – 1.31× | **disallowed** | 0% | 0% | 2.5% |
@@ -1993,8 +2185,8 @@ One deployed class, the 1.30 threshold, to show the real shape:
 | **> 1.80×** | 0.25% | 0.5% | 0.25 → 1% | 1% |
 
 Read across any row and the pattern holds: **the two actions that help are cheap or paid; the two
-that hurt are expensive or shut off**, and the gap widens as health worsens. Two features of the
-real schedule are worth drawing out, because both are sharper than the principle suggests:
+that hurt are expensive or shut off**, and the gap widens as health worsens. Four features of the
+real schedule are worth drawing out:
 
 - **Anchor minting is shut off well before a depeg.** The disallow band ends just *above* the
   rebalance threshold — 1.31 for a 1.30-threshold market — and every deployed class follows the same
@@ -2003,9 +2195,12 @@ real schedule are worth drawing out, because both are sharper than the principle
 - **Magnitudes are single-digit.** The steepest fee in this class is 4%. The schedule works by
   *shutting off* the damaging action at the boundary, not by pricing it punitively — the disallow
   does the heavy lifting, and the percentages handle the healthy range.
-- **The sail-mint column is overridden near the peg.** Below the leverage floor (§2.3) — about 1.053
-  for a cap of 20 — the leverage cap refuses sail minting whatever the schedule says, so the subsidy
+- **The sail-mint column is overridden near the peg.** Below the leverage floor (§2.3) — about 1.0101
+  for the cap of 100 — the leverage cap refuses sail minting whatever the schedule says, so the subsidy
   in the 1.00–1.10 band is paid only on the part of the band above the floor.
+- **Anchor redemption below the peg is free.** A depegged market's part of a redemption takes its
+  pro-rata share, which does not move the ratio. No holder chooses the market either, so a subsidy
+  there would buy nothing (US-5).
 
 ### 7.4 The self-correcting loop
 
@@ -2075,9 +2270,10 @@ Some rules are arithmetic hygiene; two are structural guarantees.
    which excludes negatives. The protocol cannot be configured to *pay* users to damage its own
    health.
 
-Together these mean **the anchor exit is always open, sail minting is open wherever the leverage cap
-allows it, and the actions that consume solvency are never subsidised.** An anchor holder always has a redemption path; the reserve pool can never
-be drained to fund the wrong direction.
+Together these mean **no configuration closes the anchor exit, sail minting is open wherever the
+leverage cap allows it, and the actions that consume solvency are never subsidized.** An anchor
+holder has a redemption path whenever every market of the anchor can be priced (US-4.5); the reserve
+pool can never be drained to fund the wrong direction.
 
 **The precise scope of this guarantee:** it constrains *configuration*, not *upgrade*. No owner
 transaction against the deployed schedule can close an exit, whether by mistake, under pressure or
@@ -2177,7 +2373,7 @@ very different assurance.
 |---|---|---|
 | **A1** | Collateral value = anchor claim + sail claim. The sail claim is *defined* as the residual. | By construction — no code path can break an identity nothing computes independently |
 | **A2** | **Wrapped collateral is exactly conserved** across every mint and redeem: the change in the user's balance, the protocol's, the fee receiver's and the reserve pool's sums to zero, **to the wei**. Holds through depeg. | By check — asserted exactly across the tested envelope |
-| **A3** | The protocol never redeems more anchor tokens than **it** minted. | By check — what it mints is tracked independently of token supply |
+| **A3** | The protocol never redeems more anchor tokens than **it** minted. | By check — the anchor token counts what each market mints and burns, apart from its supply, and a burn beyond a market's count reverts |
 | **A4** | Sail token supply equals exactly what the protocol minted. | By construction — the protocol is the only minter and burner |
 | **A5** | Rounding always favours the protocol: a mint never mints more than the exact formula, a redeem never returns more. | By check — verified per band slice, not merely in aggregate |
 | **A7** | No sail is minted into a market that stands below the leverage floor `MINIMUM_COLLATERAL_RATIO` and has sail tokens, on any route; no retail anchor mint is served at or below it, and one that would cross it is cut at it; and the zero-fee mint of a market's first sail tokens does not leave the market below it. The zero-fee anchor mint is not judged. | By check — at the middle price, on the state before the trade: the retail mints, the conversion, and the zero-fee sail mint where sail tokens exist; on the state it leaves: the zero-fee mint of a market's first sail tokens; each reverts `BelowMinimumCollateralRatio` |
@@ -2187,10 +2383,12 @@ very different assurance.
 conservation within a tolerance. Every unit of wrapped collateral that leaves one party arrives at
 another. There is no rounding sink, and no path that quietly creates or destroys collateral.
 
-**A3 is what makes the anchor token safely multi-chain.** Anchor tokens are ordinary ERC-20s and may
-exist from other sources — another chain's deployment, or another minter. Because the protocol
-redeems only against its own count of what it minted rather than against token supply, foreign tokens cannot
-reach this market's collateral.
+**A3 bounds what each market pays out.** The anchor token is shared by every market of its
+underlying (§1.4). Each market redeems only against its count of what it minted, which the anchor
+token keeps, never against the token's supply. So no redemption takes more of its collateral than
+backs the tokens it minted.
+Through the anchor token a market's part is its share by minted count, which never exceeds its
+count (R2).
 
 ### 8.2 Pricing
 
@@ -2255,19 +2453,41 @@ handle is refused loudly, never mis-recorded.
 
 C1 and C2 are scoped to configuration, not upgrade — see §7.5 and §9.10.
 
-### 8.6 What these invariants do *not* promise
+### 8.6 The anchor's redemption
+
+| # | Invariant | Assurance |
+|---|---|---|
+| **R1** | The anchor token keeps each listed market's minted count, and the counts sum to its total supply. | By construction — every mint and burn is made by a listed market and moves that market's count by its amount, and a burn beyond a market's count reverts; the counts a deployed token starts from are checked against its supply |
+| **R2** | A redemption through the anchor token is split over the listed markets by minted count: the parts sum to the amount, each is within a wei of its market's exact share, and none exceeds its market's count. | By construction |
+| **R3** | A redemption through the anchor token never lowers the anchor's fair value, whatever the order of redemptions: each market's part takes no more than its share of what backs that market's anchor tokens. | By construction, given R2 and A5; fuzz-tested across orders of redemption |
+| **R4** | A market's anchor is redeemed for a fee only through the anchor token. The zero-fee redeem stays per market, for the owner and the zero-fee role. | By check — a market's fee-paying redeem accepts no other caller |
+| **R5** | No fee-paying anchor mint is served while the anchor's fair value is below 1. The zero-fee anchor mint is not judged. | By check — read at the middle price of every market of the anchor; the fee-capped mint takes nothing |
+| **R6** | A redemption through the anchor token is all or nothing. It reverts if a market it reaches cannot price its part, if a market would pay less than its minimum, or if no market would pay anything. A part its market would pay nothing for is burned for nothing while another part is paid. | By construction — the parts are redeemed in one transaction |
+
+**R3 is what removes the run.** Every holder is paid the same fair value however the others time
+their redemptions, so redeeming first gains nothing. It holds because R2 takes the same fraction from
+every market, and each market prices its own part (§2.4).
+
+**R1 is what makes R2 possible.** A redemption never exceeds the supply, and the supply is the sum of
+the listed counts, so no part exceeds its market's count. No market is asked to pay for tokens it did
+not mint.
+
+### 8.7 What these invariants do *not* promise
 
 Stating the boundary honestly matters as much as stating the guarantees:
 
 - **They do not promise the anchor token holds its peg.** They promise the accounting is exact, the
   incentives point the right way, and the backstop is available. If the collateral falls far and
   fast enough, the collateral ratio can reach 1 and the anchor token depegs — and the system will
-  report that truthfully rather than conceal it.
+  report that truthfully rather than conceal it. Where one market of an anchor depegs, every holder
+  redeeming through the anchor token is paid the fair value, below 1: R3 promises every holder the
+  same, not 1.
 - **They do not promise a stability-pool depositor profits.** A rebalance pays a depositor fairly, but
   in collateral or sail tokens, whose value then moves with the collateral price; a depositor can end
   up with less value than they deposited (§4, US-11). That is the risk the yield pays for.
-- **They do not promise availability.** A failed price feed halts pricing (§6.8). Solvency is
-  preserved; liveness is not.
+- **They do not promise availability.** A failed price feed halts pricing (§6.8), and at one market
+  it halts the anchor's redemption at every market of the anchor (§10.7). Solvency is preserved;
+  liveness is not.
 - **They do not bind an upgrade.** Every invariant above describes the deployed code. Replacing that
   code replaces its guarantees (§9.10).
 
@@ -2291,6 +2511,7 @@ flowchart TB
         V4["front-run a rebalance"]
         V5["drain the subsidy"]
         V6["game the withdrawal window"]
+        V13["run on a shared anchor"]
     end
     subgraph acct["Accounting surface"]
         V7["donate to inflate share price"]
@@ -2332,8 +2553,8 @@ integrity is a trust assumption**, narrowed by the validation but not eliminated
 
 A wrong low price reaches the pools too. A reported price that puts the ratio at or below 1 lets one
 call by anyone convert both pools at the share of the backing (§5.6). Where the true ratio is above 1,
-the depositors receive more than face and the sail holders pay. Retail redemption already pays any
-anchor holder the same share, so the feed's checks are the only defence either way.
+the depositors receive more than face and the sail holders pay. A redemption through the anchor token
+pays this market's part the same share, so the feed's checks are the only defense either way.
 
 ### 9.2 Stale-feed exploitation
 
@@ -2343,9 +2564,11 @@ anchor holder the same share, so the feed's checks are the only defence either w
 not fail-open: it refuses to transact at an unknown price rather than transacting at a wrong one.
 
 **Residual risk.** This converts a correctness risk into an **availability** risk, and that trade is
-deliberate. A dead feed halts minting, redeeming and rebalancing. Note the important limit on the
-blast radius: stability-pool deposits, withdrawals and reward claims do **not** read the oracle, so
-depositors keep access to their positions while the market is halted (§6.8).
+deliberate. A dead feed halts minting, redeeming and rebalancing. Through the anchor token it also
+halts the anchor's redemption and fee-paying mints at every market of the anchor (§10.7). Note the
+important limit on the blast radius: stability-pool deposits, withdrawals and reward claims do
+**not** read the oracle, so depositors keep access to their positions while the market is halted
+(§6.8).
 
 The genuinely dangerous case is a feed that halts *while the collateral ratio is falling*: rebalancing
 is priced and so also halts, and the system cannot backstop itself until the feed returns.
@@ -2417,11 +2640,12 @@ re-enter a now-smaller pool, so their share of every future harvest is larger.
 immediately afterwards. The gain is entirely in *future harvest share*: the stayer's balance has
 rebased down while the dodger's has not.
 
-At or below the peg it is not value-neutral while another market of the same anchor redeems at 1. A
-depositor who withdraws before a conversion can redeem there at 1, where the stayer is paid their
-market's share of the backing. The withdrawal window prices that exit as it prices any other: a
-depositor without an open window pays the early-withdrawal fee, which is worth paying once the
-ratio is below 1 by more than the fee.
+At or below the peg it is not value-neutral while another market of the same anchor is above it. A
+depositor who withdraws before a conversion can redeem through the anchor token at the anchor's fair
+value, while the stayer is paid their market's share of the backing, which is less (§2.4). The
+withdrawal window prices that exit as it prices any other: a depositor without an open window pays
+the early-withdrawal fee, which is worth paying once the fair value exceeds the market's share of the
+backing by more than the fee.
 
 Two mechanisms work against it:
 
@@ -2554,13 +2778,14 @@ deployed schedule closes a user's exit.
 
 **What upgrade can do.** Everything. Every contract is UUPS-upgradeable with the owner as the
 upgrade authority, so an owner who replaces an implementation is not bound by any invariant in §8 —
-the validation lives in the code being replaced. Three specific powers are worth naming:
+the validation lives in the code being replaced. Four specific powers are worth naming:
 
 | Power | Effect |
 |---|---|
 | Replace any implementation | Unbounded — supersedes every guarantee in this document |
 | `recogniseImpairment()` the recorded backing | One-directional — it can only write backing **down**, to what is held, and no owner path writes it up. What the owner controls is the *timing*: until the call the market is halted, and the collateral's yield closes the shortfall; after it, the market trades at prices that include the loss and later yield pays depositors. Delay costs availability, not value, and is visible in `impairment()` |
 | Register a yield vault | Adds a contract that is called after every rebalance and harvest |
+| Add a market to the anchor token | Lists the market for good: it mints the anchor, and every redemption of the anchor reaches it (§2.4) |
 
 **Residual risk. This is the system's root trust assumption, and it is not reducible by design** —
 only by the owner being a multisig with appropriate signers and process. Every other defence in this
@@ -2610,7 +2835,8 @@ redeemer receives more wrapped tokens per unit of value, which is right.
 
 **Residual risk — availability, not extraction.** While halted, nobody can mint, redeem or rebalance,
 and `harvestable` is zero, so the collateral's yield closes the shortfall instead of reaching the
-stability pools. What is at stake is how long the owner takes to judge; nothing can be extracted,
+stability pools. The anchor's redemption and fee-paying mints stop at every market of the anchor
+too (§10.7). What is at stake is how long the owner takes to judge; nothing can be extracted,
 because nothing can trade against the overstated figures. The condition is externally observable in
 `impairment()`.
 
@@ -2644,12 +2870,47 @@ unlikely while the ceiling stays well above a rebalance's gas cost; the real
 scenario is an inability to transact at all — network congestion or censorship — which no
 in-protocol mechanism addresses.
 
-### 9.15 Summary
+### 9.15 Running on a shared anchor
+
+**The attempt.** While one market of an anchor is below the peg, redeem the anchor at a market above
+it for 1, before the healthy markets' counts are used up. The depegged market's shortfall is left to
+whoever holds last.
+
+**Why it fails.** No holder can choose the market. A market's anchor is redeemed for a fee only
+through the anchor token (R4), and the token splits every redemption over the markets by minted
+count, each part paid at its own market's price (§5.3). So every redemption takes the same fraction
+from every market and leaves the fair value where it was (R3): the first holder out and the last are
+paid the same. Minting at face to redeem at the fair value is closed too: a fee-paying anchor mint is
+refused while the fair value is below 1 (R5), and while it is 1 a redemption pays 1.
+
+**Residual risk.** Four routes still pay someone other than the fair value, and none is open to a
+holder by choice:
+
+- **A rebalance above the peg pays its pools at face.** A market that is stressed but above the peg
+  converts its pools at 1 while the fair value is below 1 (§5.6). The rebalance is what keeps that
+  market above the peg, and its pools cannot decline it. Each anchor token it takes at 1 lowers the
+  fair value for the rest. A depositor who buys the anchor near the fair value and deposits just
+  before such a rebalance takes part of that difference from the incumbent depositors (§9.4a), not
+  from the other holders: the rebalance takes the same amount either way.
+- **The zero-fee redeem stays per market.** The owner and the zero-fee role can redeem at a chosen
+  market's own price (§3.2), a trust assumption (§9.10).
+- **A genesis ended while the fair value is below 1** mints its anchor tokens at face (§5.1). Its
+  depositors pay 1 for tokens worth the fair value, and the difference goes to the anchor's other
+  holders.
+- **A market whose holding is gone entirely cannot convert its pools.** The conversion would pay
+  nothing, and the rebalance refuses a leg that would (§5.6). Its depositors can withdraw and redeem
+  at the fair value, above their market's price of nothing.
+
+One cost is availability, not value. **A market that cannot be priced halts the anchor's redemption
+and fee-paying mints at every market of the anchor** (US-4.5, §10.7). That is the price of redeeming
+the anchor as one unit. The halt ends when the market can be priced again, with no change of code.
+
+### 9.16 Summary
 
 | Vector | Defence | Residual risk |
 |---|---|---|
 | Feed manipulation | Band, deviation and staleness checks | Sustained genuine mispricing |
-| Stale feed | Reverts (fail-safe) | **Availability** — market halts, pool access survives |
+| Stale feed | Reverts (fail-safe) | **Availability** — market halts, and with it the anchor's redemption at every market; pool access survives |
 | Flash-loan band traversal | Both ratio-lowering actions disallowed before the subsidy region; slice pricing | Floor-above-subsidies is calibration, not validated |
 | Rebalance timing — deposit before | Pro-rata dilution, exit fee, subsidies compete | Dilution of incumbent depositors — small, bounded |
 | Rebalance timing — withdraw before | Withdrawal window prices the exit; compounding restores the stayer | **Permanent harvest-share gap in the leveraged pool** |
@@ -2660,9 +2921,10 @@ in-protocol mechanism addresses.
 | Reward-integral overflow | Capped and deferred, floor bounds the divisor | Deferral latency only |
 | Hostile governance | Config validation; **upgrade unbounded** | **Root trust assumption** |
 | Vault griefing | Failures isolated; registration owner-gated | Gas exhaustion; folds into governance trust |
-| Collateral slashing | Halt — every mint, redeem and rebalance reverts `UnrecognisedImpairment` while the record exceeds the holding; plus proportional owed write-down | **Availability** — the market is halted, and harvesting suspended, until the rate recovers or the owner writes the record down; not extractable value |
+| Collateral slashing | Halt — every mint, redeem and rebalance reverts `UnrecognisedImpairment` while the record exceeds the holding; plus proportional owed write-down | **Availability** — the market is halted, with the anchor's redemption at every market, and harvesting suspended, until the rate recovers or the owner writes the record down; not extractable value |
 | Rebase vs allowance | Documented semantics | Integrator error |
 | Keeper absence | Bounties denominated in released assets | Inability to transact at all |
+| Run on a shared anchor | The anchor token is the only fee-paying redeemer, split by minted count; no fee-paying anchor mint below the fair value | A rebalance above the peg pays its pools at face; one market that cannot be priced halts the anchor's redemption |
 
 The single row in bold type is the one carried operationally rather than by the design. **Upgrade
 authority** cannot be engineered away; every other defence here is conditional on it.
@@ -2745,14 +3007,20 @@ schedule can do to each action is fixed by the code's validation of it:
   a disallow, and only the lowest band can disallow. The code refuses a retail anchor mint at or
   below the leverage floor whatever the schedule says.
 - **Anchor redeem and sail mint** raise the ratio. Their schedules charge a fee or pay a subsidy, but
-  can never disallow, and the highest band is never a subsidy. So anchor redemption is always open
-  (C1), though a schedule may charge a fee just short of 100%.
+  can never disallow, and the highest band is never a subsidy. So no schedule closes anchor
+  redemption (C1), though a schedule may charge a fee just short of 100%.
 - A ratio exactly on a band's bound is priced in the band the action moves toward: below the bound
   for a lowering action, above it for a raising one.
 
-As designed, a schedule subsidises the restoring actions — redeeming anchor, minting sail — once
-the ratio is below the threshold, and charges sail redemption its steepest fee there. A subsidy means
-the user receives more than the arithmetic rate, funded by the reserve pool while it lasts (§7.6).
+Two columns span the anchor rather than the market. A fee-paying anchor mint is refused in every
+state while any market of the anchor is below the peg (US-1.7). Anchor redemption is the market's
+part of a redemption through the anchor token, which reverts as a whole while any market of the
+anchor with anchor tokens outstanding cannot be priced (§5.3, §10.7).
+
+As designed, a schedule subsidizes the restoring actions — redeeming anchor down to the peg, minting
+sail — once the ratio is below the threshold, and charges sail redemption its steepest fee there. A
+subsidy means the user receives more than the arithmetic rate, funded by the reserve pool while it
+lasts (§7.6).
 
 ### 10.2 Genesis
 
@@ -2807,22 +3075,28 @@ the threshold (§5.6). The higher the cap, the thinner this part of the state.
 
 ### 10.6 Depegged
 
-The collateral no longer covers the anchor tokens. Four things change qualitatively:
+The collateral no longer covers the anchor tokens. Five things change qualitatively:
 
-1. **The anchor token stops being worth 1.** Its reported price becomes its pro-rata share of the
-   remaining collateral, and redemption is priced from that share. The system reports this plainly
-   rather than concealing it.
+1. **The market's anchor price stops being 1.** It becomes the pro-rata share of the remaining
+   collateral, and this market's part of a redemption is priced from that share. The system reports
+   this plainly rather than concealing it. The anchor's fair value falls below 1 with it, for every
+   holder of the anchor (§2.4).
 2. **The sail claim is worthless.** `C − P` is zero or negative, so sail tokens have no residual
    value. Sail redemption is refused by the code, whatever the schedule: it would pay nothing, and
    reverts `ReturnZeroAmount` rather than pay sail holders out of anchor holders' backing. Sail
    minting is refused by the leverage cap, the ratio being below the leverage floor (§2.3).
-3. **Redeeming anchor tokens stays open.** Each redemption takes the holder's pro-rata share of the
-   backing, so it leaves the ratio where it is rather than raising it, but it is the one exit, and no
-   schedule can disallow it (C1). As designed, the schedule subsidises it here.
+3. **Redeeming anchor tokens stays open,** through the anchor token. This market's part of each
+   redemption takes its pro-rata share of the backing, so it leaves the ratio where it is rather than
+   raising it. Every other market's part is paid at its own price, so the holder is paid the anchor's
+   fair value (§2.4). No schedule can disallow the part (C1). As designed, the schedule neither
+   charges nor subsidizes it here (US-5).
 4. **The rebalance converts the pools.** For the same reason a rebalance cannot move the ratio, so it
    no longer repairs anything. It takes all the market's anchor the pools can give and pays each pool
    its anchor's share of the backing in wrapped collateral (§5.6). Depositors receive what their
-   anchor is worth, as every anchor holder who redeems does.
+   anchor is worth at this market's price, below the anchor's fair value. The market's pools bear its
+   shortfall first, and every other holder of the anchor is better backed afterwards.
+5. **Anchor minting stops at every market of the anchor.** The anchor's fair value is below 1, so a
+   fee-paying anchor mint is refused at every market of the anchor, however healthy (US-1.7).
 
 **Exit** is by the collateral price recovering, or by a donation. A conversion leaves the pools with
 little to give, so until new deposits arrive a rebalance can do little to repair the market once the
@@ -2843,6 +3117,11 @@ Depositors therefore keep access to their positions throughout. Solvency is unto
 transact at an unknown price is what preserves it — but liveness is lost, and the loss includes
 rebalancing.
 
+**It halts the anchor with it.** A redemption through the anchor token needs every market with anchor
+tokens outstanding to price its part, so it reverts as a whole while this market cannot (US-4.5). A
+fee-paying anchor mint reads the anchor's fair value, so it is refused at every market of the anchor
+too (US-1.7). The other markets' sail mints and redeems, and their rebalances, go on.
+
 #### Halted by an unrecognised impairment
 
 The Minter halts itself for a second reason: the wrapped-to-collateral rate has fallen far enough
@@ -2858,7 +3137,8 @@ held)`.
 | **Clears** | By itself if the rate recovers; or when the owner calls `recogniseImpairment()`, writing the record down to the holding |
 
 It overlaps with the health axis the way a failed feed does: the collateral ratio goes on reporting
-the record, so a market can read Rebalanceable while no rebalance can run.
+the record, so a market can read Rebalanceable while no rebalance can run. It halts the anchor with
+it, as a failed feed does.
 
 ### 10.8 The dangerous overlap
 
@@ -2879,7 +3159,7 @@ is to reject everything. There is no pause flag anywhere in the system.
 | **Effect** | Every call reverts with a `Paused` error, except the few the stub answers itself: `owner()`, `supportsInterface()`, `proxiableUUID()`, and `upgradeToAndCall` for its owner. A plain ether transfer reverts too, without the `Paused` error |
 | **State** | Entirely preserved — the proxy's storage is untouched, so no balance, deposit or accrual is lost |
 | **Cost when unused** | **Zero.** Ordinary operation pays no gas for a pause check that isn't there |
-| **Scope** | Per contract. Pausing the Minter does not pause the stability pools |
+| **Scope** | Per contract. Pausing the Minter does not pause the stability pools. A paused Minter with anchor tokens outstanding halts its anchor's redemption at every market, as a failed feed does (§10.7) |
 | **Exit** | Upgrade back to a working implementation, by the stub's fixed owner |
 
 Two properties of this approach are worth stating because they are unusual:
@@ -2904,7 +3184,7 @@ document, the section is given.
 
 | Term | Meaning |
 |---|---|
-| **Anchor token** (*ha*) | The stable, senior token, tracking the value of a chosen underlying. Redeemable from the protocol for collateral. One per underlying on a chain, shared by that underlying's markets, and an ordinary ERC-20 that may also exist from other sources (§1.4, §2.1). The code calls it the **pegged token**: `PEGGED_TOKEN`, `peggedTokenPrice()` |
+| **Anchor token** (*ha*) | The stable, senior token, tracking the value of a chosen underlying. One per underlying on a chain, shared by that underlying's markets, which it lists. Holders redeem through it, at the anchor's fair value across its markets (§1.4, §2.4, §5.3). The code calls it the **pegged token**: `PEGGED_TOKEN`, `peggedTokenPrice()` |
 | **Sail token** (*hs*) | The leveraged, junior token, holding the residual claim `C − P`. Minted and burned only by its market (§2.1). The code calls it the **leveraged token**: `LEVERAGED_TOKEN`, `leveragedTokenPrice()` |
 | **Wrapped collateral** | The yield-bearing asset the protocol actually holds — e.g. wstETH, fxSAVE. Worth progressively more of its underlying over time |
 | **Underlying** | The asset an anchor token tracks — ETH, BTC, EUR, gold |
@@ -2919,7 +3199,8 @@ document, the section is given.
 | **Leverage ratio** | Collateral value ÷ sail token value. Rises without bound as the collateral ratio approaches 1, and is reported uncapped (§2.3) |
 | **Leverage cap** | `MAX_LEVERAGE_RATIO`: the most leverage the protocol will mint sail at. Caps minting only — never redeeming, never the reported ratio (§2.3) |
 | **Leverage floor** | `MINIMUM_COLLATERAL_RATIO`, `K/(K−1)` for a cap `K`: the collateral ratio below which no sail is minted and a rebalance pays both pools in collateral (§2.3, §5.6) |
-| **Depeg** | Collateral ratio below 1 — anchor tokens no longer fully covered (§10.6) |
+| **Depeg** | Collateral ratio below 1 — anchor tokens no longer fully covered. It lowers the anchor's fair value for every holder (§2.4, §10.6) |
+| **Fair value** | The anchor's value per token across its markets: the average of the markets' anchor prices, weighted by what each minted. What a redemption through the anchor token pays, before fees and subsidies. Below 1 while any market of the anchor is depegged (§2.4) |
 | **Rebalance threshold** | The collateral ratio below which rebalancing becomes available. Set per market by its volatility class (§7.3) |
 | **Disallow floor** | The collateral ratio at or below which the schedule refuses anchor minting. Set by the owner with the schedule; designed to sit *above* the rebalance threshold (§7.3, §10.1) |
 | **Price band** | The minimum and maximum the price source reports. Each mint and redeem picks the end that pays its caller less; the market's measures and the rebalance use the middle (§2.5) |
@@ -2952,12 +3233,13 @@ document, the section is given.
 | **Genesis** | The bootstrap phase before a market opens (§5.1, §10.2) |
 | **Recognise an impairment** | Writing the recorded backing down to what is held, after a collateral impairment. Owner-only, one-directional, and deliberately not automated. It ends the halt, moves every price to what is held, and resumes the harvest (§6.7, US-16) |
 | **Dry run** | A read-only call reporting exactly what an action would yield in the current state, including partial fills and the actually-available subsidy (US-2) |
+| **Redemption through the anchor token** | A holder's exit to collateral: the amount split over the anchor's markets by minted count, each part redeemed at its market, at its price, and paid in its wrapped collateral (§5.3) |
 
 ### Structural
 
 | Term | Meaning |
 |---|---|
-| **Market** | One deployed instance: a (collateral, underlying) pair with its own tokens, pools and solvency. Independent of every other market (§1.4) |
+| **Market** | One deployed instance: a (collateral, underlying) pair with its own sail token, pools and solvency, sharing its anchor token with the other markets of its underlying. Its books are independent of every other market's (§1.4) |
 | **Floor / ceiling** | The stability pool's supply bounds. **Precision parameters, not risk limits** — they exist to keep the liquidation loss factor positive and the reward divisor above zero (§2.6, S2, S4) |
 | **Reward divisor** | The denominator each reward accrual divides by. Held at or above the summed depositor balances so rewards conserve by construction (S4) |
 | **Reserve pool** | Collateral funding subsidies. Best-effort — it never reverts for being short (§2.8) |

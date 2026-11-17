@@ -30,7 +30,7 @@ contract LocalMarketProvenanceTest is LocalMarket {
         expected = string.concat(expected, "manager,BaoERC1967Proxy,StabilityPoolManager_v2\n");
         expected = string.concat(expected, "collateralPool,BaoERC1967Proxy,StabilityPool_v3\n");
         expected = string.concat(expected, "leveragedPool,BaoERC1967Proxy,StabilityPool_v3\n");
-        expected = string.concat(expected, "pegged,BaoERC1967Proxy,MintableBurnableERC20_v2\n");
+        expected = string.concat(expected, "pegged,BaoERC1967Proxy,PeggedToken_v1\n");
         expected = string.concat(expected, "leveraged,BaoERC1967Proxy,MintableBurnableERC20_v2\n");
         expected = string.concat(
             expected,
@@ -72,7 +72,7 @@ contract MockPoolMarketProvenanceTest is LocalMarket {
         expected = string.concat(expected, "manager,BaoERC1967Proxy,StabilityPoolManager_v2\n");
         expected = string.concat(expected, "collateralPool,BaoERC1967Proxy,MockStabilityPool\n");
         expected = string.concat(expected, "leveragedPool,BaoERC1967Proxy,MockStabilityPool\n");
-        expected = string.concat(expected, "pegged,BaoERC1967Proxy,MintableBurnableERC20_v2\n");
+        expected = string.concat(expected, "pegged,BaoERC1967Proxy,PeggedToken_v1\n");
         expected = string.concat(expected, "leveraged,BaoERC1967Proxy,MintableBurnableERC20_v2\n");
         expected = string.concat(
             expected,

@@ -38,7 +38,7 @@ abstract contract PartialDeploySetUp is BaoTest, Deploy_ETH_Minter {
         state = DeploymentState.fresh(saltPrefix, "mainnet");
         state.baoFactory = baoFactory();
 
-        deployPeggedTokenWithRoles(state, peg, mktConfigs);
+        deployPeggedTokenWithMarkets(state, peg, mktConfigs);
 
         _deployLeveragedTokenWithRoles(state, market);
         deployReservePool(state, market);

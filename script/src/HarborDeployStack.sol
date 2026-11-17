@@ -99,7 +99,7 @@ abstract contract HarborDeployStack is
     ) internal virtual {
         if (deployPeg) {
             _reportSection(string.concat("Deploying ", peg.key(), " Pegged Token"));
-            deployPeggedTokenWithRoles(state, peg, allMarkets);
+            deployPeggedTokenWithMarkets(state, peg, allMarkets);
         }
 
         for (uint256 i = 0; i < marketsToDeploy.length; i++) {

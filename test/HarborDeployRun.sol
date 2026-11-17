@@ -98,7 +98,7 @@ contract HarborDeployRun is HarborDeployStack {
             super._deployAndConfigure(state, peg, allMarkets, deployPeg, marketsToDeploy);
         } else {
             if (deployPeg) {
-                deployPeggedTokenWithRoles(state, peg, allMarkets);
+                deployPeggedTokenWithMarkets(state, peg, allMarkets);
             }
             for (uint256 i = 0; i < marketsToDeploy.length; i++) {
                 Config_MinterMarket market = marketsToDeploy[i];

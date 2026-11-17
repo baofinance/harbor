@@ -7,8 +7,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import {IBaoOwnable} from "@bao/interfaces/IBaoOwnable.sol";
 import {IBaoRoles} from "@bao/interfaces/IBaoRoles.sol";
-import {IMintableRole} from "@bao/interfaces/IMintableRole.sol";
-import {IBurnableRole} from "@bao/interfaces/IBurnableRole.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {ITokenHolder} from "@bao/interfaces/ITokenHolder.sol";
 import {MockERC20} from "@bao-test/mocks/MockERC20.sol";
 
@@ -35,8 +34,9 @@ contract MinterV2ToV3UpgradeTest is TestMinterSetUp {
         // `Minter_v2` is BaoOwnable: `initialize` names the FINAL owner and leaves the deployer holding it
         // temporarily, so the configuration below runs as this contract and `transferOwnership` completes the
         // handover at the end. Naming this contract here instead leaves nothing to transfer to.
+        // The pegged token the deploy stands up burns only through `burnFrom`, so this v2 minter burns that way.
         minter = UnsafeUpgrades.deployUUPSProxy(
-            address(new Minter_v2(wrappedCollateralToken, peggedToken, leveragedToken, "burn(uint256)")),
+            address(new Minter_v2(wrappedCollateralToken, peggedToken, leveragedToken, "burnFrom(address,uint256)")),
             abi.encodeCall(Minter_v2.initialize, (owner()))
         );
         vm.label(minter, "minter(v2)");
@@ -49,13 +49,10 @@ contract MinterV2ToV3UpgradeTest is TestMinterSetUp {
         zeroFeeRole = IMinter(minter).ZERO_FEE_ROLE();
         IBaoRoles(minter).grantRoles(zeroFee, zeroFeeRole);
 
-        // The tokens grant mint/burn to the minter's address, and this is a different one.
+        // The tokens let the minter's address mint and burn, and this is a different one.
         vm.startPrank(owner());
         IBaoRoles(leveragedToken).grantRoles(minter, minterRole | burnerRole);
-        IBaoRoles(peggedToken).grantRoles(
-            minter,
-            IMintableRole(peggedToken).MINTER_ROLE() | IBurnableRole(peggedToken).BURNER_ROLE()
-        );
+        IPeggedToken_v1(peggedToken).addMarket(minter);
         IBaoRoles(reservePool).grantRoles(minter, requesterRole);
         vm.stopPrank();
 

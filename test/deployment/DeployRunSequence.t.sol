@@ -72,7 +72,7 @@ contract ShorterDeployRunTest is DeployRunSetUp {
         bool,
         Config_MinterMarket[] memory marketsToDeploy
     ) internal override {
-        deployPeggedTokenWithRoles(state, peg, allMarkets);
+        deployPeggedTokenWithMarkets(state, peg, allMarkets);
 
         _deployLeveragedTokenWithRoles(state, marketsToDeploy[0]);
         deployReservePool(state, marketsToDeploy[0]);

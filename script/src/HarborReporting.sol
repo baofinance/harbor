@@ -80,4 +80,28 @@ abstract contract HarborReporting is Deployer {
         console.log("          To:    %s", target);
         console.log("          Call:  grantRoles(%s, %s)", grantee, roles);
     }
+
+    /// @notice A market the deployer added to a pegged token's list itself.
+    function _reportMarketAdd(string memory tokenLabel, string memory marketLabel) internal view virtual {
+        if (!_shouldReport()) {
+            return;
+        }
+        console.log("      %s: market -> %s", tokenLabel, marketLabel);
+    }
+
+    /// @notice A market the deployer cannot add to a pegged token's list, for the multisig to add.
+    /// @dev The operator's deliverable, like `_reportManualRoleGrant`, and silent under `forge test` in the same way.
+    function _reportManualMarketAdd(
+        string memory tokenLabel,
+        address token,
+        address market,
+        string memory marketLabel
+    ) internal view virtual {
+        if (!_shouldReport()) {
+            return;
+        }
+        console.log("      %s: market -> %s (MANUAL TX REQUIRED)", tokenLabel, marketLabel);
+        console.log("          To:    %s", token);
+        console.log("          Call:  addMarket(%s)", market);
+    }
 }

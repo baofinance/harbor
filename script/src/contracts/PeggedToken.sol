@@ -3,35 +3,34 @@ pragma solidity >=0.8.28 <0.9.0;
 
 import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 import {DeploymentTypes} from "@bao-script/deployment/DeploymentTypes.sol";
-import {MintableBurnableERC20_v2} from "@bao/MintableBurnableERC20_v2.sol";
-import {IMintableRole} from "@bao/interfaces/IMintableRole.sol";
-import {IBurnableRole} from "@bao/interfaces/IBurnableRole.sol";
+import {PeggedToken_v1} from "@harbor/minter/PeggedToken_v1.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
 import {Config_MinterMarket, MinterMarketConfigLib} from "@harbor-script/config/ConfigBase.sol";
 import {LibString} from "@solady/utils/LibString.sol";
 
 /// @notice Harbor pegged token deployment logic.
 /// @dev Pegged tokens are one per peg (ETH, BTC, GOLD, EUR), shared by all markets with that peg.
-/// @dev If a pegged token already exists, logs the manual grantRoles transactions required.
+/// @dev If a pegged token already exists, logs the manual addMarket transactions required.
 abstract contract PeggedToken is HarborDeployer {
     using LibString for string;
 
     // ========== PEGGED TOKEN DEPLOYMENT ==========
 
-    /// @notice Deploy MintableBurnableERC20_v2 impl only, record in state.
+    /// @notice Deploy PeggedToken_v1 impl only, record in state.
     function deployPeggedTokenImplementation(
         DeploymentTypes.State memory stateData,
         string memory key
     ) internal virtual returns (address impl) {
-        impl = address(new MintableBurnableERC20_v2());
+        impl = address(new PeggedToken_v1());
         _reportImplementation(impl);
 
-        _recordImplementation(stateData, key, "@bao/MintableBurnableERC20_v2.sol", "MintableBurnableERC20_v2", impl);
+        _recordImplementation(stateData, key, "@harbor/minter/PeggedToken_v1.sol", "PeggedToken_v1", impl);
     }
 
-    /// @notice Deploy a pegged token and grant minter roles to all markets using this peg.
+    /// @notice Deploy a pegged token and add every market using this peg to its list, by its predicted minter address.
     /// @dev If the pegged token already exists at the predicted address, logs manual TX requirements.
-    function deployPeggedTokenWithRoles(
+    function deployPeggedTokenWithMarkets(
         DeploymentTypes.State memory stateData,
         ConfigPeg pegConfig,
         Config_MinterMarket[] memory marketConfigs
@@ -53,14 +52,14 @@ abstract contract PeggedToken is HarborDeployer {
             address impl = deployPeggedTokenImplementation(stateData, tokenKey);
 
             bytes memory initData = abi.encodeCall(
-                MintableBurnableERC20_v2.initialize,
+                PeggedToken_v1.initialize,
                 (deployerOwner(), owner(), pegConfig.name(), pegConfig.symbol())
             );
 
             peggedToken = _deployProxyAndRecord(stateData, tokenKey, impl, initData);
         }
 
-        // Grant minter roles for each market
+        // Add each market to the token's list
         for (uint256 i = 0; i < marketConfigs.length; i++) {
             Config_MinterMarket market = marketConfigs[i];
             string memory configPeg = MinterMarketConfigLib.peg(market);
@@ -71,12 +70,12 @@ abstract contract PeggedToken is HarborDeployer {
 
             string memory marketKey = MinterMarketConfigLib.salt(market);
             address minter = minterAddress(market);
-            uint256 roles = IMintableRole(peggedToken).MINTER_ROLE() | IBurnableRole(peggedToken).BURNER_ROLE();
 
             if (alreadyDeployed) {
-                _reportManualRoleGrant(tokenKey, peggedToken, minter, marketKey, roles, "MINTER | BURNER");
+                _reportManualMarketAdd(tokenKey, peggedToken, minter, marketKey);
             } else {
-                _grantRoles(tokenKey, peggedToken, minter, marketKey, roles, "MINTER | BURNER");
+                _reportMarketAdd(tokenKey, marketKey);
+                IPeggedToken_v1(peggedToken).addMarket(minter);
             }
         }
     }
