@@ -3,7 +3,12 @@ pragma solidity >=0.8.28 <0.9.0;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
+import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
+import {IERC20Permit} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Permit.sol";
+import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 import {Initializable} from "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {BaoTest} from "@bao-test/BaoTest.sol";
 import {MockERC20} from "@bao-test/mocks/MockERC20.sol";
@@ -14,6 +19,7 @@ import {IBurnableFrom} from "@bao/interfaces/IBurnableFrom.sol";
 
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
 import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
+import {PeggedToken_v1} from "@harbor/minter/PeggedToken_v1.sol";
 import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {ethMintersConfig} from "@harbor-script/src/Deploy_ETH_Minter.sol";
@@ -33,6 +39,8 @@ abstract contract PeggedTokenSetUp is BaoTest {
     address internal holder = makeAddr("holder");
     address internal receiver = makeAddr("receiver");
     address internal stranger = makeAddr("stranger");
+    /// @dev Uniswap's Permit2, at the address it has on every chain.
+    address internal constant PERMIT2 = 0x000000000022D473030F116dDEE9F6B43aC78BA3;
 
     /// @dev Deploys `peg`'s pegged token with `markets` as its markets, then puts a mock market at each predicted
     ///      minter address, after the deploy, as production's minters arrive after the token.
@@ -306,6 +314,92 @@ contract PeggedToken_v1_MarketsTest is PeggedTokenSetUp {
         IPeggedToken_v1(token).initializeMarkets(new address[](0));
         vm.stopPrank();
     }
+
+    /// The anchor token accepts a signed approval (EIP-2612), and each one used moves the signer's nonce (spec §2.1).
+    function test_permit_approvesWithASignature() public {
+        (address signer, uint256 key) = makeAddrAndKey("signer");
+        uint256 deadline = block.timestamp + 1 hours;
+        bytes32 structHash = keccak256(
+            abi.encode(
+                keccak256("Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)"),
+                signer,
+                stranger,
+                3 ether,
+                IERC20Permit(token).nonces(signer),
+                deadline
+            )
+        );
+        bytes32 digest = keccak256(abi.encodePacked("\x19\x01", IERC20Permit(token).DOMAIN_SEPARATOR(), structHash));
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, digest);
+
+        IERC20Permit(token).permit(signer, stranger, 3 ether, deadline, v, r, s);
+
+        assertEq(IERC20(token).allowance(signer, stranger), 3 ether, "the signed allowance");
+        assertEq(IERC20Permit(token).nonces(signer), 1, "the nonce moved");
+    }
+
+    /// Permit2 is an ordinary spender: no holder has a standing allowance to it (spec §2.1).
+    function test_permit2_hasNoStandingAllowance() public {
+        _add(marketA);
+        _mintAs(marketA, holder, 1 ether);
+        assertEq(IERC20(token).allowance(holder, PERMIT2), 0, "no allowance to Permit2");
+    }
+
+    /// The token reports the interfaces it implements.
+    function test_supportsInterface_reportsItsInterfaces() public view {
+        assertTrue(IERC165(token).supportsInterface(type(IPeggedToken_v1).interfaceId), "IPeggedToken_v1");
+        assertTrue(IERC165(token).supportsInterface(type(IERC20).interfaceId), "IERC20");
+        assertTrue(IERC165(token).supportsInterface(type(IERC20Metadata).interfaceId), "IERC20Metadata");
+        assertTrue(IERC165(token).supportsInterface(type(IERC20Permit).interfaceId), "IERC20Permit");
+        assertTrue(IERC165(token).supportsInterface(type(IMintable).interfaceId), "IMintable");
+        assertTrue(IERC165(token).supportsInterface(type(IBurnableFrom).interfaceId), "IBurnableFrom");
+        assertTrue(IERC165(token).supportsInterface(type(IERC165).interfaceId), "IERC165");
+        assertFalse(IERC165(token).supportsInterface(0xffffffff), "not the invalid interface");
+    }
+
+    /// Only the owner upgrades the token (spec §3.2), and the token works after the upgrade.
+    function test_upgrade_onlyByTheOwner() public {
+        address implementation = address(new PeggedToken_v1());
+        vm.startPrank(stranger);
+        vm.expectRevert(IHarborOwnable.Unauthorized.selector);
+        UUPSUpgradeable(token).upgradeToAndCall(implementation, "");
+        vm.stopPrank();
+
+        vm.startPrank(HARBOR_MULTISIG);
+        UUPSUpgradeable(token).upgradeToAndCall(implementation, "");
+        vm.stopPrank();
+        _add(marketA);
+        _mintAs(marketA, holder, 1 ether);
+        assertEq(IPeggedToken_v1(token).mintedBy(marketA), 1 ether, "still mints and counts");
+    }
+
+    /// The proxy is initialized once, by the deploy, and the implementation never.
+    function test_initialize_runsOnceAndNeverOnTheImplementation() public {
+        vm.expectRevert(Initializable.InvalidInitialization.selector);
+        PeggedToken_v1(token).initialize(stranger, stranger, "name", "symbol");
+
+        address implementation = address(new PeggedToken_v1());
+        vm.expectRevert(Initializable.InvalidInitialization.selector);
+        PeggedToken_v1(implementation).initialize(stranger, stranger, "name", "symbol");
+    }
+
+    /// A deploy run against a token that already exists adds no market to it: the owner must, and the run reports the
+    /// transaction for the owner to make.
+    function test_theDeployAddsNoMarketToATokenThatExists() public {
+        // a second run with the same salt prefix predicts the same token, which exists already
+        HarborDeployRun again = new HarborDeployRun(
+            HARBOR_MULTISIG,
+            makeAddr("treasury"),
+            "test_pegged",
+            "mainnet",
+            HarborDeployRun.Cut.Minter
+        );
+        again.ensureFactory();
+        (ConfigPeg peg, Config_MinterMarket[] memory markets) = ethMintersConfig();
+        assertEq(again.peggedTokenAddress(peg.key()), token, "the same token");
+        again.deploy(peg, markets, true, new Config_MinterMarket[](0));
+        assertEq(IPeggedToken_v1(token).markets().length, 0, "nothing added by the run");
+    }
 }
 
 /// @notice Redemption, its preview and the fair value, over the USD peg's four markets. The holder holds what the
@@ -517,6 +611,103 @@ contract PeggedToken_v1_RedemptionTest is PeggedTokenSetUp {
         MockPeggedTokenMarket(marketAt[2]).setMode(MockPeggedTokenMarket.Mode.Reverts);
         vm.expectRevert(MockPeggedTokenMarket.MockPriceSourceFailed.selector);
         IPeggedToken_v1(token).fairValue();
+    }
+
+    /// The fair value is 1 while no market with a count is below the peg, and below 1 once one is (spec §2.4, US-5).
+    function test_fairValue_isOneUntilAMarketIsBelowThePeg() public {
+        assertEq(IPeggedToken_v1(token).fairValue(), 1 ether, "every market at the peg");
+        MockPeggedTokenMarket(marketAt[3]).setPrice(0.5 ether);
+        assertEq(
+            IPeggedToken_v1(token).fairValue(),
+            1 ether,
+            "a market below the peg with nothing minted counts for nothing"
+        );
+        MockPeggedTokenMarket(marketAt[0]).setPrice(1 ether - 1);
+        assertLt(IPeggedToken_v1(token).fairValue(), 1 ether, "a market with a count a wei below the peg");
+    }
+
+    /// A market whose minting is stopped stays on the list and still redeems its part (spec §2.4).
+    function test_redeemForCollateral_reachesAMarketWhoseMintingIsStopped() public {
+        vm.startPrank(HARBOR_MULTISIG);
+        IPeggedToken_v1(token).setMarketMinting(marketAt[1], false);
+        vm.stopPrank();
+        uint256[] memory paid = _redeem(60 ether, _zeroMinimums());
+        assertEq(paid[1], 20 ether, "its part, paid");
+        assertEq(IPeggedToken_v1(token).mintedBy(marketAt[1]), 180 ether, "and burned");
+    }
+
+    /// A redemption takes the caller's own tokens: an allowance from a holder lets nobody redeem the holder's tokens,
+    /// who must take them first (spec §5.3).
+    function test_redeemForCollateral_takesOnlyTheCallersTokens() public {
+        vm.startPrank(holder);
+        IERC20(token).approve(stranger, type(uint256).max);
+        vm.stopPrank();
+        uint256[] memory minimums = _zeroMinimums();
+        vm.startPrank(stranger);
+        vm.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector, stranger, 0, 60 ether));
+        IPeggedToken_v1(token).redeemForCollateral(60 ether, receiver, minimums);
+        IERC20(token).transferFrom(holder, stranger, 60 ether);
+        IPeggedToken_v1(token).redeemForCollateral(60 ether, receiver, minimums);
+        vm.stopPrank();
+        assertEq(IERC20(token).balanceOf(holder), 540 ether, "the holder's tokens, taken first and then redeemed");
+    }
+
+    /// The preview reports a part its market would pay nothing for as nothing, as the redemption pays it.
+    function test_previewRedeemForCollateral_reportsAPartPaidNothingAsNothing() public {
+        MockPeggedTokenMarket(marketAt[1]).setMode(MockPeggedTokenMarket.Mode.PaysNothing);
+        uint256[] memory previewed = IPeggedToken_v1(token).previewRedeemForCollateral(60 ether);
+        assertEq(previewed[0], 10 ether, "the first market");
+        assertEq(previewed[1], 0, "the market paying nothing");
+        assertEq(previewed[2], 30 ether, "the third market");
+        assertEq(previewed[3], 0, "the market with nothing minted");
+    }
+
+    /// The preview cannot be read while a market with a part cannot be priced: it reverts, as the redemption would.
+    function test_previewRedeemForCollateral_revertsWhenAMarketCannotPrice() public {
+        MockPeggedTokenMarket(marketAt[2]).setMode(MockPeggedTokenMarket.Mode.Reverts);
+        vm.expectRevert(MockPeggedTokenMarket.MockPriceSourceFailed.selector);
+        IPeggedToken_v1(token).previewRedeemForCollateral(60 ether);
+    }
+
+    /// Whatever sequence of mints, transfers, burns and redemptions runs, the counts sum to the supply (R1).
+    function testFuzz_theCountsSumToTheSupply_overAnySequence(uint256 seed) public {
+        address[2] memory holders = [holder, stranger];
+        for (uint256 step = 0; step < 24; step++) {
+            uint256 draw = uint256(keccak256(abi.encode(seed, step)));
+            uint256 market = draw % 3;
+            address who = holders[(draw >> 8) % 2];
+            uint256 operation = (draw >> 16) % 4;
+            uint256 balance = IERC20(token).balanceOf(who);
+            if (operation == 0) {
+                MockPeggedTokenMarket(marketAt[market]).mintPegged(who, bound(draw >> 32, 1, 1000 ether));
+            } else if (operation == 1 && balance > 0) {
+                address other = holders[((draw >> 8) + 1) % 2];
+                vm.startPrank(who);
+                IERC20(token).transfer(other, bound(draw >> 32, 1, balance));
+                vm.stopPrank();
+            } else if (operation == 2) {
+                uint256 count = IPeggedToken_v1(token).mintedBy(marketAt[market]);
+                uint256 amount = Math.min(balance, count);
+                if (amount > 0) {
+                    amount = bound(draw >> 32, 1, amount);
+                    vm.startPrank(who);
+                    IERC20(token).approve(marketAt[market], amount);
+                    vm.stopPrank();
+                    vm.startPrank(marketAt[market]);
+                    IBurnableFrom(token).burnFrom(who, amount);
+                    vm.stopPrank();
+                }
+            } else if (operation == 3 && balance > 0) {
+                vm.startPrank(who);
+                IPeggedToken_v1(token).redeemForCollateral(bound(draw >> 32, 1, balance), receiver, _zeroMinimums());
+                vm.stopPrank();
+            }
+            uint256 sum;
+            for (uint256 i = 0; i < marketAt.length; i++) {
+                sum += IPeggedToken_v1(token).mintedBy(marketAt[i]);
+            }
+            assertEq(sum, IERC20(token).totalSupply(), "the counts sum to the supply");
+        }
     }
 }
 

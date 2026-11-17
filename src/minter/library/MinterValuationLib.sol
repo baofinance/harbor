@@ -2,6 +2,7 @@
 pragma solidity 0.8.30;
 
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import {ConfigIncentiveLib} from "@harbor/minter/library/ConfigIncentiveLib.sol";
 
@@ -50,6 +51,17 @@ library MinterValuationLib {
     /// @param rate The wrapped-to-collateral rate.
     function wrappedAsCollateral(uint256 wrappedAmount, uint256 rate) internal pure returns (uint256) {
         return Math.mulDiv(wrappedAmount, rate, 1 ether);
+    }
+
+    /// @notice The wrapped collateral the calling Minter holds, converted to collateral tokens at the min rate.
+    /// @dev The one statement of what the holding stands up, read by the halt on an unrecognised impairment, by the
+    /// recognition of one and by `impairment()`, so the three cannot disagree about whether the record is covered.
+    /// It reads the balance of `address(this)`: the Minter's, in the Minter and in a library it reaches by
+    /// `DELEGATECALL`.
+    /// @param wrappedCollateralToken The Minter's wrapped collateral token.
+    /// @param minRate The min wrapped-to-collateral rate.
+    function heldAsCollateral(address wrappedCollateralToken, uint256 minRate) internal view returns (uint256) {
+        return wrappedAsCollateral(IERC20(wrappedCollateralToken).balanceOf(address(this)), minRate);
     }
 
     /// @notice The same conversion rounded up, for collateral on its way out.
