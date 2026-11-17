@@ -2,26 +2,53 @@
 
 ## Overview
 
-The Minter contract provides `dryRun` functions that simulate redemptions without executing them. Use these to display fees to users before they approve a transaction.
+A pegged token is redeemed through the pegged token itself, which splits the redemption over its markets
+and previews what each would pay. A leveraged token is redeemed at its market's Minter. Each Minter has
+`dryRun` functions that simulate its part of a redemption without executing it. Use the previews and the
+dry runs to show fees before the user signs.
 
-## Dry-Run Functions
+## Redeem Pegged Token
 
-### Redeem Pegged Token (haPB)
+The holder calls the pegged token, never a Minter: a Minter's `redeemPeggedToken` accepts only the pegged
+token as its caller. The token splits a redemption over its markets by each one's minted count, and each
+market pays its part in its own wrapped collateral, at its own price and through its own fee schedule
+(spec §5.3). Every holder redeems at the pegged token's fair value, whichever market minted their tokens.
+No approval is needed: the token moves the holder's own tokens.
 
 ```solidity
+// on the pegged token
+function markets() external view returns (address[] memory markets_); // the order of every array below
+function mintedBy(address market) external view returns (uint256 minted); // a market's count
+function fairValue() external view returns (uint256 fairValue_); // what one token redeems at, 1e18
+function previewRedeemForCollateral(uint256 amount)
+    external view returns (uint256[] memory wrappedCollateralOut); // each market's payment
+function redeemForCollateral(uint256 amount, address receiver, uint256[] calldata minWrappedCollateralOut)
+    external returns (uint256[] memory wrappedCollateralOut);
+```
+
+`previewRedeemForCollateral(amount)` returns what each market would pay, its fee taken or its subsidy
+added. The minimums are one per market, in the order of `markets()`; a market with no part takes a
+minimum of 0.
+
+A market's part is `amount × mintedBy(market) / totalSupply()`, rounded so the parts sum to `amount`:
+every part but the last is rounded down, and the last takes what remains. To show a market's fee, call
+that market's Minter dry run with its part:
+
+```solidity
+// on each Minter
 function redeemPeggedTokenDryRun(uint256 peggedIn)
     external view returns (
-        int256 incentiveRatio,             // Fee (positive) or discount (negative), 1e18 scale
+        int256 incentiveRatio,             // Fee (positive) or subsidy (negative), 1e18 scale
         uint256 fee,                       // Fee amount in wrapped collateral
-        uint256 discount,                  // Discount/bonus amount in wrapped collateral
-        uint256 peggedRedeemed,            // Amount of pegged tokens redeemed
-        uint256 wrappedCollateralReturned, // Net collateral returned
+        uint256 subsidy,                   // Subsidy from the market's reserve pool, in wrapped collateral
+        uint256 peggedRedeemed,            // Pegged tokens redeemed: burned even where nothing is paid
+        uint256 wrappedCollateralReturned, // Collateral paid, the subsidy included
         uint256 price,                     // Price used
         uint256 rate                       // Conversion rate (underlying -> wrapped)
     );
 ```
 
-### Redeem Leveraged Token (hsPB)
+## Redeem Leveraged Token
 
 ```solidity
 function redeemLeveragedTokenDryRun(uint256 leveragedIn)
@@ -35,49 +62,74 @@ function redeemLeveragedTokenDryRun(uint256 leveragedIn)
     );
 ```
 
+The redemption itself is `redeemLeveragedToken` on the Minter, which needs the Minter approved for the
+leveraged tokens.
+
 ## Understanding the Incentive Ratio
 
-- **Positive**: Fee deducted from collateral. Example: `50000000000000000` (0.05e18) = **5% fee**
-- **Negative**: Discount/bonus added. Example: `-100000000000000000` (-0.1e18) = **10% bonus**
+- **Positive**: Fee deducted from collateral. Example: `5000000000000000` (0.005e18) = **0.5% fee**
+- **Negative**: Subsidy added. Example: `-3000000000000000` (-0.003e18) = **0.3% subsidy**
 - **1e18**: Transaction is **blocked** (100% fee)
 
-For pegged tokens, discounts are paid from the reserve pool. If the reserve pool is exhausted, the discount may be reduced.
+A subsidy is paid from the market's reserve pool. If the reserve pool is exhausted, the subsidy is
+reduced to what it holds.
 
 ## Implementation
 
 ### Minimal ABI
 
 ```typescript
+const PEGGED_TOKEN_ABI = [
+  "function markets() view returns (address[])",
+  "function mintedBy(address) view returns (uint256)",
+  "function fairValue() view returns (uint256)",
+  "function previewRedeemForCollateral(uint256) view returns (uint256[])",
+  "function redeemForCollateral(uint256,address,uint256[]) returns (uint256[])",
+];
+
 const MINTER_ABI = [
   "function redeemPeggedTokenDryRun(uint256) view returns (int256, uint256, uint256, uint256, uint256, uint256, uint256)",
   "function redeemLeveragedTokenDryRun(uint256) view returns (int256, uint256, uint256, uint256, uint256, uint256)",
 ];
 ```
 
-### Calculate Fee Info
+### Preview and Redeem a Pegged Token
 
 ```typescript
-async function calculateRedeemPeggedFee(minterAddress: string, peggedAmount: string, provider: ethers.Provider) {
-  const minter = new Contract(minterAddress, MINTER_ABI, provider);
-  const [incentiveRatio, fee, discount, peggedRedeemed, wrappedCollateralReturned, price, rate] =
-    await minter.redeemPeggedTokenDryRun(peggedAmount);
-
-  const incentiveRatioBN = BigInt(incentiveRatio.toString());
-  const isDisallowed = incentiveRatioBN === BigInt("1000000000000000000");
-
-  let feePercentage = 0;
-  let discountPercentage = 0;
-  if (incentiveRatioBN > 0n) feePercentage = Number(incentiveRatioBN) / 1e16;
-  else if (incentiveRatioBN < 0n) discountPercentage = Number(-incentiveRatioBN) / 1e16;
-
+async function previewRedeemPegged(peggedTokenAddress: string, amount: bigint, provider: ethers.Provider) {
+  const token = new Contract(peggedTokenAddress, PEGGED_TOKEN_ABI, provider);
+  const [markets, previews, fairValue] = await Promise.all([
+    token.markets(),
+    token.previewRedeemForCollateral(amount),
+    token.fairValue(),
+  ]);
   return {
-    fee: fee.toString(),
-    discount: discount.toString(),
-    collateralReturned: wrappedCollateralReturned.toString(),
-    feePercentage,
-    discountPercentage,
-    isDisallowed,
-    netCollateralReturned: ethers.formatEther(wrappedCollateralReturned),
+    fairValue, // 1e18 is one unit of the peg
+    parts: markets.map((market: string, i: number) => ({ market, wrappedCollateralOut: previews[i] })),
+  };
+}
+
+async function redeemPegged(peggedToken: Contract, amount: bigint, receiver: string) {
+  const previews: bigint[] = await peggedToken.previewRedeemForCollateral(amount);
+  const minimums = previews.map((wrappedOut) => (wrappedOut * 995n) / 1000n); // 0.5% on each market's part
+  return peggedToken.redeemForCollateral(amount, receiver, minimums);
+}
+```
+
+### A Market's Fee on Its Part
+
+```typescript
+async function marketRedeemFee(minterAddress: string, part: bigint, provider: ethers.Provider) {
+  const minter = new Contract(minterAddress, MINTER_ABI, provider);
+  const [incentiveRatio, fee, subsidy, , wrappedCollateralReturned] = await minter.redeemPeggedTokenDryRun(part);
+  const ratio = BigInt(incentiveRatio.toString());
+  return {
+    fee,
+    subsidy,
+    wrappedCollateralReturned,
+    feePercentage: ratio > 0n ? Number(ratio) / 1e16 : 0,
+    subsidyPercentage: ratio < 0n ? Number(-ratio) / 1e16 : 0,
+    isDisallowed: ratio === 10n ** 18n,
   };
 }
 ```
@@ -85,52 +137,31 @@ async function calculateRedeemPeggedFee(minterAddress: string, peggedAmount: str
 ### wagmi/viem Hook
 
 ```typescript
-function useRedeemPeggedFee(minterAddress: string, amount: string) {
-  const amountWei = amount ? parseEther(amount).toString() : "0";
+function useRedeemPeggedPreview(peggedTokenAddress: string, amount: string) {
+  const amountWei = amount ? parseEther(amount) : 0n;
 
   const { data, isLoading, error } = useReadContract({
-    address: minterAddress as `0x${string}`,
-    abi: MINTER_ABI,
-    functionName: "redeemPeggedTokenDryRun",
-    args: [BigInt(amountWei)],
-    query: { enabled: !!amount && amount !== "0" },
+    address: peggedTokenAddress as `0x${string}`,
+    abi: PEGGED_TOKEN_ABI,
+    functionName: "previewRedeemForCollateral",
+    args: [amountWei],
+    query: { enabled: amountWei > 0n },
   });
 
-  // Process data same as above
+  // data holds each market's payment, in the order of markets()
 }
 ```
 
 ## Fee Structure Reference
 
-### Pegged Token (haPB) Fees
-
-| Collateral Ratio | Fee/Discount |
-|-----------------|--------------|
-| < 1.0x | -10% (Discount) |
-| 1.0x - 1.05x | -5% (Discount) |
-| 1.05x - 1.1x | 0% (Free) |
-| 1.1x - 1.2x | 1% |
-| 1.2x - 1.3x | 2% |
-| 1.3x - 1.5x | 3% |
-| 1.5x - 2.0x | 4% |
-| > 2.0x | 5% |
-
-### Leveraged Token (hsPB) Fees
-
-| Collateral Ratio | Fee |
-|-----------------|-----|
-| < 1.0x | 100% (Blocked) |
-| 1.0x - 1.05x | 30% |
-| 1.05x - 1.1x | 15% |
-| 1.1x - 1.2x | 8% |
-| 1.2x - 1.3x | 5% |
-| 1.3x - 1.5x | 3% |
-| 1.5x - 2.0x | 2% |
-| > 2.0x | 1.5% |
+Each market's schedules are on its Minter, `config()`, and change with its collateral ratio; read them
+there rather than from a table here. Spec §7.3 shows the shape of one deployed class.
 
 ## Notes
 
-- Fees are dynamic -- they change based on the current collateral ratio. Always call the dry-run right before showing transaction details.
-- Even if the dry-run succeeds, the actual transaction may fail if the collateral ratio changes between dry-run and execution.
+- Fees are dynamic -- they change based on the current collateral ratio. Always call the preview and the
+  dry-run right before showing transaction details.
+- Even if the preview succeeds, the actual transaction may fail if a market's collateral ratio changes
+  between the preview and execution: the minimums then refuse it.
+- A market that cannot be priced stops the whole pegged token redemption, at every market.
 - The `price` and `rate` values can be used to display the current exchange rate and price impact.
-- Always call the dry-run again right before submitting the transaction for accuracy.

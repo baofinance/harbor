@@ -118,40 +118,39 @@ The pegged token (haPB) targets a $1.00 USD peg. The actual redemption value can
 
 ### Fetching Price
 
+Each market reports its own pegged token price, and the pegged token reports its fair value across its
+markets:
+
 ```typescript
-const priceRaw = await minter.peggedTokenPrice(); // uint256, 18 decimals
-const priceInStETH = parseFloat(priceRaw.toString()) / 1e18;
+const marketPrice = await minter.peggedTokenPrice(); // uint256, 1e18 is one unit of the peg
+const fairValue = await peggedToken.fairValue(); // uint256, 1e18 is one unit of the peg
 ```
 
-The returned value is in **stETH units** (not USD). To get USD:
-
-```
-priceUSD = priceInStETH * stETHPriceUSD
-```
-
-Example: if `peggedTokenPrice()` returns 0.0005 and stETH = $2000, then 1 haPB = 0.0005 * $2000 = $1.00.
+Both are in units of the peg, scaled by 1e18: `1e18` is one dollar for a USD pegged token, one euro for a
+EUR one. A market's price is `min(1e18, collateralRatio())`, and 1e18 while the market has minted nothing:
+while its count, `mintedBy(minter)` on the pegged token, is 0. The fair value is the markets' prices,
+weighted by their counts.
 
 ### Simplified Approach
 
-For most frontend purposes, assume $1.00 per pegged token:
+For most frontend purposes, assume one unit of the peg per pegged token:
 
 ```typescript
-const PEGGED_TOKEN_PRICE_USD = 1.0;
+const PEGGED_TOKEN_PRICE_IN_PEG = 1.0;
 ```
 
-Use `peggedTokenPrice()` only for:
-- Detecting depeg status
-- Showing actual redemption value
-- Advanced calculations
+Use `fairValue()` for:
+- Showing what a redemption pays per token: every holder redeems at the fair value, whichever market
+  minted their tokens
+- Detecting a depeg of the pegged token
+
+Use a market's `peggedTokenPrice()` to show which market is below the peg.
 
 ### Depeg Detection
 
 ```typescript
-const priceUSD = priceInStETH * stETHPriceUSD;
-const isPegged = Math.abs(priceUSD - 1.0) < 0.01; // Within 1 cent
+const isPegged = fairValue === 10n ** 18n; // the fair value is never above 1e18
 ```
-
-When `peggedTokenBalance() == 0`, the function returns 1.0 as default.
 
 ---
 

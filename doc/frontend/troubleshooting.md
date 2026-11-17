@@ -201,51 +201,73 @@ if (userBalance === 0n) {
 }
 ```
 
-### Insufficient Token Allowance (90% of Redeem Failures)
+### Token Allowance
 
-Always check and request approval before redeeming:
+A pegged token redemption needs no approval: the holder calls the pegged token's `redeemForCollateral`,
+which moves the holder's own tokens. A Minter's `redeemPeggedToken` accepts only the pegged token as its
+caller, and reverts `CallerIsNotPeggedToken` for anyone else. A leveraged token redemption is still made
+at the Minter, and needs the Minter approved for the leveraged tokens:
 
 ```typescript
-const allowance = await peggedToken.allowance(userAddress, minterAddress);
+const allowance = await leveragedToken.allowance(userAddress, minterAddress);
 if (allowance < redeemAmount) {
-  await peggedToken.approve(minterAddress, redeemAmount);
+  await leveragedToken.approve(minterAddress, redeemAmount);
 }
 ```
 
-### Insufficient Redeemable Tokens in Minter
+### No Market Pays for the Redemption
 
-Error: `InsufficientRedeemableTokens`
+Error: `RedemptionPaysNothing(amount)`
 
-```typescript
-const minterBalance = await minter.peggedTokenBalance();
-if (redeemAmount > minterBalance) {
-  // Show: "Only X tokens available for redemption"
-}
-```
-
-### Zero Collateral Returned
-
-Error: `ReturnZeroAmount`
-
-Fees exceed the redemption value or price oracle data is invalid. Always run a dry-run first:
+The pegged token splits a redemption over its markets by each one's minted count, which
+`mintedBy(minter)` on the pegged token reads. No market is asked for more than it minted. A market whose
+part is worth less than a wei of its collateral burns that part for nothing. When no market would pay
+anything, the pegged token reverts. Preview the redemption first:
 
 ```typescript
-const dryRun = await minter.redeemPeggedTokenDryRun(redeemAmount);
-if (dryRun.wrappedCollateralReturned === 0n) {
+const previews = await peggedToken.previewRedeemForCollateral(redeemAmount);
+if (previews.every((wrappedOut) => wrappedOut === 0n)) {
   // Show: "Redemption would return zero collateral"
 }
 ```
 
+### A Market Pays Less Than Its Minimum
+
+Error: `ReturnInsufficientAmount(wrappedCollateral, paid, minimum)` from the market that falls short, or
+`MinimumsDoNotMatchMarkets(given, listed)` when the minimums are not one per market.
+
+Pass one minimum per market, in the order of `markets()`, taken from the preview:
+
+```typescript
+const previews = await peggedToken.previewRedeemForCollateral(redeemAmount);
+const minimums = previews.map((wrappedOut) => (wrappedOut * 995n) / 1000n); // 0.5% on each market's part
+await peggedToken.redeemForCollateral(redeemAmount, receiverAddress, minimums);
+```
+
 ### Complete Pre-Redemption Check
 
-Before allowing a redeem:
+Before allowing a pegged token redemption:
 
 - User has pegged token balance > 0
-- User has approved Minter to spend pegged tokens
-- Minter has sufficient pegged token balance
-- Dry-run returns non-zero collateral
+- The preview pays something at one market at least
+- One minimum per market, in the order of `markets()`
 - Amount is in wei (not human-readable)
 - User is on the correct chain (31337)
+
+## Mint Errors
+
+### Error `FairValueBelowPeg(fairValue)`
+
+A fee-paying pegged token mint is refused while the pegged token's `fairValue()` is below 1e18: one of
+its markets is below the peg, and a token minted at face would be worth less than the collateral paid
+for it. The fee-capped mint takes nothing instead, and `mintPeggedTokenDryRun` reports nothing minted.
+
+```typescript
+const fairValue = await peggedToken.fairValue();
+if (fairValue < 10n ** 18n) {
+  // Show: "Minting is closed while the anchor is below its peg"
+}
+```
 
 ### Error Decoding
 

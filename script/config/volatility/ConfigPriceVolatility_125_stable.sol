@@ -37,7 +37,7 @@ contract ConfigPriceVolatility_125_stable is ConfigPriceVolatilityBase {
         redeemPeggedBounds[5] = 1.60e18;
 
         int256[] memory redeemPeggedRatios = new int256[](7);
-        redeemPeggedRatios[0] = -1e16;
+        redeemPeggedRatios[0] = 0;
         redeemPeggedRatios[1] = -0.75e16;
         redeemPeggedRatios[2] = -0.3e16;
         redeemPeggedRatios[3] = 0;

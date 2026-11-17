@@ -18,6 +18,16 @@ import {ConfigMarket_EUR_fxUSD_mainnet} from "@harbor-script/config/markets/Conf
 import {ConfigMarket_EUR_stETH_mainnet} from "@harbor-script/config/markets/ConfigMarket_EUR_stETH_mainnet.sol";
 import {IHarborConfig} from "@harbor-script/config/IHarborConfig.sol";
 import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
+import {IMinter} from "@harbor/interfaces/IMinter.sol";
+import {ConfigPriceVolatilityBase} from "@harbor-script/config/volatility/ConfigPriceVolatilityBase.sol";
+import {ConfigPriceVolatility_105} from "@harbor-script/config/volatility/ConfigPriceVolatility_105.sol";
+import {ConfigPriceVolatility_105_stable} from "@harbor-script/config/volatility/ConfigPriceVolatility_105_stable.sol";
+import {ConfigPriceVolatility_115} from "@harbor-script/config/volatility/ConfigPriceVolatility_115.sol";
+import {ConfigPriceVolatility_115_stable} from "@harbor-script/config/volatility/ConfigPriceVolatility_115_stable.sol";
+import {ConfigPriceVolatility_125} from "@harbor-script/config/volatility/ConfigPriceVolatility_125.sol";
+import {ConfigPriceVolatility_125_stable} from "@harbor-script/config/volatility/ConfigPriceVolatility_125_stable.sol";
+import {ConfigPriceVolatility_130} from "@harbor-script/config/volatility/ConfigPriceVolatility_130.sol";
+import {ConfigPriceVolatility_130_stable} from "@harbor-script/config/volatility/ConfigPriceVolatility_130_stable.sol";
 import {allMintersConfig, marketsNamed, marketsToUpgrade, pegNamed} from "@harbor-script/src/AllMintersConfig.sol";
 import {ethMintersConfig} from "@harbor-script/src/Deploy_ETH_Minter.sol";
 import {usdMintersConfig} from "@harbor-script/src/Deploy_USD_Minter.sol";
@@ -176,6 +186,32 @@ contract ConfigTest is Test {
                 200 * dollarOfCollateral,
                 string.concat(market, ": a rebalance's ceiling is two hundred dollars' worth")
             );
+        }
+    }
+
+    /// Every target volatility class pays nothing for redeeming the anchor below the peg: through the anchor token no
+    /// holder chooses the market, so a subsidy there changes nobody's choice and goes to whoever redeems first. The
+    /// classes that record what is deployed, `_may_26`, hold what the chain holds.
+    function test_everyTargetVolatilityClass_paysNothingForRedeemingTheAnchorBelowThePeg() public {
+        ConfigPriceVolatilityBase[8] memory classes = [
+            ConfigPriceVolatilityBase(new ConfigPriceVolatility_105()),
+            new ConfigPriceVolatility_105_stable(),
+            new ConfigPriceVolatility_115(),
+            new ConfigPriceVolatility_115_stable(),
+            new ConfigPriceVolatility_125(),
+            new ConfigPriceVolatility_125_stable(),
+            new ConfigPriceVolatility_130(),
+            new ConfigPriceVolatility_130_stable()
+        ];
+        for (uint256 i = 0; i < classes.length; i++) {
+            string memory class = string.concat("class ", LibString.toString(i));
+            IMinter.IncentiveConfig memory redeemAnchor = classes[i].minterConfig().redeemPeggedIncentiveConfig;
+            assertEq(
+                redeemAnchor.collateralRatioBandUpperBounds[0],
+                1 ether,
+                string.concat(class, ": the first band ends at the peg")
+            );
+            assertEq(redeemAnchor.incentiveRatios[0], 0, string.concat(class, ": and pays nothing"));
         }
     }
 
