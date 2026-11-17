@@ -334,6 +334,22 @@ library MinterValuationLib {
         }
     }
 
+    /// @notice A market's pegged token price, in units of 1e18: what each of its `peggedTokenBalance_` pegged tokens is
+    ///         worth against `collateralTokenBalance_` of collateral at `collateralPrice` - one unit at most, its share
+    ///         of the collateral below that. 1e18 with nothing minted, whatever the price.
+    function peggedTokenPrice(
+        uint256 peggedTokenBalance_,
+        uint256 collateralTokenBalance_,
+        uint256 collateralPrice
+    ) internal pure returns (uint256 nav) {
+        if (peggedTokenBalance_ == 0) {
+            nav = 1 ether;
+        } else {
+            (, nav) = tokenValuesE36(peggedTokenBalance_, collateralTokenBalance_, collateralPrice);
+            nav = nav / peggedTokenBalance_;
+        }
+    }
+
     function peggedTokenPriceE36(
         uint256 peggedTokenBalance_,
         uint256 collateralTokenBalance_,

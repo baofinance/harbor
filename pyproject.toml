@@ -1,10 +1,10 @@
 [project]
 name = "bao-minter"
 version = "0.1.0"
-description = "vyper/ruff for Bao Minter"
+description = "ruff for Bao Minter"
 readme = "README.md"
 requires-python = "==3.10.*"
-dependencies = ["mamushi>=0.1.1", "vyper==0.3.10"]
+dependencies = []
 
 [tool.ruff]
 extend = "lib/bao-base/pyproject.toml"

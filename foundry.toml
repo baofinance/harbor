@@ -2,7 +2,6 @@
 src = "src"
 out = "out"
 libs = ["lib"]
-evm_version = "cancun"
 
 auto_detect_remappings = false # remappings seem to cause problems
 optimizer = true
@@ -43,9 +42,10 @@ remappings = [
 gas_reports = [
   "Config_v2",
   "Genesis_v1",
-  "Minter_v3",
+  "Minter_v4",
+  "PeggedToken_v1",
   "ReservePool_v1",
-  "StabilityPoolManager_v2",
+  "StabilityPoolManager_v3",
   "StabilityPool_v3",
   "TokenDistributor_v1",
   "StringPacking_v1",
@@ -62,19 +62,6 @@ fs_permissions = [
 [lint]
 exclude_lints = ["mixed-case-function", "mixed-case-variable"]
 severity = ["gas"]
-
-# slither building profile - removes vyper
-[profile.novyper]
-skip = ["**/*.vy"]
-
-[vyper]
-path = ".venv/bin/vyper"
-# version = "0.3.10"
-# evm_version = "shanghai" # or "london", "cancun" depending on your target
-optimize = "gas"
-# optimize_runs = 700
-# via_ir = false           # you can enable this later if needed
-
 
 [etherscan]
 mainnet = { key = "${ETHERSCAN_KEY}" }

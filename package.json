@@ -1,7 +1,6 @@
 {
   "license": "MIT",
   "scripts": {
-    "uv": "uv sync; echo \"to enable vyper builds, run:\n   source ./.venv/bin/activate\"",
     "foundryup": "curl -L https://foundry.paradigm.xyz | bash && foundryup",
     "doctor": "./lib/bao-base/run doctor",
     "setup": "./lib/bao-base/run setup",

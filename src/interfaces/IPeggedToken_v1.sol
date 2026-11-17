@@ -110,4 +110,9 @@ interface IPeggedToken_v1 is IToken {
     /// @notice The fair value of one pegged token, in units of 1e18: the markets' pegged token prices, weighted by
     ///         their counts. 1e18 with nothing minted.
     function fairValue() external view returns (uint256 fairValue_);
+
+    /// @notice The fair value as `fairValue()` gives it, with the calling market's own price taken as `callerPrice`
+    ///         instead of asked of it: for a market that has just priced itself, so that it does not read its price
+    ///         source twice. Reverts `MarketNotListed` for a caller not on the list.
+    function fairValueWithCallerPrice(uint256 callerPrice) external view returns (uint256 fairValue_);
 }

@@ -19,6 +19,7 @@ import {IBurnableFrom} from "@bao/interfaces/IBurnableFrom.sol";
 
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
 import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
+import {IPeggedTokenMarket_v1} from "@harbor/interfaces/IPeggedTokenMarket_v1.sol";
 import {PeggedToken_v1} from "@harbor/minter/PeggedToken_v1.sol";
 import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
@@ -269,6 +270,15 @@ contract PeggedToken_v1_MarketsTest is PeggedTokenSetUp {
         assertEq(IPeggedToken_v1(token).fairValue(), 1 ether, "no markets");
         _add(marketA);
         assertEq(IPeggedToken_v1(token).fairValue(), 1 ether, "a market with nothing minted");
+    }
+
+    /// With nothing minted the fair value with a caller's price is 1 too, whatever price the caller gives.
+    function test_fairValueWithCallerPrice_isOneWithNothingMinted() public {
+        _add(marketA);
+        vm.startPrank(marketA);
+        uint256 fairValue = IPeggedToken_v1(token).fairValueWithCallerPrice(0.5 ether);
+        vm.stopPrank();
+        assertEq(fairValue, 1 ether, "nothing minted");
     }
 
     /// With no markets there is nothing to redeem: the caller's whole balance is nothing.
@@ -624,6 +634,53 @@ contract PeggedToken_v1_RedemptionTest is PeggedTokenSetUp {
         );
         MockPeggedTokenMarket(marketAt[0]).setPrice(1 ether - 1);
         assertLt(IPeggedToken_v1(token).fairValue(), 1 ether, "a market with a count a wei below the peg");
+    }
+
+    /// For a listed caller the fair value takes the caller's own price as given and asks every other market with a
+    /// count for its own: the caller is not called back.
+    function test_fairValueWithCallerPrice_takesTheCallersPriceAndAsksTheOthers() public {
+        MockPeggedTokenMarket(marketAt[1]).setPrice(0.8 ether);
+        uint256 supply = IERC20(token).totalSupply();
+        uint256 expected = (100 ether * 0.5 ether + 200 ether * 0.8 ether + 300 ether * 1 ether) / supply;
+        vm.expectCall(marketAt[0], abi.encodeCall(IPeggedTokenMarket_v1.peggedTokenPrice, ()), 0);
+        vm.expectCall(marketAt[1], abi.encodeCall(IPeggedTokenMarket_v1.peggedTokenPrice, ()), 1);
+        vm.expectCall(marketAt[2], abi.encodeCall(IPeggedTokenMarket_v1.peggedTokenPrice, ()), 1);
+
+        vm.startPrank(marketAt[0]);
+        uint256 fairValue = IPeggedToken_v1(token).fairValueWithCallerPrice(0.5 ether);
+        vm.stopPrank();
+
+        assertEq(fairValue, expected, "(50 + 160 + 300) / 600");
+    }
+
+    /// Given the price the caller itself reports, the fair value with the caller's price is the fair value.
+    function test_fairValueWithCallerPrice_atTheCallersOwnPrice_isTheFairValue() public {
+        MockPeggedTokenMarket(marketAt[2]).setPrice(0.7 ether);
+        uint256 fairValue = IPeggedToken_v1(token).fairValue();
+        assertLt(fairValue, 1 ether, "fixture: the caller's price moves the fair value");
+
+        vm.startPrank(marketAt[2]);
+        uint256 withItsPrice = IPeggedToken_v1(token).fairValueWithCallerPrice(0.7 ether);
+        vm.stopPrank();
+
+        assertEq(withItsPrice, fairValue, "the same as the fair value");
+    }
+
+    /// A caller with nothing minted counts for nothing, so the price it gives is not used.
+    function test_fairValueWithCallerPrice_ofACallerWithNothingMinted_ignoresItsPrice() public {
+        vm.startPrank(marketAt[3]);
+        uint256 fairValue = IPeggedToken_v1(token).fairValueWithCallerPrice(0);
+        vm.stopPrank();
+
+        assertEq(fairValue, 1 ether, "every market with a count is at 1");
+    }
+
+    /// A caller not on the list is refused by name.
+    function test_fairValueWithCallerPrice_refusesACallerNotListed() public {
+        vm.startPrank(stranger);
+        vm.expectRevert(abi.encodeWithSelector(IPeggedToken_v1.MarketNotListed.selector, stranger));
+        IPeggedToken_v1(token).fairValueWithCallerPrice(1 ether);
+        vm.stopPrank();
     }
 
     /// A market whose minting is stopped stays on the list and still redeems its part (spec §2.4).

@@ -349,18 +349,12 @@ contract Minter_v4 is
     function peggedTokenPrice() external view override returns (uint256 nav) {
         MinterStorage storage $ = _getMinterStorage();
         uint256 peggedTokenBalance_ = _peggedTokenBalance();
-        if (peggedTokenBalance_ == 0) {
-            nav = 1 ether;
-        } else {
-            MinterValuationLib.OracleReading memory reading = MinterValuationLib.readOracle($.priceOracle);
-            // slither-disable-next-line unused-return only the pegged value is needed here
-            (, uint256 peggedValueE36) = MinterValuationLib.tokenValuesE36(
-                peggedTokenBalance_,
-                $.underlyingCollateral,
-                MinterValuationLib.midPrice(reading)
-            );
-            nav = peggedValueE36 / peggedTokenBalance_;
+        // With nothing minted the price is 1 whatever the oracle says, so it is not read.
+        uint256 collateralPrice;
+        if (peggedTokenBalance_ != 0) {
+            collateralPrice = MinterValuationLib.midPrice(MinterValuationLib.readOracle($.priceOracle));
         }
+        nav = MinterValuationLib.peggedTokenPrice(peggedTokenBalance_, $.underlyingCollateral, collateralPrice);
     }
 
     /// @inheritdoc IMinter_v4
@@ -757,8 +751,15 @@ contract Minter_v4 is
         }
         {
             // A pegged token minted at face while the fair value is below 1 would be worth less than the collateral
-            // paid for it. Refused in the same shape as at the min CR.
-            uint256 fairValue_ = IPeggedToken_v1(PEGGED_TOKEN).fairValue();
+            // paid for it. Refused in the same shape as at the min CR. This market's own price comes from the reading
+            // the mint took, so the oracle is read once.
+            uint256 fairValue_ = IPeggedToken_v1(PEGGED_TOKEN).fairValueWithCallerPrice(
+                MinterValuationLib.peggedTokenPrice(
+                    peggedTokenBalance_,
+                    underlyingCollateral_,
+                    MinterValuationLib.midPrice(reading)
+                )
+            );
             if (fairValue_ < 1 ether) {
                 if (maxFeeRatio == type(uint256).max) {
                     revert FairValueBelowPeg(fairValue_);

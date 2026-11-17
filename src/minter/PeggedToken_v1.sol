@@ -282,19 +282,42 @@ contract PeggedToken_v1 is
     /// @inheritdoc IPeggedToken_v1
     /// @dev Reads only the markets with a count, so a market with nothing minted, paused or not, is never called.
     function fairValue() external view returns (uint256 fairValue_) {
+        // the zero address is never listed, so every market is asked
+        fairValue_ = _fairValue(_getPeggedTokenStorage(), address(0), 0);
+    }
+
+    /// @inheritdoc IPeggedToken_v1
+    /// @dev Reads only the other markets with a count. The caller's price is its own: a listed market that gave a
+    ///      wrong one could as well report it from its `peggedTokenPrice()`.
+    function fairValueWithCallerPrice(uint256 callerPrice) external view returns (uint256 fairValue_) {
+        PeggedTokenStorage storage $ = _getPeggedTokenStorage();
+        address caller = _msgSender();
+        if (!$.marketByAddress[caller].listed) {
+            revert MarketNotListed(caller);
+        }
+        fairValue_ = _fairValue($, caller, callerPrice);
+    }
+
+    /// @dev The markets' pegged token prices weighted by their counts, `caller`'s taken as `callerPrice` and every
+    ///      other market's asked of it; 1e18 with nothing minted.
+    function _fairValue(
+        PeggedTokenStorage storage $,
+        address caller,
+        uint256 callerPrice
+    ) private view returns (uint256 fairValue_) {
         uint256 supply = totalSupply();
         // slither-disable-next-line incorrect-equality
         if (supply == 0) {
             fairValue_ = 1 ether;
         } else {
-            PeggedTokenStorage storage $ = _getPeggedTokenStorage();
             uint256 valueE18;
             for (uint256 i = 0; i < $.markets.length; i++) {
                 address market = $.markets[i];
                 uint256 minted = $.marketByAddress[market].minted;
                 if (minted != 0) {
                     // slither-disable-next-line calls-loop each market's price is its own
-                    valueE18 += IPeggedTokenMarket_v1(market).peggedTokenPrice() * minted;
+                    uint256 price = market == caller ? callerPrice : IPeggedTokenMarket_v1(market).peggedTokenPrice();
+                    valueE18 += price * minted;
                 }
             }
             // the counts sum to the supply, so this is the count-weighted average of the prices

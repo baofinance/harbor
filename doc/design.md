@@ -205,6 +205,10 @@ Nothing is caught, so the redemption is all or nothing (R6).
 rounded down. It sums only the markets with a count above zero, and $p_i$ is each one's
 `peggedTokenPrice()`, read at the middle of its bands. With nothing minted it returns $10^{18}$, as
 `peggedTokenPrice()` does. A market that cannot be priced makes it revert (spec §2.4).
+`fairValueWithCallerPrice(callerPrice)` returns the same sum with the calling market's $p_i$ taken as
+`callerPrice` instead of asked of it, for a market that has just priced itself; every other market is
+asked. It refuses a caller not on the list with `MarketNotListed`. A listed market's price is its own
+either way: a wrong `callerPrice` is one it could as well report from `peggedTokenPrice()`.
 
 **Other views.** `markets()` returns the list, which callers need to order their minimums.
 `mintedBy(market)` returns a market's count, which its Minter and its manager read.
@@ -258,8 +262,9 @@ instead:
 it reports the incentive ratio of the band the market is in, as it does today. The ratio's own
 formula divides by what the part takes from the backing, which can be zero there.
 
-**The fee-paying anchor mints** read `IPeggedToken_v1(PEGGED_TOKEN).fairValue()` after the oracle,
-before anything moves. Below $10^{18}$ they refuse, in the same shape as their refusal at the leverage
+**The fee-paying anchor mints** read `IPeggedToken_v1(PEGGED_TOKEN).fairValueWithCallerPrice(price)`
+after the oracle, before anything moves, with `price` their own pegged token price from the reading
+the mint took. Below $10^{18}$ they refuse, in the same shape as their refusal at the leverage
 floor:
 
 - The uncapped mint reverts `FairValueBelowPeg(fairValue)`.
@@ -267,9 +272,10 @@ floor:
   minimum, it reverts `MintInsufficientAmount(PEGGED_TOKEN, 0, minimum)`.
 - `mintPeggedTokenDryRun` reports nothing minted.
 
-The fair value reads every market of the anchor, this one included. Its `peggedTokenPrice()` is a
-view, and OpenZeppelin's reentrancy guard does not guard views, so the call back into the Minter
-during its mint is allowed. The minting market's oracle is read twice.
+The fair value asks every other market of the anchor with a count for its price, and takes the
+minting market's from it, so the minting market's oracle is read once and the Minter is not called
+back during its mint. Its price comes from `MinterValuationLib.peggedTokenPrice`, the function its
+`peggedTokenPrice()` returns, so the two cannot differ.
 
 **Unchanged:** the zero-fee mint and redeem, with the redeem's refusal to pay nothing; the sail
 paths; and every other view, apart from where each reads its count.
@@ -295,8 +301,9 @@ so each market's Minter and manager move together.
   `Minter_v4.redeemPeggedToken` once per market with a part. Each of those reads its count from the
   token, calls `burnFrom` back on it, and pays fees, subsidies and collateral as `Minter_v3` does.
 - **A fee-paying anchor mint** (spec §5.2) is `Minter_v4.mintPeggedToken`. It calls
-  `PeggedToken_v1.fairValue`, which calls `peggedTokenPrice` on each market with a count. Then the
-  Minter mints through `mint` on the token, which adds to its count.
+  `PeggedToken_v1.fairValueWithCallerPrice` with its own price, which calls `peggedTokenPrice` on each
+  other market with a count. Then the Minter mints through `mint` on the token, which adds to its
+  count.
 - **A rebalance** (spec §5.6) is `StabilityPoolManager_v3.rebalance`. It sizes each leg with the count
   from the token, then calls `freeRedeemPeggedToken`, whose burn lowers that market's count.
 

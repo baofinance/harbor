@@ -84,9 +84,9 @@ Then you can either:
 
   and everything works as you'd expect, or
 
-- prefix all the commands that need a vyper compiler
+- prefix each command that needs the virtual environment
   ```sh
-  $ uv run [commmand needing vyper]
+  $ uv run [command]
   ```
   If you use vscode and have the microsoft python extension installed it activates in the termainal automatically
 

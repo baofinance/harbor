@@ -63,7 +63,18 @@ library MinterDryRuns_v1 {
             reading,
             data.peggedTokenBalance
         );
-        if (mintable && IPeggedToken_v1(tokens.pegged).fairValue() >= 1 ether) {
+        // this market's own price, for the fair value, from the reading above, so the oracle is read once
+        if (
+            mintable &&
+            IPeggedToken_v1(tokens.pegged).fairValueWithCallerPrice(
+                MinterValuationLib.peggedTokenPrice(
+                    data.peggedTokenBalance,
+                    data.underlyingCollateral,
+                    MinterValuationLib.midPrice(reading)
+                )
+            ) >=
+                1 ether
+        ) {
             // slither-disable-next-line unused-return a dry run does not touch the backing record
             (wrappedFee, peggedMinted, wrappedCollateralUsed, ) = MinterAdjustments_v1.mintPeggedAdjustments(
                 $.incentiveConfig[Config_v2.MINT_PEGGED],
