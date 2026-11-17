@@ -7,7 +7,7 @@ import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {IHarborConfig} from "@harbor-script/config/IHarborConfig.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 
-import {StabilityPoolManager_v2} from "@harbor/minter/StabilityPoolManager_v2.sol";
+import {StabilityPoolManager_v3} from "@harbor/minter/StabilityPoolManager_v3.sol";
 import {IStabilityPoolManager_v2} from "@harbor/interfaces/IStabilityPoolManager_v2.sol";
 
 /// @notice Harbor StabilityPoolManager deployment logic (including SPMFeeReceiver).
@@ -17,7 +17,7 @@ import {IStabilityPoolManager_v2} from "@harbor/interfaces/IStabilityPoolManager
 abstract contract StabilityPoolManager is HarborDeployer {
     // ========== STABILITY POOL MANAGER DEPLOYMENT ==========
 
-    /// @notice Deploy StabilityPoolManager_v2 impl only, record in state.
+    /// @notice Deploy StabilityPoolManager_v3 impl only, record in state.
     /// @dev Receives the resolved key and the market's resolved addresses only, and takes each by name.
     function deployStabilityPoolManagerImplementation(
         DeploymentTypes.State memory stateData,
@@ -25,7 +25,7 @@ abstract contract StabilityPoolManager is HarborDeployer {
         MarketAddresses memory addresses
     ) internal virtual returns (address impl) {
         impl = address(
-            new StabilityPoolManager_v2(
+            new StabilityPoolManager_v3(
                 addresses.minter,
                 addresses.wrappedCollateral,
                 addresses.pegged,
@@ -39,8 +39,8 @@ abstract contract StabilityPoolManager is HarborDeployer {
         _recordImplementation(
             stateData,
             key,
-            "@harbor/minter/StabilityPoolManager_v2.sol",
-            "StabilityPoolManager_v2",
+            "@harbor/minter/StabilityPoolManager_v3.sol",
+            "StabilityPoolManager_v3",
             impl
         );
     }
@@ -64,7 +64,7 @@ abstract contract StabilityPoolManager is HarborDeployer {
 
         address impl = deployStabilityPoolManagerImplementation(stateData, key, marketAddresses(marketConfig));
 
-        bytes memory initData = abi.encodeCall(StabilityPoolManager_v2.initialize, (deployerOwner(), owner()));
+        bytes memory initData = abi.encodeCall(StabilityPoolManager_v3.initialize, (deployerOwner(), owner()));
 
         proxy = _deployProxyAndRecord(stateData, key, impl, initData);
 
@@ -85,7 +85,7 @@ abstract contract StabilityPoolManager is HarborDeployer {
     /// @notice Queue for the multisig the calls that set a live manager's harvest and rebalance terms to what
     ///         `marketConfig` gives - each action's bounty ratio, bounty ceiling and cut ratio, in the one call per
     ///         action that sets them, as `deployStabilityPoolManager` sets them on a new manager. The manager must run
-    ///         StabilityPoolManager_v2 when the calls execute.
+    ///         StabilityPoolManager_v2 or StabilityPoolManager_v3 when the calls execute.
     function queueStabilityPoolManagerConfig(Config_MinterMarket marketConfig) internal {
         IHarborConfig cfg = IHarborConfig(address(marketConfig));
         string memory key = stabilityPoolManagerKey(marketConfig);

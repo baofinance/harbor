@@ -6,6 +6,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 
 import {TestConversionBoundReleaseSetUp} from "@harbor-test/TestConversionBoundReleaseSetUp.sol";
 
@@ -48,9 +49,9 @@ contract TestMinterConversionIsFair is TestConversionBoundReleaseSetUp {
         done.peggedPrice = IMinter_v3(minter).peggedTokenPrice();
         done.leveragedPrice = IMinter_v3(minter).leveragedTokenPrice();
 
-        uint256 peggedSupplyBefore = IMinter(minter).peggedTokenBalance();
+        uint256 peggedSupplyBefore = IPeggedToken_v1(peggedToken).mintedBy(minter);
         (, done.leveragedGiven) = IMinter_v3(minter).freeRedeemPeggedToken(0, peggedIn, address(this));
-        done.peggedTaken = peggedSupplyBefore - IMinter(minter).peggedTokenBalance();
+        done.peggedTaken = peggedSupplyBefore - IPeggedToken_v1(peggedToken).mintedBy(minter);
     }
 
     /// R1. THE EXCHANGE RETURNS WHAT IT TOOK. Leveraged worth what the pegged was worth, at the prices the
@@ -62,7 +63,7 @@ contract TestMinterConversionIsFair is TestConversionBoundReleaseSetUp {
         uint256 collateralRatio = bound(ratioSeed, LOWEST_RATIO, HIGHEST_RATIO);
         uint256 share = bound(shareSeed, 0.0001 ether, 0.5 ether);
         marketActions.setCollateralRatioByPrice(collateralRatio);
-        uint256 peggedIn = Math.mulDiv(IMinter(minter).peggedTokenBalance(), share, 1 ether);
+        uint256 peggedIn = Math.mulDiv(IPeggedToken_v1(peggedToken).mintedBy(minter), share, 1 ether);
         // this test holds the whole pegged supply, and converts a share of it from a ten-thousandth to a half
         assertGt(peggedIn, 0, "precondition: the share converted is something");
         assertGe(
@@ -72,7 +73,7 @@ contract TestMinterConversionIsFair is TestConversionBoundReleaseSetUp {
         );
 
         if (!IMinter_v3(minter).leveragedMintable()) {
-            uint256 peggedSupply = IMinter(minter).peggedTokenBalance();
+            uint256 peggedSupply = IPeggedToken_v1(peggedToken).mintedBy(minter);
             vm.expectRevert(
                 abi.encodeWithSelector(
                     IMinter_v3.BelowMinimumCollateralRatio.selector,
@@ -81,7 +82,7 @@ contract TestMinterConversionIsFair is TestConversionBoundReleaseSetUp {
                 )
             );
             IMinter_v3(minter).freeRedeemPeggedToken(0, peggedIn, address(this));
-            assertEq(IMinter(minter).peggedTokenBalance(), peggedSupply, "below the floor nothing is taken");
+            assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), peggedSupply, "below the floor nothing is taken");
             return;
         }
 
@@ -136,7 +137,9 @@ contract TestMinterConversionIsFair is TestConversionBoundReleaseSetUp {
         );
         IMinter_v3(minter).freeRedeemPeggedToken(0, peggedIn, address(this));
 
-        uint256 collateralOut = IMinter_v3(minter).redeemPeggedToken(peggedIn, address(this), 0);
+        uint256 collateralOut = IPeggedToken_v1(peggedToken).redeemForCollateral(peggedIn, address(this), _minimums(0))[
+            MINTER_INDEX
+        ];
         uint256 ratioAtTheMint = IMinter(minter).collateralRatio();
         if (ratioAtTheMint < release) {
             vm.expectRevert(
@@ -193,7 +196,9 @@ contract TestMinterConversionIsFair is TestConversionBoundReleaseSetUp {
 
         snapshot = vm.snapshotState();
         uint256 theLongWayRound;
-        uint256 collateralOut = IMinter_v3(minter).redeemPeggedToken(peggedIn, address(this), 0);
+        uint256 collateralOut = IPeggedToken_v1(peggedToken).redeemForCollateral(peggedIn, address(this), _minimums(0))[
+            MINTER_INDEX
+        ];
         if (collateralOut > 0) {
             theLongWayRound = IMinter_v3(minter).mintLeveragedToken(collateralOut, address(this), 0);
         }
@@ -215,7 +220,7 @@ contract TestMinterConversionIsFair is TestConversionBoundReleaseSetUp {
         uint256 collateralRatio = bound(ratioSeed, LOWEST_RATIO, HIGHEST_RATIO);
         uint256 share = bound(shareSeed, 0.0001 ether, 0.5 ether);
         marketActions.setCollateralRatioByPrice(collateralRatio);
-        uint256 peggedIn = Math.mulDiv(IMinter(minter).peggedTokenBalance(), share, 1 ether);
+        uint256 peggedIn = Math.mulDiv(IPeggedToken_v1(peggedToken).mintedBy(minter), share, 1 ether);
         // this test holds the whole pegged supply, and converts a share of it from a ten-thousandth to a half
         assertGt(peggedIn, 0, "precondition: the share converted is something");
         assertGe(
@@ -238,7 +243,7 @@ contract TestMinterConversionIsFair is TestConversionBoundReleaseSetUp {
             "precondition: the market sits exactly at the leverage floor"
         );
         assertTrue(IMinter_v3(minter).leveragedMintable(), "precondition: and sells leverage there");
-        uint256 peggedIn = IMinter(minter).peggedTokenBalance() / 2;
+        uint256 peggedIn = IPeggedToken_v1(peggedToken).mintedBy(minter) / 2;
         assertGe(
             IERC20(peggedToken).balanceOf(address(this)),
             peggedIn,
@@ -252,7 +257,7 @@ contract TestMinterConversionIsFair is TestConversionBoundReleaseSetUp {
     ///      within the bound where the market sells leverage, and nothing minted where it does not.
     function _assertOneConversionStaysWithinTheBound(uint256 peggedIn) private {
         uint256 leveragedBefore = IMinter(minter).leveragedTokenBalance();
-        uint256 peggedSupply = IMinter(minter).peggedTokenBalance();
+        uint256 peggedSupply = IPeggedToken_v1(peggedToken).mintedBy(minter);
 
         if (!IMinter_v3(minter).leveragedMintable()) {
             vm.expectRevert(
@@ -303,7 +308,7 @@ contract TestMinterConversionIsFair is TestConversionBoundReleaseSetUp {
         for (uint256 i = 0; i < ratios.length; i++) {
             uint256 snapshot = vm.snapshotState();
             marketActions.setCollateralRatioByPrice(ratios[i]);
-            uint256 peggedSupply = IMinter(minter).peggedTokenBalance();
+            uint256 peggedSupply = IPeggedToken_v1(peggedToken).mintedBy(minter);
             uint256 leveragedSupply = IMinter(minter).leveragedTokenBalance();
             uint256 ratio = IMinter(minter).collateralRatio();
             assertLt(ratio, release, "every ratio here is below the floor");
@@ -311,7 +316,7 @@ contract TestMinterConversionIsFair is TestConversionBoundReleaseSetUp {
             vm.expectRevert(abi.encodeWithSelector(IMinter_v3.BelowMinimumCollateralRatio.selector, ratio, release));
             IMinter_v3(minter).freeRedeemPeggedToken(0, 1 ether, address(this));
 
-            assertEq(IMinter(minter).peggedTokenBalance(), peggedSupply, "the pegged stays with its holder");
+            assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), peggedSupply, "the pegged stays with its holder");
             assertEq(IMinter(minter).leveragedTokenBalance(), leveragedSupply, "and nothing is minted");
             vm.revertToStateAndDelete(snapshot);
         }

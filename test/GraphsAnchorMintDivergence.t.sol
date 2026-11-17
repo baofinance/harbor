@@ -6,6 +6,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 
 import {GraphTestBase} from "@bao-test/GraphTestBase.t.sol";
@@ -80,7 +81,7 @@ abstract contract TestGraphsAnchorMintDivergenceBase is GraphTestBase, TestColla
     /// @dev Everything this graph draws at the market's current collateral ratio, in the order the header
     ///      names. Shared by the recording and by refinement, so what is judged is exactly what is drawn.
     function _lines() private returns (int256[] memory lines) {
-        uint256 peggedSupply = IMinter_v3(minter).peggedTokenBalance();
+        uint256 peggedSupply = IPeggedToken_v1(peggedToken).mintedBy(minter);
 
         lines = new int256[](3);
         lines[0] = int256(IMinter_v3(minter).peggedTokenPrice());
@@ -179,7 +180,7 @@ contract TestGraphsAnchorMintDivergenceByBacking is TestGraphsAnchorMintDivergen
         assertApproxEqAbs(
             collateralRatio,
             requested,
-            Math.ceilDiv(IMinter(minter).collateralTokenBalance(), IMinter(minter).peggedTokenBalance()) + 1,
+            Math.ceilDiv(IMinter(minter).collateralTokenBalance(), IPeggedToken_v1(peggedToken).mintedBy(minter)) + 1,
             "taking the collateral away must put the market at the requested collateral ratio"
         );
     }

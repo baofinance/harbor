@@ -6,6 +6,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 
 import {TestMinterSetUp} from "@harbor-test/Minter_base.t.sol";
@@ -162,7 +163,7 @@ contract TestMinterReGenesis is TestMinterSetUp {
 
         // the least price that reaches the min CR: `minimum x pegged / backing`, rounded up
         uint256 backing = IMinter(minter).collateralTokenBalance();
-        uint256 pegged = IMinter(minter).peggedTokenBalance();
+        uint256 pegged = IPeggedToken_v1(peggedToken).mintedBy(minter);
         uint256 priceAtTheMinimum = Math.mulDiv(minimum, pegged, backing, Math.Rounding.Ceil);
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(priceAtTheMinimum);
         assertEq(IMinter(minter).collateralRatio(), minimum, "precondition: exactly at the min CR");

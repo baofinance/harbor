@@ -7,6 +7,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IStabilityPoolManager_v2} from "@harbor/interfaces/IStabilityPoolManager_v2.sol";
 
 import {LocalMarket} from "@harbor-test/harness/LocalMarket.sol";
@@ -128,7 +129,7 @@ contract MinterLeverageCapTest is LocalMarket {
         // `floor x pegged / backing`, rounded up, and a wei less falls short of it.
         uint256 priceAtTheFloor = Math.mulDiv(
             floor,
-            IMinter(market.minter).peggedTokenBalance(),
+            IPeggedToken_v1(market.pegged).mintedBy(market.minter),
             IMinter(market.minter).collateralTokenBalance(),
             Math.Rounding.Ceil
         );
@@ -161,7 +162,7 @@ contract MinterLeverageCapTest is LocalMarket {
         assertEq(rate, 1 ether, "precondition: a wei of wrapped is a wei of collateral");
         uint256 midPrice = (minPrice + maxPrice + 1) / 2;
         uint256 backing = IMinter(market.minter).collateralTokenBalance();
-        uint256 pegged = IMinter(market.minter).peggedTokenBalance();
+        uint256 pegged = IPeggedToken_v1(market.pegged).mintedBy(market.minter);
         // the backing that puts the ratio, floored, at the min CR: `minimum x pegged / price`, rounded up
         uint256 lift = Math.mulDiv(minimum, pegged, midPrice, Math.Rounding.Ceil) - backing;
         assertEq(
@@ -206,7 +207,7 @@ contract MinterLeverageCapTest is LocalMarket {
     function test_freeMintLeveraged_atTheMinimumWithLeveragedOutstanding_isServedAtThePriceBefore() public {
         uint256 minimum = IMinter_v3(market.minter).MINIMUM_COLLATERAL_RATIO();
         uint256 backing = IMinter(market.minter).collateralTokenBalance();
-        uint256 pegged = IMinter(market.minter).peggedTokenBalance();
+        uint256 pegged = IPeggedToken_v1(market.pegged).mintedBy(market.minter);
         uint256 leveragedSupply = IERC20(market.leveraged).totalSupply();
         assertGt(leveragedSupply, 0, "precondition: leveraged outstanding");
         (, , uint256 rate, ) = IWrappedPriceOracle(market.oracle).latestAnswer();
@@ -441,7 +442,7 @@ contract MinterFirstLeveragedMintTest is LocalMarket {
         return
             Math.mulDiv(
                 IMinter_v3(market.minter).MINIMUM_COLLATERAL_RATIO(),
-                IMinter(market.minter).peggedTokenBalance(),
+                IPeggedToken_v1(market.pegged).mintedBy(market.minter),
                 midPrice,
                 Math.Rounding.Ceil
             ) - IMinter(market.minter).collateralTokenBalance();
@@ -454,7 +455,7 @@ contract MinterFirstLeveragedMintTest is LocalMarket {
             Math.mulDiv(
                 IMinter(market.minter).collateralTokenBalance() + collateral,
                 (minPrice + maxPrice + 1) / 2,
-                IMinter(market.minter).peggedTokenBalance()
+                IPeggedToken_v1(market.pegged).mintedBy(market.minter)
             );
     }
 
@@ -489,7 +490,7 @@ contract MinterFirstLeveragedMintTest is LocalMarket {
         (, uint256 price, , ) = IWrappedPriceOracle(market.oracle).latestAnswer();
         return
             Math.mulDiv(IMinter(market.minter).collateralTokenBalance(), price, 1 ether) -
-            IMinter(market.minter).peggedTokenBalance();
+            IPeggedToken_v1(market.pegged).mintedBy(market.minter);
     }
 
     /// At exactly the peg - where a market's first pegged mint leaves it - a retail first leveraged mint reverts: the
@@ -518,7 +519,7 @@ contract MinterFirstLeveragedMintTest is LocalMarket {
         MockWrappedPriceOracle(market.oracle).setLatestAnswer(
             Math.mulDiv(
                 minimum,
-                IMinter(market.minter).peggedTokenBalance(),
+                IPeggedToken_v1(market.pegged).mintedBy(market.minter),
                 IMinter(market.minter).collateralTokenBalance(),
                 Math.Rounding.Ceil
             )
@@ -598,7 +599,7 @@ contract MinterFirstLeveragedMintTest is LocalMarket {
         MockWrappedPriceOracle(market.oracle).setLatestAnswer(
             Math.mulDiv(
                 minimum,
-                IMinter(market.minter).peggedTokenBalance(),
+                IPeggedToken_v1(market.pegged).mintedBy(market.minter),
                 IMinter(market.minter).collateralTokenBalance(),
                 Math.Rounding.Ceil
             )

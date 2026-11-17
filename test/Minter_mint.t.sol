@@ -9,6 +9,7 @@ import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {Deployed} from "@bao/Deployed.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 
 import {TestMinterSetUp} from "@harbor-test/Minter_base.t.sol";
@@ -131,7 +132,7 @@ contract TestMinterMintMechanics is TestMinterMint {
         // 4/3 to 1.40 - from the ratio's definition, (C + x (1 - f)) p / P = 1.40
         (uint256 price, , uint256 rate, ) = IWrappedPriceOracle(priceOracle).latestAnswer();
         uint256 collateralIfWeHadABoundary140 = Math.mulDiv(
-            1.4 ether * IMinter(minter).peggedTokenBalance() * 1 ether -
+            1.4 ether * IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether -
                 IMinter(minter).collateralTokenBalance() * 1 ether * price,
             1 ether,
             price * (1 ether - uint256(config.mintLeveragedIncentiveConfig.incentiveRatios[1])) * rate
@@ -190,7 +191,6 @@ contract TestMinterOverflow is TestMinterMint {
 
         deal(address(Deployed.wstETH), address(this), amount * 10);
         IERC20(Deployed.wstETH).approve(minter, type(uint256).max);
-        IERC20(peggedToken).approve(minter, type(uint256).max);
         IERC20(leveragedToken).approve(minter, type(uint256).max);
     }
 
@@ -198,9 +198,15 @@ contract TestMinterOverflow is TestMinterMint {
         uint256 minted1 = IMinter(minter).mintPeggedToken(1 ether, address(this), 0);
         uint256 minted100T = IMinter(minter).mintPeggedToken(collateralFor100T, address(this), 0);
 
-        uint256 returned100T = IMinter(minter).redeemPeggedToken(minted100T, address(this), 0);
+        uint256 returned100T = IPeggedToken_v1(peggedToken).redeemForCollateral(
+            minted100T,
+            address(this),
+            _minimums(0)
+        )[MINTER_INDEX];
         assertEq(returned100T, collateralFor100T, "returned 100T");
-        uint256 returned1 = IMinter(minter).redeemPeggedToken(minted1, address(this), 0);
+        uint256 returned1 = IPeggedToken_v1(peggedToken).redeemForCollateral(minted1, address(this), _minimums(0))[
+            MINTER_INDEX
+        ];
         assertEq(returned1, 1 ether, "returned 1");
     }
 

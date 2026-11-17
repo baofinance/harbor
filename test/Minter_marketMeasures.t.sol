@@ -5,6 +5,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 import {TestMinterSetUp} from "@harbor-test/Minter_base.t.sol";
 
@@ -38,7 +39,11 @@ contract TestMinterMarketMeasures is TestMinterSetUp {
         uint256 middle = _marketOnAPriceBand();
         assertEq(
             IMinter(minter).collateralRatio(),
-            Math.mulDiv(IMinter(minter).collateralTokenBalance(), middle, IMinter(minter).peggedTokenBalance()),
+            Math.mulDiv(
+                IMinter(minter).collateralTokenBalance(),
+                middle,
+                IPeggedToken_v1(peggedToken).mintedBy(minter)
+            ),
             "the backing at the middle price, per pegged token"
         );
     }
@@ -55,7 +60,7 @@ contract TestMinterMarketMeasures is TestMinterSetUp {
     function test_leveragedTokenPrice_readsTheMiddleOfThePriceBand() public {
         uint256 middle = _marketOnAPriceBand();
         uint256 residualE36 = IMinter(minter).collateralTokenBalance() * middle -
-            IMinter(minter).peggedTokenBalance() * 1 ether;
+            IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether;
         assertEq(
             IMinter(minter).leveragedTokenPrice(),
             Math.mulDiv(residualE36, 1 ether, IMinter(minter).leveragedTokenBalance()) / 1 ether,
@@ -72,7 +77,7 @@ contract TestMinterMarketMeasures is TestMinterSetUp {
             Math.mulDiv(
                 collateralValueE36,
                 1 ether,
-                collateralValueE36 - IMinter(minter).peggedTokenBalance() * 1 ether
+                collateralValueE36 - IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether
             ),
             "the backing's value over the residual, both at the middle price"
         );
@@ -119,7 +124,7 @@ contract TestMinterMarketMeasures is TestMinterSetUp {
     /// With no pegged supply the pegged token is at the peg by definition, so its price is reported without reading
     /// the oracle - an oracle that cannot answer does not stop it.
     function test_peggedTokenPrice_withNoPeggedSupply_doesNotReadTheOracle() public {
-        assertEq(IMinter(minter).peggedTokenBalance(), 0, "no pegged supply");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "no pegged supply");
         bytes memory oracleDown = abi.encodeWithSignature("OracleDown()");
         vm.mockCallRevert(priceOracle, abi.encodeWithSelector(IWrappedPriceOracle.latestAnswer.selector), oracleDown);
         vm.expectRevert(oracleDown);

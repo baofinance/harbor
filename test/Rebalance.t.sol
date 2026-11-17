@@ -6,6 +6,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IStabilityPool_v3} from "@harbor/interfaces/IStabilityPool_v3.sol";
 
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
@@ -105,7 +106,7 @@ contract TestLiquidate is TestStabilityPoolManagerSetUp_rebalanceThreshold130 {
         // the pegged the collateral route redeems to reach 1.3: `(1.3·n − c·p)/(1.3 − 1)`, which the sizing rounds up
         // and extends by the pegged one wei of backing is worth there, `p/(1.3 − 1)`, so the trade reaches it however
         // the backing's valuation rounds
-        uint256 needed = (1.3 ether * IMinter_v3(minter).peggedTokenBalance() -
+        uint256 needed = (1.3 ether * IPeggedToken_v1(peggedToken).mintedBy(minter) -
             IMinter_v3(minter).collateralTokenBalance() * price) / 0.3 ether;
 
         liquidated = IStabilityPoolManager_v2(stabilityPoolManager).rebalance(bountyReceiver, 0);
@@ -267,7 +268,7 @@ contract TestLiquidate is TestStabilityPoolManagerSetUp_rebalanceThreshold130 {
         // sizing converts that less one wei of backing, rounded up - `(T·n − c·p + p)/T` - so that no rounding in a
         // trade's debit of the record can leave it short of the target.
         uint256 expected = Math.ceilDiv(
-            1.3 ether * IMinter_v3(minter).peggedTokenBalance() -
+            1.3 ether * IPeggedToken_v1(peggedToken).mintedBy(minter) -
                 IMinter_v3(minter).collateralTokenBalance() * price +
                 price,
             1.3 ether

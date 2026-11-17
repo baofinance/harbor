@@ -10,6 +10,7 @@ import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IMultipleRewardAccumulator_v3} from "@harbor/interfaces/IMultipleRewardAccumulator_v3.sol";
 import {IStabilityPool_v3} from "@harbor/interfaces/IStabilityPool_v3.sol";
 import {IStabilityPoolManager_v2} from "@harbor/interfaces/IStabilityPoolManager_v2.sol";
@@ -79,7 +80,7 @@ contract StabilityPoolManagerRebalanceRegionsTest is TestStabilityPoolManagerSet
 
     /// Deposit these shares of the pegged supply - in basis points - into the two pools.
     function _fillPools(uint256 collateralPoolBps, uint256 leveragedPoolBps) private {
-        uint256 supply = IMinter(minter).peggedTokenBalance();
+        uint256 supply = IPeggedToken_v1(peggedToken).mintedBy(minter);
         vm.startPrank(user);
         IERC20(peggedToken).approve(stabilityPoolCollateral, type(uint256).max);
         IERC20(peggedToken).approve(stabilityPoolLeveraged, type(uint256).max);
@@ -108,8 +109,8 @@ contract StabilityPoolManagerRebalanceRegionsTest is TestStabilityPoolManagerSet
     /// takes `a` of the claim and `a` of the collateral's value, so `(value − a) / (supply − a) = target`.
     function _collateralRouteTo(uint256 target) private view returns (uint256) {
         return
-            (target * IMinter(minter).peggedTokenBalance() - IMinter(minter).collateralTokenBalance() * _price()) /
-            (target - 1 ether);
+            (target * IPeggedToken_v1(peggedToken).mintedBy(minter) -
+                IMinter(minter).collateralTokenBalance() * _price()) / (target - 1 ether);
     }
 
     /// The pegged the sizing redeems beyond that, rounded up, so the trade reaches its target however the backing's
@@ -168,7 +169,7 @@ contract StabilityPoolManagerRebalanceRegionsTest is TestStabilityPoolManagerSet
     /// Deposit, for `holder`, this share of the pegged supply - in basis points - into `pool`. `user`, who holds the
     /// supply, pays: a deposit credits its receiver.
     function _depositFor(address pool, address holder, uint256 bps) private {
-        uint256 amount = Math.mulDiv(IMinter(minter).peggedTokenBalance(), bps, 10_000);
+        uint256 amount = Math.mulDiv(IPeggedToken_v1(peggedToken).mintedBy(minter), bps, 10_000);
         vm.startPrank(user);
         IERC20(peggedToken).approve(pool, amount);
         IStabilityPool_v3(pool).deposit(amount, holder, 0);
@@ -772,7 +773,7 @@ contract StabilityPoolManagerRebalanceRegionsTest is TestStabilityPoolManagerSet
         _fillPools(3_000, 6_000);
         uint256 price = marketActions.setCollateralRatioByPrice(0.9 ether);
         uint256 backing = IMinter(minter).collateralTokenBalance();
-        uint256 supply = IMinter(minter).peggedTokenBalance();
+        uint256 supply = IPeggedToken_v1(peggedToken).mintedBy(minter);
         (, , uint256 rate, ) = IWrappedPriceOracle(priceOracle).latestAnswer();
         assertEq(rate, 1 ether, "fixture: a wrapped collateral token is one collateral token");
 
@@ -804,13 +805,13 @@ contract StabilityPoolManagerRebalanceRegionsTest is TestStabilityPoolManagerSet
         _fillPools(3_000, 6_000);
         marketActions.setCollateralRatioByPrice(0.9 ether);
         uint256 ratioBefore = IMinter(minter).collateralRatio();
-        uint256 supplyBefore = IMinter(minter).peggedTokenBalance();
+        uint256 supplyBefore = IPeggedToken_v1(peggedToken).mintedBy(minter);
 
         Liquidation[] memory paid = _rebalance(0);
 
         assertEq(paid.length, 2, "one step, both pools");
         assertEq(
-            IMinter(minter).peggedTokenBalance(),
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
             supplyBefore - paid[0].pegged - paid[1].pegged,
             "the pegged the pools gave up is redeemed"
         );
@@ -866,7 +867,7 @@ contract StabilityPoolManagerRebalanceRegionsTest is TestStabilityPoolManagerSet
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(0);
         assertEq(IMinter(minter).collateralRatio(), 0, "the market reads a ratio of zero");
         uint256 backing = IMinter(minter).collateralTokenBalance();
-        uint256 supply = IMinter(minter).peggedTokenBalance();
+        uint256 supply = IPeggedToken_v1(peggedToken).mintedBy(minter);
         uint256 depositedInCollateralPool = _poolSupply(stabilityPoolCollateral);
         uint256 depositedInLeveragedPool = _poolSupply(stabilityPoolLeveraged);
 
@@ -915,7 +916,7 @@ contract StabilityPoolManagerRebalanceRegionsTest is TestStabilityPoolManagerSet
         vm.stopPrank();
         assertGt(
             depositedInCollateralPool + depositedInLeveragedPool,
-            IMinter(minter).peggedTokenBalance(),
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
             "fixture: the pools have more deposited than the minter minted"
         );
     }
@@ -927,7 +928,7 @@ contract StabilityPoolManagerRebalanceRegionsTest is TestStabilityPoolManagerSet
     function test_belowThePeg_poolsWithMoreDepositedThanTheMinterMinted_giveUpOnlyWhatItMinted() public {
         (uint256 depositedInCollateralPool, uint256 depositedInLeveragedPool) = _fillPoolsBeyondTheMintersSupply();
         marketActions.setCollateralRatioByPrice(0.9 ether);
-        uint256 minted = IMinter(minter).peggedTokenBalance();
+        uint256 minted = IPeggedToken_v1(peggedToken).mintedBy(minter);
         uint256 backing = IMinter(minter).collateralTokenBalance();
         (, , uint256 rate, ) = IWrappedPriceOracle(priceOracle).latestAnswer();
         assertEq(rate, 1 ether, "fixture: a wrapped collateral token is one collateral token");
@@ -949,7 +950,7 @@ contract StabilityPoolManagerRebalanceRegionsTest is TestStabilityPoolManagerSet
             Math.mulDiv(backing, paid[0].pegged, minted),
             "each in proportion to the pegged it gave up"
         );
-        assertEq(IMinter(minter).peggedTokenBalance(), 0, "the minter has no pegged outstanding");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "the minter has no pegged outstanding");
         assertEq(IMinter(minter).collateralTokenBalance(), 0, "and no backing");
         assertEq(
             _poolSupply(stabilityPoolCollateral),
@@ -1102,7 +1103,7 @@ contract StabilityPoolManagerRebalanceRegionsTest is TestStabilityPoolManagerSet
         // `maxCollateralPegged` at all the pegged outstanding, so no pool's `maxAssetLoss()` is in its way.
         (uint256 toTheFloor, ) = IMinter_v3(minter).redeemPeggedForCollateralRatio(
             _floor(),
-            IMinter(minter).peggedTokenBalance(),
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
             0,
             1,
             0
@@ -1244,7 +1245,11 @@ contract StabilityPoolManagerRebalanceRegionsTest is TestStabilityPoolManagerSet
         marketActions.setCollateralRatioByPrice(0.9 ether);
         Liquidation[] memory paid = _rebalance(0);
         assertEq(paid.length, 2, "precondition: the first rebalance drew on both pools");
-        assertEq(IMinter(minter).peggedTokenBalance(), 0, "precondition: the minter has no pegged outstanding");
+        assertEq(
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
+            0,
+            "precondition: the minter has no pegged outstanding"
+        );
         assertGt(
             IStabilityPool_v3(stabilityPoolCollateral).maxAssetLoss(),
             0,
@@ -1740,7 +1745,7 @@ contract StabilityPoolManagerRebalanceRegionsTest is TestStabilityPoolManagerSet
         uint256 maxFromLeveragedPool = IStabilityPool_v3(stabilityPoolLeveraged).maxAssetLoss();
         assertGt(
             maxFromLeveragedPool,
-            IMinter(minter).peggedTokenBalance(),
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
             "fixture: the leveraged pool can give more than the minter minted"
         );
         uint256 maxFromCollateralPool = IStabilityPool_v3(stabilityPoolCollateral).maxAssetLoss();
@@ -1894,7 +1899,7 @@ contract StabilityPoolManagerRebalanceOfTheWholeSupplyTest is TestStabilityPoolM
         IERC20(peggedToken).approve(stabilityPoolLeveraged, 2 ether);
         IStabilityPool_v3(stabilityPoolLeveraged).deposit(2 ether, user, 0);
         vm.stopPrank();
-        uint256 mintedHere = IMinter(minter).peggedTokenBalance();
+        uint256 mintedHere = IPeggedToken_v1(peggedToken).mintedBy(minter);
         assertEq(mintedHere, 100_000, "fixture: the minter has minted 100,000 wei of pegged");
         assertEq(IERC20(peggedToken).balanceOf(stabilityPoolManager), 0, "fixture: the manager holds no pegged");
         uint256 peggedInExistence = IERC20(peggedToken).totalSupply();

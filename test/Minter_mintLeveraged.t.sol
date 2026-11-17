@@ -9,6 +9,7 @@ import {IHarborOwnable} from "@bao/interfaces/IHarborOwnable.sol";
 import {IHarborRoles} from "@bao/interfaces/IHarborRoles.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {Deployed} from "@bao/Deployed.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
@@ -445,7 +446,7 @@ contract TestMinterMintLeveraged is TestMinterMint {
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(price);
         // the first leveraged mint's residual: the backing after its deposit, at the price, less the pegged claim
         uint256 firstMintMinted = Math.mulDiv(IMinter(minter).collateralTokenBalance() + credited, price, 1 ether) -
-            IMinter(minter).peggedTokenBalance();
+            IPeggedToken_v1(peggedToken).mintedBy(minter);
 
         expected = zeros();
         expected.incentiveRatio = incentiveRatio;
@@ -670,7 +671,9 @@ contract TestMinterFreeMintLeveraged is TestMinterSetUp {
     /// @dev What each leveraged token is a claim on is the residual - the collateral's value less the pegged claim -
     ///      shared over the leveraged supply.
     function _residualAndSupply(uint256 price) private view returns (uint256 residualE36, uint256 supply) {
-        residualE36 = IMinter(minter).collateralTokenBalance() * price - IMinter(minter).peggedTokenBalance() * 1 ether;
+        residualE36 =
+            IMinter(minter).collateralTokenBalance() * price -
+            IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether;
         supply = IMinter(minter).leveragedTokenBalance();
     }
 
@@ -819,7 +822,7 @@ contract TestMinterMintLeveragedRoundedOnce is TestMinterSetUp {
             uint256 bound15 = config.mintLeveragedIncentiveConfig.collateralRatioBandUpperBounds[1];
             // the collateral that, with its subsidy, brings the ratio from 1.3 to 1.5
             uint256 toTheBoundE36 = Math.mulDiv(
-                bound15 * (IMinter(minter).peggedTokenBalance() * 1 ether) -
+                bound15 * (IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether) -
                     (IMinter(minter).collateralTokenBalance() * 1 ether) * price,
                 1 ether,
                 price * (1 ether + subsidyRatio)
@@ -1085,7 +1088,7 @@ contract TestMinterMintLeveragedAcrossBands is TestMinterSetUp {
         deal(wrappedCollateralToken, user, wrappedIn);
         uint256 recordBefore = IMinter(minter).collateralTokenBalance();
         uint256 supplyBefore = IMinter(minter).leveragedTokenBalance();
-        uint256 residualBeforeE36 = recordBefore * price - IMinter(minter).peggedTokenBalance() * 1 ether;
+        uint256 residualBeforeE36 = recordBefore * price - IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether;
         uint256 leveragedPriceBefore = IMinter(minter).leveragedTokenPrice();
         uint256 reserveBefore = IERC20(wrappedCollateralToken).balanceOf(reservePool);
 
@@ -1120,7 +1123,8 @@ contract TestMinterMintLeveragedAcrossBands is TestMinterSetUp {
         (, uint256 price, uint256 rate, ) = IWrappedPriceOracle(priceOracle).latestAnswer();
         return
             Math.mulDiv(
-                targetRatio * IMinter(minter).peggedTokenBalance() - IMinter(minter).collateralTokenBalance() * price,
+                targetRatio * IPeggedToken_v1(peggedToken).mintedBy(minter) -
+                    IMinter(minter).collateralTokenBalance() * price,
                 1 ether,
                 price * rate
             );
@@ -1136,7 +1140,7 @@ contract TestMinterMintLeveragedAcrossBands is TestMinterSetUp {
     function _expectedMint(uint256 wrappedIn) private view returns (Outcome memory expected) {
         // the edges the mint reads
         (, uint256 price, uint256 rate, ) = IWrappedPriceOracle(priceOracle).latestAnswer();
-        uint256 peggedHeldE36 = IMinter(minter).peggedTokenBalance() * 1 ether;
+        uint256 peggedHeldE36 = IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether;
         MintWalk memory w = MintWalk(
             wrappedIn * rate,
             IMinter(minter).collateralTokenBalance() * 1 ether,

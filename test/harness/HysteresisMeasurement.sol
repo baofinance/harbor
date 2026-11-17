@@ -76,7 +76,7 @@ abstract contract HysteresisMeasurement is GraphTestBase, Array, MarketUnderTest
     /// cover it, because whatever a round did not convert is still held here. No pegged is minted, so the
     /// market's collateral is untouched and the supply shrinks exactly as the rebalances left it.
     function _restorePoolShare() internal {
-        uint256 target = Math.mulDiv(IMinter(market.minter).peggedTokenBalance(), LEVERAGED_POOL_SHARE, 1 ether);
+        uint256 target = Math.mulDiv(reader.mintedCount(market.minter), LEVERAGED_POOL_SHARE, 1 ether);
         uint256 held = IERC20(market.pegged).balanceOf(market.leveragedPool);
         if (target <= held) {
             return;
@@ -98,8 +98,7 @@ abstract contract HysteresisMeasurement is GraphTestBase, Array, MarketUnderTest
         if (backing == 0) {
             return 0;
         }
-        return
-            Math.mulDiv(IMinter(market.minter).collateralRatio(), IMinter(market.minter).peggedTokenBalance(), backing);
+        return Math.mulDiv(IMinter(market.minter).collateralRatio(), reader.mintedCount(market.minter), backing);
     }
 
     /// @dev Wrapped collateral as the collateral it stands for, at the middle of the oracle's rate band: the rate a

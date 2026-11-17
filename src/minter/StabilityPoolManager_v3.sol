@@ -209,7 +209,6 @@ contract StabilityPoolManager_v3 is
             IMinter_v4(MINTER).collateralRatio() < _getStabilityPoolManagerStorage().rebalanceThreshold &&
             recorded <= held &&
             recorded > 0 &&
-            IPeggedToken_v1(PEGGED_TOKEN).mintedBy(MINTER) > 0 &&
             (IStabilityPool_v3(_STABILITY_POOL_COLLATERAL).maxAssetLoss() > 0 ||
                 IStabilityPool_v3(_STABILITY_POOL_LEVERAGED).maxAssetLoss() > 0);
     }

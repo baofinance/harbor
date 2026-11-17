@@ -79,7 +79,7 @@ abstract contract RebalanceSequenceMeasurement is GraphTestBase, Array, RatioSwe
         row[2] = IMinter(market.minter).collateralRatio();
         row[3] = IMinter_v3(market.minter).leverageRatio();
         row[4] = leveragedPrice;
-        row[5] = IMinter(market.minter).peggedTokenBalance();
+        row[5] = reader.mintedCount(market.minter);
         row[6] = IERC20(market.pegged).balanceOf(market.collateralPool);
         row[7] = IERC20(market.pegged).balanceOf(market.leveragedPool);
         row[8] = leveragedReturned;

@@ -6,6 +6,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 
@@ -48,7 +49,11 @@ contract MinterZeroPeggedPriceTest is TestMinterSetUp {
     /// record; recognised, the backing is the holding and the market trades against it.
     function _setUpMarketHolding(uint256 held) private {
         setUp_collateral(100 ether, 40 ether);
-        assertGt(IMinter(minter).peggedTokenBalance(), 0, "pegged must be outstanding for any of this to bite");
+        assertGt(
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
+            0,
+            "pegged must be outstanding for any of this to bite"
+        );
         deal(wrappedCollateralToken, minter, held);
         _recogniseImpairmentIfThereIsAny();
     }
@@ -87,7 +92,7 @@ contract MinterZeroPeggedPriceTest is TestMinterSetUp {
     /// With no pegged outstanding the price is 1 by definition, keyed off the pegged supply rather
     /// than the collateral — so an empty market reports par, not zero, however little it holds.
     function test_peggedPriceIsOneWhenNoPeggedIsOutstanding() public view {
-        assertEq(IMinter(minter).peggedTokenBalance(), 0, "no pegged outstanding");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "no pegged outstanding");
         assertEq(IMinter(minter).collateralTokenBalance(), 0, "and nothing held either");
         assertEq(IMinter(minter).peggedTokenPrice(), 1 ether, "an empty market reports par");
     }
@@ -136,7 +141,7 @@ contract MinterZeroPeggedPriceTest is TestMinterSetUp {
     /// repriced.
     function test_recognisingImpairmentMovesThePeggedPriceToWhatIsHeld() public {
         setUp_collateral(100 ether, 40 ether);
-        uint256 peggedClaims = IMinter(minter).peggedTokenBalance();
+        uint256 peggedClaims = IPeggedToken_v1(peggedToken).mintedBy(minter);
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(_price(), (_rate() * 3_000) / 10_000);
 
         assertEq(IMinter(minter).peggedTokenPrice(), 1 ether, "the record still covers the pegged at par");
@@ -161,15 +166,14 @@ contract MinterZeroPeggedPriceTest is TestMinterSetUp {
                     WHAT THE OPERATIONS DO AT THAT PRICE
     //////////////////////////////////////////////////////////////*/
 
-    /// Redeeming pegged at a zero price would return no collateral for the tokens burned, so it
-    /// reverts by name rather than taking them for nothing.
+    /// Redeeming pegged at a zero price would return no collateral for the tokens burned, so the pegged token, which
+    /// refuses a redemption no market pays for, reverts it by name rather than taking them for nothing.
     function test_zeroPeggedPrice_redeemingPeggedReverts() public {
         _setUpMarketHolding(_LAST_ZERO_HOLDING);
 
         vm.startPrank(zeroFee);
-        IERC20(peggedToken).approve(minter, 1_000 ether);
-        vm.expectRevert(abi.encodeWithSelector(IMinter_v3.ReturnZeroAmount.selector, wrappedCollateralToken));
-        IMinter(minter).redeemPeggedToken(1_000 ether, zeroFee, 0);
+        vm.expectRevert(abi.encodeWithSelector(IPeggedToken_v1.RedemptionPaysNothing.selector, 1_000 ether));
+        IPeggedToken_v1(peggedToken).redeemForCollateral(1_000 ether, zeroFee, _minimums(0));
         vm.stopPrank();
     }
 

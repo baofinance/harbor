@@ -26,8 +26,8 @@ contract LocalMarketProvenanceTest is LocalMarket {
 
         string memory expected = string.concat("lineage,", reader.lineage(), ",\n");
         expected = string.concat(expected, "contract,code at the address,implementation\n");
-        expected = string.concat(expected, "minter,BaoERC1967Proxy,Minter_v3\n");
-        expected = string.concat(expected, "manager,BaoERC1967Proxy,StabilityPoolManager_v2\n");
+        expected = string.concat(expected, "minter,BaoERC1967Proxy,Minter_v4\n");
+        expected = string.concat(expected, "manager,BaoERC1967Proxy,StabilityPoolManager_v3\n");
         expected = string.concat(expected, "collateralPool,BaoERC1967Proxy,StabilityPool_v3\n");
         expected = string.concat(expected, "leveragedPool,BaoERC1967Proxy,StabilityPool_v3\n");
         expected = string.concat(expected, "pegged,BaoERC1967Proxy,PeggedToken_v1\n");
@@ -68,8 +68,8 @@ contract MockPoolMarketProvenanceTest is LocalMarket {
 
         string memory expected = string.concat("lineage,", reader.lineage(), ",\n");
         expected = string.concat(expected, "contract,code at the address,implementation\n");
-        expected = string.concat(expected, "minter,BaoERC1967Proxy,Minter_v3\n");
-        expected = string.concat(expected, "manager,BaoERC1967Proxy,StabilityPoolManager_v2\n");
+        expected = string.concat(expected, "minter,BaoERC1967Proxy,Minter_v4\n");
+        expected = string.concat(expected, "manager,BaoERC1967Proxy,StabilityPoolManager_v3\n");
         expected = string.concat(expected, "collateralPool,BaoERC1967Proxy,MockStabilityPool\n");
         expected = string.concat(expected, "leveragedPool,BaoERC1967Proxy,MockStabilityPool\n");
         expected = string.concat(expected, "pegged,BaoERC1967Proxy,PeggedToken_v1\n");

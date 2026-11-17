@@ -5,6 +5,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 
@@ -41,7 +42,11 @@ abstract contract MinterPeggedPriceFloorBase is TestMinterSetUp {
     /// Open the standard market, then reduce what the Minter holds to `held` wei and recognise the loss.
     function _setUpMarketHolding(uint256 held) internal {
         setUp_collateral(100 ether, 40 ether);
-        assertGt(IMinter(minter).peggedTokenBalance(), 0, "pegged must be outstanding for any of this to bite");
+        assertGt(
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
+            0,
+            "pegged must be outstanding for any of this to bite"
+        );
         deal(wrappedCollateralToken, minter, held);
         _recogniseImpairment();
     }
@@ -61,7 +66,7 @@ abstract contract MinterPeggedPriceFloorBase is TestMinterSetUp {
     /// nothing. It must revert with the same error the fee-paying redeem already uses.
     function test_underBacked_freeRedeemRevertsRatherThanBurnPeggedForNothing() public {
         _setUpMarketHolding(LAST_ZERO_HOLDING);
-        uint256 supplyBefore = IMinter(minter).peggedTokenBalance();
+        uint256 supplyBefore = IPeggedToken_v1(peggedToken).mintedBy(minter);
 
         vm.startPrank(zeroFee);
         IERC20(peggedToken).approve(minter, 1_000 ether);
@@ -69,7 +74,7 @@ abstract contract MinterPeggedPriceFloorBase is TestMinterSetUp {
         IMinter(minter).freeRedeemPeggedToken(1_000 ether, 0, zeroFee);
         vm.stopPrank();
 
-        assertEq(IMinter(minter).peggedTokenBalance(), supplyBefore, "and no pegged was burned");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), supplyBefore, "and no pegged was burned");
     }
 
     /// The guard is on returning nothing, not on being under-backed: a depegged market that still
@@ -80,14 +85,18 @@ abstract contract MinterPeggedPriceFloorBase is TestMinterSetUp {
         assertLt(IMinter(minter).peggedTokenPrice(), 1 ether, "the market is depegged");
         assertGt(IMinter(minter).peggedTokenPrice(), 0, "but the pegged is still worth something");
 
-        uint256 supplyBefore = IMinter(minter).peggedTokenBalance();
+        uint256 supplyBefore = IPeggedToken_v1(peggedToken).mintedBy(minter);
         vm.startPrank(zeroFee);
         IERC20(peggedToken).approve(minter, 1_000 ether);
         (uint256 wrappedOut, ) = IMinter(minter).freeRedeemPeggedToken(1_000 ether, 0, zeroFee);
         vm.stopPrank();
 
         assertGt(wrappedOut, 0, "collateral is returned");
-        assertEq(IMinter(minter).peggedTokenBalance(), supplyBefore - 1_000 ether, "and the pegged is burned for it");
+        assertEq(
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
+            supplyBefore - 1_000 ether,
+            "and the pegged is burned for it"
+        );
     }
 
     /// The conversion leg burns pegged too, and in a market with nothing behind its pegged it
@@ -95,7 +104,7 @@ abstract contract MinterPeggedPriceFloorBase is TestMinterSetUp {
     /// is priced, and nothing is burned.
     function test_underBacked_freeRedeemForLeveraged_revertsBelowTheMinimumAndBurnsNothing() public {
         _setUpMarketHolding(LAST_ZERO_HOLDING);
-        uint256 supplyBefore = IMinter(minter).peggedTokenBalance();
+        uint256 supplyBefore = IPeggedToken_v1(peggedToken).mintedBy(minter);
         bytes memory belowMinimum = abi.encodeWithSelector(
             IMinter_v3.BelowMinimumCollateralRatio.selector,
             IMinter(minter).collateralRatio(),
@@ -108,7 +117,7 @@ abstract contract MinterPeggedPriceFloorBase is TestMinterSetUp {
         IMinter(minter).freeRedeemPeggedToken(0, 1, zeroFee);
         vm.stopPrank();
 
-        assertEq(IMinter(minter).peggedTokenBalance(), supplyBefore, "no pegged burned");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), supplyBefore, "no pegged burned");
     }
 
     /*//////////////////////////////////////////////////////////////

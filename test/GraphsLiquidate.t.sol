@@ -7,6 +7,7 @@ import "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IStabilityPool_v3} from "@harbor/interfaces/IStabilityPool_v3.sol";
 import {IStabilityPoolManager_v2} from "@harbor/interfaces/IStabilityPoolManager_v2.sol";
 import {IMultipleRewardAccumulator_v3 as IMultipleRewardAccumulator} from "@harbor/interfaces/IMultipleRewardAccumulator_v3.sol";
@@ -90,7 +91,7 @@ contract TestGraphsLiquidatePartial is TestGraphsLiquidateSetUp {
     ///      from whichever pools hold pegged - and the snapshot puts the next one back where the first began.
     function doOneCollateralRatio(uint256 collateralRatio) internal override {
         PartialMeasures memory m;
-        m.beforePegged = IMinter(minter).peggedTokenBalance();
+        m.beforePegged = IPeggedToken_v1(peggedToken).mintedBy(minter);
         m.beforeCR = IMinter(minter).collateralRatio();
         m.beforePrice = IMinter(minter).leveragedTokenPrice();
 
@@ -140,7 +141,7 @@ contract TestGraphsLiquidatePartial is TestGraphsLiquidateSetUp {
             collateralRatioAfter = m.beforeCR;
             leveragedPriceAfter = m.beforePrice;
         }
-        peggedAfter = IMinter(minter).peggedTokenBalance();
+        peggedAfter = IPeggedToken_v1(peggedToken).mintedBy(minter);
     }
 }
 
@@ -160,7 +161,7 @@ contract TestGraphsLiquidate is TestGraphsLiquidateSetUp {
 
     function setUp() public virtual override {
         super.setUp();
-        uint256 minterPegged = IMinter(minter).peggedTokenBalance();
+        uint256 minterPegged = IPeggedToken_v1(peggedToken).mintedBy(minter);
 
         uint256 peggedForCollateralPool = (collateralPoolShare * minterPegged) / 1 ether;
         uint256 peggedForLeveragedPool = (leveragedPoolShare * minterPegged) / 1 ether;
@@ -231,7 +232,7 @@ contract TestGraphsLiquidate is TestGraphsLiquidateSetUp {
 
     function _readMeasures() internal view returns (Measures memory m) {
         m.collateralRatio = IMinter(minter).collateralRatio();
-        m.minterPegged = IMinter(minter).peggedTokenBalance();
+        m.minterPegged = IPeggedToken_v1(peggedToken).mintedBy(minter);
         m.minterCollateral = IERC20(wrappedCollateralToken).balanceOf(minter);
         m.stabilityPoolCollateralPegged = IERC20(peggedToken).balanceOf(stabilityPoolCollateral);
         m.stabilityPoolLeveragedPegged = IERC20(peggedToken).balanceOf(stabilityPoolLeveraged);

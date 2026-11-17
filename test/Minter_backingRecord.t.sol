@@ -6,6 +6,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 
@@ -283,8 +284,7 @@ contract MinterBackingRecordTest is TestMinterSetUp {
         uint256 heldBefore = _heldAsCollateral();
 
         vm.startPrank(zeroFee);
-        IERC20(peggedToken).approve(minter, redeeming);
-        IMinter(minter).redeemPeggedToken(redeeming, zeroFee, 0);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(redeeming, zeroFee, _minimums(0));
         vm.stopPrank();
 
         assertGe(
@@ -408,15 +408,14 @@ contract MinterBackingRecordTest is TestMinterSetUp {
 
     function testFuzz_subsidisedPeggedRedeemRecordNeverLosesLessThanTheHolding(uint256 redeeming) public {
         _setUpSubsidisedMarket(100 ether);
-        redeeming = bound(redeeming, 1e15, IMinter(minter).peggedTokenBalance() / 20);
+        redeeming = bound(redeeming, 1e15, IPeggedToken_v1(peggedToken).mintedBy(minter) / 20);
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(_price(), 1.5 ether);
 
         uint256 recordBefore = _recordedBacking();
         uint256 heldBefore = _heldAsCollateral();
 
         vm.startPrank(zeroFee);
-        IERC20(peggedToken).approve(minter, redeeming);
-        IMinter(minter).redeemPeggedToken(redeeming, zeroFee, 0);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(redeeming, zeroFee, _minimums(0));
         vm.stopPrank();
 
         assertGe(
@@ -431,15 +430,14 @@ contract MinterBackingRecordTest is TestMinterSetUp {
     /// the offered figure claims the shortfall, and the reserve is not there to be overdrawn.
     function test_subsidisedRedeemDoesNotOverdrawTheReserve() public {
         _setUpSubsidisedMarket(1e12); // far less than the subsidy the schedule offers
-        uint256 redeeming = IMinter(minter).peggedTokenBalance() / 20;
+        uint256 redeeming = IPeggedToken_v1(peggedToken).mintedBy(minter) / 20;
 
         uint256 recordBefore = _recordedBacking();
         uint256 heldBefore = _heldAsCollateral();
         uint256 reserveBefore = IERC20(wrappedCollateralToken).balanceOf(reservePool);
 
         vm.startPrank(zeroFee);
-        IERC20(peggedToken).approve(minter, redeeming);
-        IMinter(minter).redeemPeggedToken(redeeming, zeroFee, 0);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(redeeming, zeroFee, _minimums(0));
         vm.stopPrank();
 
         uint256 paid = reserveBefore - IERC20(wrappedCollateralToken).balanceOf(reservePool);

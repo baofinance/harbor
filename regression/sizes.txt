@@ -55,7 +55,7 @@
 | ReservePool_v2                    |              4,776 |               19,800 |               5,025 |    1,005,450 |            100.55 |
 | StabilityPoolManager_v1           |             11,032 |               13,544 |              12,880 |    2,335,200 |            233.52 |
 | StabilityPoolManager_v2           |             18,319 |                6,257 |              19,429 |    3,858,090 |            385.81 |
-| StabilityPoolManager_v3           |             18,402 |                6,174 |              19,526 |    3,875,660 |            387.57 |
+| StabilityPoolManager_v3           |             18,221 |                6,355 |              19,331 |    3,837,510 |            383.75 |
 | StabilityPool_v2                  |             20,642 |                3,934 |              22,510 |    4,353,500 |            435.35 |
 | StabilityPool_v3                  |             24,201 |                  375 |              25,832 |    5,098,520 |            509.85 |
 | StabilityPool_v3_Upgrader         |              4,507 |               20,069 |               5,108 |      952,480 |             95.25 |

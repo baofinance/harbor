@@ -98,7 +98,7 @@ abstract contract DeployedMarket is BaoTest, MarketUnderTest {
         reader = new MarketReaderV2Lineage(ConfigTokenNames(address(config)));
 
         market = productionRun.deployedMarketAddresses(config);
-        actions = new MarketActions(market.minter);
+        actions = new MarketActions(market.minter, reader);
         deployedOwner = IBaoOwnable(market.minter).owner();
 
         // The mock goes where the production minter reads its price - which the run checks is where it predicts - and
@@ -149,13 +149,15 @@ abstract contract DeployedMarket is BaoTest, MarketUnderTest {
     /// (`RuleMarketUpgradeRun`), so a run measures the rule and nothing else.
     ///
     /// Upgrading in place leaves every address, role, balance and immutable exactly where it was, so what
-    /// changes between this run and the un-upgraded one is the code and nothing else. The reader is replaced as
-    /// part of the same step, so the market's dialect and its bytecode move together and cannot disagree.
+    /// changes between this run and the un-upgraded one is the code and nothing else. The reader, and the actions
+    /// that ask it, are replaced as part of the same step, so the market's dialect and its bytecode move together and
+    /// cannot disagree.
     function _upgradeMarketToV3(Config_MinterMarket config, string memory capture) internal {
         Config_MinterMarket[] memory markets = new Config_MinterMarket[](1);
         markets[0] = config;
         new RuleMarketUpgradeRun(ruleUnderTest, markets, capture).run(SALT_PREFIX);
         reader = new MarketReaderV3Lineage();
+        actions = new MarketActions(market.minter, reader);
     }
 
     function _mintGenesis() internal virtual {

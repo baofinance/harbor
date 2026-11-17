@@ -7,11 +7,11 @@ import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {IHarborConfig} from "@harbor-script/config/IHarborConfig.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 
-import {Minter_v3} from "@harbor/minter/Minter_v3.sol";
+import {Minter_v4} from "@harbor/minter/Minter_v4.sol";
 import {ReservePool_v2} from "@harbor/minter/ReservePool_v2.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 
-/// @notice Harbor Minter_v3 deployment logic (including ReservePool and FeeReceiver).
+/// @notice Harbor Minter_v4 deployment logic (including ReservePool and FeeReceiver).
 /// @dev File Organization Pattern (see deployment2-design.md Section 3.3.2):
 /// @dev - This file: contract-specific deployment for Minter, ReservePool, MinterFeeReceiver
 /// @dev - Uses DeploymentOwnership pattern: register deployed contracts, transfer at end
@@ -38,10 +38,10 @@ abstract contract Minter is HarborDeployer {
     ) internal virtual returns (address impl) {
         _reportContract(key);
 
-        impl = address(new Minter_v3(addresses.wrappedCollateral, addresses.pegged, addresses.leveraged));
+        impl = address(new Minter_v4(addresses.wrappedCollateral, addresses.pegged, addresses.leveraged));
         _reportImplementation(impl);
 
-        _recordImplementation(stateData, key, "@harbor/minter/Minter_v3.sol", "Minter_v3", impl);
+        _recordImplementation(stateData, key, "@harbor/minter/Minter_v4.sol", "Minter_v4", impl);
     }
 
     /// @notice Deploy a fully wired Minter: impl+proxy, recorded in state and registered for ownership
@@ -60,7 +60,7 @@ abstract contract Minter is HarborDeployer {
 
         address impl = deployMinterImplementation(stateData, key, addresses);
 
-        bytes memory initData = abi.encodeCall(Minter_v3.initialize, (deployerOwner(), owner()));
+        bytes memory initData = abi.encodeCall(Minter_v4.initialize, (deployerOwner(), owner()));
 
         proxy = _deployProxyAndRecord(stateData, key, impl, initData);
 

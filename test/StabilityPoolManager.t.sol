@@ -18,6 +18,7 @@ import {ITokenHolder} from "@bao/TokenHolder.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IMultipleRewardDistributor_v3} from "@harbor/interfaces/IMultipleRewardDistributor_v3.sol";
 import {IMultipleRewardAccumulator_v3 as IMultipleRewardAccumulator} from "@harbor/interfaces/IMultipleRewardAccumulator_v3.sol";
 import {IStabilityPool_v3} from "@harbor/interfaces/IStabilityPool_v3.sol";
@@ -504,7 +505,7 @@ contract TestStabilityPoolManagerRebalance is TestStabilityPoolManagerSetUp {
     function _readBalances() internal view returns (Balances memory balances) {
         balances.totalPegged = IERC20(peggedToken).totalSupply();
         balances.totalLeveraged = IERC20(leveragedToken).totalSupply();
-        balances.minterPegged = IMinter(minter).peggedTokenBalance();
+        balances.minterPegged = IPeggedToken_v1(peggedToken).mintedBy(minter);
 
         balances.bountyReceiverCollateral = IERC20(wrappedCollateralToken).balanceOf(bountyReceiver);
         balances.minterCollateral = IERC20(wrappedCollateralToken).balanceOf(minter);
@@ -1919,7 +1920,7 @@ contract TestStabilityPoolManagerCutAndFeeReceiver is TestStabilityPoolManagerSe
 
         // Get some harvestable amount in the minter
         assertEq(IMinter(minter).harvestable(), 0, "Initial harvestable should be 0");
-        assertEq(IMinter(minter).peggedTokenBalance(), 0, "Initial pegged token balance should be 0");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "Initial pegged token balance should be 0");
         assertEq(IMinter(minter).leveragedTokenBalance(), 0, "Initial leveraged token balance should be 0");
 
         setUp_collateral(500 ether, 500 ether, address(this));
@@ -2200,7 +2201,7 @@ contract Gist_1 is TestStabilityPoolManagerSetUp {
         uint256 share = Math.mulDiv(
             gives * IMinter(minter).collateralTokenBalance(),
             1 ether,
-            IMinter(minter).peggedTokenBalance() * rate
+            IPeggedToken_v1(peggedToken).mintedBy(minter) * rate
         );
         owed = share - Math.mulDiv(share, bountyRatio, 1 ether);
         uint256 faceValue = Math.mulDiv(gives * 1 ether, 1 ether, price * rate);
@@ -2268,7 +2269,7 @@ contract Gist_1 is TestStabilityPoolManagerSetUp {
         assertLe(ratioAfter, depeggedRatio, "the rebalance does not lift the collateral ratio");
         assertLe(
             depeggedRatio - ratioAfter,
-            Math.ceilDiv(price, IMinter(minter).peggedTokenBalance()),
+            Math.ceilDiv(price, IPeggedToken_v1(peggedToken).mintedBy(minter)),
             "nor lower it by more than the rounding of the record's debit"
         );
     }

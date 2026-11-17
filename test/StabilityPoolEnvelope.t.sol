@@ -18,11 +18,13 @@ import {LossProductLib} from "@harbor/math/LossProductLib.sol";
 import {IClaimReward} from "@harbor/interfaces/IClaimReward.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IStabilityPool_v3} from "@harbor/interfaces/IStabilityPool_v3.sol";
 import {IStabilityPoolManager_v2} from "@harbor/interfaces/IStabilityPoolManager_v2.sol";
 import {IMultipleRewardDistributor_v3} from "@harbor/interfaces/IMultipleRewardDistributor_v3.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 import {MarketActions} from "@harbor-test/harness/MarketActions.sol";
+import {MarketReaderV4Lineage} from "@harbor-test/harness/MarketReader.sol";
 import {StabilityPoolActions} from "@harbor-test/harness/StabilityPoolActions.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {MockERC20} from "@bao-test/mocks/MockERC20.sol";
@@ -208,7 +210,7 @@ abstract contract StabilityPoolEnvelopeBase is BaoTest, StabilityPoolConservatio
         // mock in place before the first read (the seed mint). The answer is set per envelope point via
         // mockOracle.setLatestAnswer.
         mockOracle = MockWrappedPriceOracle(deployRun.installMockPriceOracle(mktConfigs[0]));
-        marketActions = new MarketActions(minter);
+        marketActions = new MarketActions(minter, new MarketReaderV4Lineage());
 
         address stabilityPoolOwner = IBaoOwnable(stabilityPool).owner();
         uint256 rebalancerRole = IStabilityPool_v3(stabilityPool).REBALANCER_ROLE();
@@ -574,7 +576,7 @@ abstract contract StabilityPoolEnvelopeBase is BaoTest, StabilityPoolConservatio
         // wrapped collateral records `tranche x rate` of underlying, so at the bottom of the rate range the same
         // wei of flooring is a far larger share of a far smaller backing. Sizing this off the claim alone reads
         // as a tight bound at nominal and silently becomes one three decades too tight at the rate floor.
-        uint256 peggedClaim = IMinter(minter).peggedTokenBalance();
+        uint256 peggedClaim = IPeggedToken_v1(pegged).mintedBy(minter);
         uint256 backing = IMinter(minter).collateralTokenBalance();
         uint256 flooring = Math.mulDiv(3, DEPLOY_COLLATERAL_RATIO, backing, Math.Rounding.Ceil) +
             Math.mulDiv(2, DEPLOY_COLLATERAL_RATIO, peggedClaim, Math.Rounding.Ceil) +
@@ -1811,7 +1813,7 @@ abstract contract StabilityPoolEnvelopeBase is BaoTest, StabilityPoolConservatio
         );
         uint256 held = IERC20(pegged).balanceOf(stabilityPool) + IERC20(pegged).balanceOf(stabilityPoolLeveraged);
         uint256 start = firstTarget -
-            Math.mulDiv(firstTarget - 1 ether, 95 * held, 100 * IMinter(minter).peggedTokenBalance());
+            Math.mulDiv(firstTarget - 1 ether, 95 * held, 100 * IPeggedToken_v1(pegged).mintedBy(minter));
         _setEnvelopePointAtCollateralRatio(start, _nominalWrapRate(), e.pegPriceUSD);
         assertTrue(
             IStabilityPoolManager_v2(stabilityPoolManager).rebalanceable(),

@@ -10,6 +10,7 @@ import {IHarborOwnable} from "@bao/interfaces/IHarborOwnable.sol";
 import {IHarborRoles} from "@bao/interfaces/IHarborRoles.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {Deployed} from "@bao/Deployed.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
@@ -664,7 +665,7 @@ contract TestMinterRedeemLeveragedExact is TestMinterSetUp {
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(price, rate);
         leveragedIn = bound(leveragedIn, 1e9, IERC20(leveragedToken).balanceOf(user));
         uint256 exact = Math.mulDiv(
-            IMinter(minter).collateralTokenBalance() * price - IMinter(minter).peggedTokenBalance() * 1 ether,
+            IMinter(minter).collateralTokenBalance() * price - IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether,
             leveragedIn * uint256(1 ether - config.redeemLeveragedIncentiveConfig.incentiveRatios[1]),
             price * IMinter(minter).leveragedTokenBalance() * rate
         );
@@ -713,7 +714,7 @@ contract TestMinterRedeemLeveragedRoundedOnce is TestMinterSetUp {
         uint256 expected;
         {
             uint256 backing = IMinter(minter).collateralTokenBalance();
-            uint256 peggedSupply = IMinter(minter).peggedTokenBalance();
+            uint256 peggedSupply = IPeggedToken_v1(peggedToken).mintedBy(minter);
             // the collateral the leveraged is a claim on: its share of the residual
             uint256 redeemedForE36 = Math.mulDiv(
                 backing * price - peggedSupply * 1 ether,
@@ -772,7 +773,7 @@ contract TestMinterRedeemLeveragedIntoADisallow is TestMinterSetUp {
         uint256 expectedBurned;
         {
             uint256 collateralValue = IMinter(minter).collateralTokenBalance() * price;
-            uint256 peggedSupply = IMinter(minter).peggedTokenBalance();
+            uint256 peggedSupply = IPeggedToken_v1(peggedToken).mintedBy(minter);
             expectedBurned = Math.mulDiv(
                 offer,
                 collateralValue - disallowedBelow * peggedSupply,
@@ -815,7 +816,7 @@ contract TestMinterRedeemLeveragedIntoADisallow is TestMinterSetUp {
         uint256 share;
         {
             uint256 backing = IMinter(minter).collateralTokenBalance();
-            uint256 peggedSupply = IMinter(minter).peggedTokenBalance();
+            uint256 peggedSupply = IPeggedToken_v1(peggedToken).mintedBy(minter);
             // the collateral above the bound, the collateral at the bound rounded up
             uint256 aboveE36 = backing * 1 ether -
                 Math.mulDiv(
@@ -913,7 +914,7 @@ contract TestMinterFreeRedeemLeveraged is TestMinterSetUp {
         // the offer's share of the residual, in collateral, at 1e36
         uint256 claimE36 = Math.mulDiv(
             offer * 1 ether,
-            recordBefore * price - IMinter(minter).peggedTokenBalance() * 1 ether,
+            recordBefore * price - IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether,
             price * supply
         );
         uint256 expectedPaid = claimE36 / rate;
@@ -1014,7 +1015,7 @@ contract TestMinterRedeemLeveragedAcrossBands is TestMinterSetUp {
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(price, rate);
         uint256 offer = 1e5;
         uint256 residualE36 = IMinter(minter).collateralTokenBalance() * price -
-            IMinter(minter).peggedTokenBalance() * 1 ether;
+            IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether;
         assertGt(residualE36, 0, "precondition: above the peg, so the leveraged has a claim");
         assertEq(
             Math.mulDiv(residualE36, offer * 1 ether, price * IMinter(minter).leveragedTokenBalance()),
@@ -1093,7 +1094,7 @@ contract TestMinterRedeemLeveragedAcrossBands is TestMinterSetUp {
         );
         uint256 leveragedIn = IERC20(leveragedToken).balanceOf(user) / 2;
         uint256 claimE36 = Math.mulDiv(
-            IMinter(minter).collateralTokenBalance() * price - IMinter(minter).peggedTokenBalance() * 1 ether,
+            IMinter(minter).collateralTokenBalance() * price - IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether,
             leveragedIn * 1 ether,
             price * IMinter(minter).leveragedTokenBalance()
         );
@@ -1203,7 +1204,7 @@ contract TestMinterRedeemLeveragedAcrossBands is TestMinterSetUp {
     function _leveragedToReach(uint256 targetRatio) private view returns (uint256) {
         (uint256 price, , , ) = IWrappedPriceOracle(priceOracle).latestAnswer();
         uint256 collateralValue = IMinter(minter).collateralTokenBalance() * price;
-        uint256 peggedSupply = IMinter(minter).peggedTokenBalance();
+        uint256 peggedSupply = IPeggedToken_v1(peggedToken).mintedBy(minter);
         return
             Math.mulDiv(
                 IMinter(minter).leveragedTokenBalance(),
@@ -1219,7 +1220,7 @@ contract TestMinterRedeemLeveragedAcrossBands is TestMinterSetUp {
     ///      the claim less the fees, rounded down once, and the fee receiver the rest of the whole wei that leave.
     function _expectedRedemption(uint256 leveragedIn) private view returns (Outcome memory expected) {
         (uint256 price, , uint256 rate, ) = IWrappedPriceOracle(priceOracle).latestAnswer();
-        uint256 peggedSupply = IMinter(minter).peggedTokenBalance();
+        uint256 peggedSupply = IPeggedToken_v1(peggedToken).mintedBy(minter);
         uint256 heldE36 = IMinter(minter).collateralTokenBalance() * 1 ether;
         uint256 claimE36 = Math.mulDiv(
             IMinter(minter).collateralTokenBalance() * price - peggedSupply * 1 ether,

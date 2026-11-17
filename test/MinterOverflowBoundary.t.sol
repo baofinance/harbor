@@ -9,6 +9,7 @@ import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 
 import {GraphTestBase} from "@bao-test/GraphTestBase.t.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
@@ -114,13 +115,20 @@ contract TestMinterOverflowBoundary is GraphTestBase, TestStabilityPool2SetUp, R
     ///      Encoded by signature rather than by `abi.encodeCall` because two of these are overloads of one
     ///      name, which a typed encoding cannot name apart. The cost of that is a mistyped signature
     ///      reading as a revert, which is exactly what the nominal-market test forbids.
-    function _entryPointCalls() private view returns (bytes[] memory calls) {
+    ///
+    ///      Each call comes with the contract it is made to: the minter, or the pegged token for a holder's pegged
+    ///      redemption, which redeems this minter's part at this minter.
+    function _entryPointCalls() private view returns (address[] memory targets, bytes[] memory calls) {
         address me = address(this);
         uint256 collateralIn = IERC20(wrappedCollateralToken).balanceOf(minter);
         uint256 peggedIn = IERC20(peggedToken).balanceOf(me);
         uint256 leveragedIn = IERC20(leveragedToken).balanceOf(me);
 
         calls = new bytes[](10);
+        targets = new address[](10);
+        for (uint256 i = 0; i < targets.length; i++) {
+            targets[i] = minter;
+        }
         calls[0] = abi.encodeWithSignature("mintPeggedToken(uint256,address,uint256)", collateralIn, me, 0);
         // The fee cap opened to 100%, so this differs from the plain mint above only in the band walk it
         // takes to honour a cap - which is the arithmetic being probed - and never in reverting on one.
@@ -131,7 +139,13 @@ contract TestMinterOverflowBoundary is GraphTestBase, TestStabilityPool2SetUp, R
             0,
             1 ether
         );
-        calls[2] = abi.encodeWithSignature("redeemPeggedToken(uint256,address,uint256)", peggedIn, me, 0);
+        calls[2] = abi.encodeWithSignature(
+            "redeemForCollateral(uint256,address,uint256[])",
+            peggedIn,
+            me,
+            _minimums(0)
+        );
+        targets[2] = peggedToken;
         calls[3] = abi.encodeWithSignature("mintLeveragedToken(uint256,address,uint256)", collateralIn, me, 0);
         calls[4] = abi.encodeWithSignature("redeemLeveragedToken(uint256,address,uint256)", leveragedIn, me, 0);
         calls[5] = abi.encodeWithSignature("freeMintPeggedToken(uint256,address)", collateralIn, me);
@@ -149,15 +163,15 @@ contract TestMinterOverflowBoundary is GraphTestBase, TestStabilityPool2SetUp, R
     /// @dev Make the call, then revert with how it ended: the revert undoes everything the call did, so a probe
     ///      leaves no trace without a snapshot of the whole (forked) state for every one of them. External only so
     ///      `_probe` can call it in a frame of its own.
-    function probeAndUndo(bytes calldata callData) external {
+    function probeAndUndo(address target, bytes calldata callData) external {
         // solhint-disable-next-line avoid-low-level-calls
-        (bool succeeded, bytes memory returned) = minter.call(callData);
+        (bool succeeded, bytes memory returned) = target.call(callData);
         revert ProbeOutcome(succeeded, returned);
     }
 
-    /// @dev Make one external call and say how it ended, leaving no trace of it behind.
-    function _probe(bytes memory callData) private returns (bool overflowed, string memory reason) {
-        try this.probeAndUndo(callData) {
+    /// @dev Make one external call to `target` and say how it ended, leaving no trace of it behind.
+    function _probe(address target, bytes memory callData) private returns (bool overflowed, string memory reason) {
+        try this.probeAndUndo(target, callData) {
             revert("probeAndUndo returned instead of reverting");
         } catch (bytes memory outcome) {
             require(bytes4(outcome) == ProbeOutcome.selector, "the probe failed before reporting its call");
@@ -183,7 +197,7 @@ contract TestMinterOverflowBoundary is GraphTestBase, TestStabilityPool2SetUp, R
     ///      and the underlying the record counts are the same number.
     function _donateToCollateralRatio(uint256 targetRatio) private {
         (uint256 oraclePrice, , , ) = IWrappedPriceOracle(priceOracle).latestAnswer();
-        uint256 needed = Math.mulDiv(targetRatio, IMinter(minter).peggedTokenBalance(), oraclePrice);
+        uint256 needed = Math.mulDiv(targetRatio, IPeggedToken_v1(peggedToken).mintedBy(minter), oraclePrice);
         uint256 held = IMinter(minter).collateralTokenBalance();
         if (needed > held) {
             IMinter_v3(minter).donateWrappedCollateral(needed - held);
@@ -209,7 +223,7 @@ contract TestMinterOverflowBoundary is GraphTestBase, TestStabilityPool2SetUp, R
 
         _donateToCollateralRatio(BUILD_COLLATERAL_RATIO);
         uint256 target = Math.mulDiv(EnvelopeLib.ethFxUSD().maxPoolValueUSD, 1 ether, pegPriceUSD);
-        uint256 held = IMinter(minter).peggedTokenBalance();
+        uint256 held = IPeggedToken_v1(peggedToken).mintedBy(minter);
         if (target > held) {
             // The collateral that mints the shortfall, where one wrapped token is worth `oraclePrice`
             // times the rate in pegged, and the pegged it buys is priced at one.
@@ -220,7 +234,7 @@ contract TestMinterOverflowBoundary is GraphTestBase, TestStabilityPool2SetUp, R
         }
         _donateToCollateralRatio(BUILD_COLLATERAL_RATIO);
 
-        peggedSupply = IMinter(minter).peggedTokenBalance();
+        peggedSupply = IPeggedToken_v1(peggedToken).mintedBy(minter);
         assertApproxEqRel(
             IMinter(minter).collateralRatio(),
             BUILD_COLLATERAL_RATIO,
@@ -239,7 +253,7 @@ contract TestMinterOverflowBoundary is GraphTestBase, TestStabilityPool2SetUp, R
     ///      Nothing needs restoring between rungs: each probe undoes itself, and each rung's `deal` sets the
     ///      leveraged balance outright and moves the supply by the difference, replacing the rung before.
     function _leveragedSupplyCeilings() private returns (int256[] memory ceilings) {
-        bytes[] memory probeCalls = _entryPointCalls();
+        (address[] memory probeTargets, bytes[] memory probeCalls) = _entryPointCalls();
         ceilings = new int256[](probeCalls.length);
         for (uint256 i = 0; i < ceilings.length; i++) {
             ceilings[i] = NaN;
@@ -250,12 +264,12 @@ contract TestMinterOverflowBoundary is GraphTestBase, TestStabilityPool2SetUp, R
             uint256 leveragedSupply = uint256(1) << rung;
             deal(address(leveragedToken), address(this), leveragedSupply, true);
 
-            probeCalls = _entryPointCalls();
+            (probeTargets, probeCalls) = _entryPointCalls();
             for (uint256 i = 0; i < probeCalls.length; i++) {
                 if (ceilings[i] != NaN) {
                     continue; // this one has already been shown its boundary
                 }
-                (bool overflowed, ) = _probe(probeCalls[i]);
+                (bool overflowed, ) = _probe(probeTargets[i], probeCalls[i]);
                 if (overflowed) {
                     // The rung below is the last that held; at the bottom rung nothing held.
                     ceilings[i] = rung == 0 ? int256(0) : int256(uint256(1) << (rung - 1));
@@ -286,6 +300,7 @@ contract TestMinterOverflowBoundary is GraphTestBase, TestStabilityPool2SetUp, R
         deal(address(leveragedToken), address(this), peggedSupply, true);
 
         (bool overflowed, string memory reason) = _probe(
+            minter,
             abi.encodeWithSignature(
                 "freeRedeemPeggedToken(uint256,uint256,address)",
                 0,
@@ -306,9 +321,9 @@ contract TestMinterOverflowBoundary is GraphTestBase, TestStabilityPool2SetUp, R
     /// approval would otherwise come back as a boundary at the very first rung.
     function test_everyEntryPointWorksAtAnOrdinaryMarket() public {
         deal(address(wrappedCollateralToken), address(this), 1000 ether);
-        bytes[] memory probeCalls = _entryPointCalls();
+        (address[] memory probeTargets, bytes[] memory probeCalls) = _entryPointCalls();
         for (uint256 i = 0; i < probeCalls.length; i++) {
-            (bool overflowed, string memory reason) = _probe(probeCalls[i]);
+            (bool overflowed, string memory reason) = _probe(probeTargets[i], probeCalls[i]);
             assertFalse(overflowed, string.concat("entry point ", vm.toString(i), " overflowed at an ordinary market"));
             assertEq(reason, "ok", string.concat("entry point ", vm.toString(i), " reverted at an ordinary market"));
         }

@@ -8,6 +8,7 @@ import {IHarborRoles} from "@bao/interfaces/IHarborRoles.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IMultipleRewardAccumulator_v3} from "@harbor/interfaces/IMultipleRewardAccumulator_v3.sol";
 import {IStabilityPool_v3} from "@harbor/interfaces/IStabilityPool_v3.sol";
 import {IStabilityPoolManager_v2} from "@harbor/interfaces/IStabilityPoolManager_v2.sol";
@@ -66,7 +67,7 @@ contract TestGraphsMaxLiquidationReward is GraphTestBase, TestStabilityPoolManag
         IHarborRoles(minter).grantRoles(address(this), zeroFeeRole);
         vm.stopPrank();
 
-        uint256 perPool = Math.mulDiv(IMinter(minter).peggedTokenBalance(), POOL_SHARE, 1 ether);
+        uint256 perPool = Math.mulDiv(IPeggedToken_v1(peggedToken).mintedBy(minter), POOL_SHARE, 1 ether);
         IStabilityPool_v3(stabilityPoolCollateral).deposit(perPool, address(this), 0);
         IStabilityPool_v3(stabilityPoolLeveraged).deposit(perPool, address(this), 0);
 

@@ -5,6 +5,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 
 /// @notice Evaluate a candidate rule about the LEVERAGED CLAIM by measuring the market once and rescaling,
 /// instead of implementing the rule in a contract and installing it.
@@ -69,7 +70,7 @@ library MinterClaimRescaleLib {
     function valuationOf(address minter, address priceOracle) internal view returns (Valuation memory valuation) {
         (uint256 price, , , ) = IWrappedPriceOracle(priceOracle).latestAnswer();
         valuation.collateralValueE36 = IMinter(minter).collateralTokenBalance() * price;
-        valuation.peggedClaimE36 = IMinter(minter).peggedTokenBalance() * 1 ether;
+        valuation.peggedClaimE36 = IPeggedToken_v1(IMinter(minter).PEGGED_TOKEN()).mintedBy(minter) * 1 ether;
         valuation.residualE36 = valuation.collateralValueE36 > valuation.peggedClaimE36
             ? valuation.collateralValueE36 - valuation.peggedClaimE36
             : 0;

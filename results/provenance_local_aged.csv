@@ -1,7 +1,7 @@
-lineage,v3,
+lineage,v4,
 contract,code at the address,implementation
-minter,BaoERC1967Proxy,Minter_v3
-manager,BaoERC1967Proxy,StabilityPoolManager_v2
+minter,BaoERC1967Proxy,Minter_v4
+manager,BaoERC1967Proxy,StabilityPoolManager_v3
 collateralPool,BaoERC1967Proxy,StabilityPool_v3
 leveragedPool,BaoERC1967Proxy,StabilityPool_v3
 pegged,BaoERC1967Proxy,PeggedToken_v1

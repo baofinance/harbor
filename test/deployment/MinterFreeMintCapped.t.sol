@@ -3,6 +3,7 @@ pragma solidity >=0.8.28 <0.9.0;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IBaoOwnable} from "@bao/interfaces/IBaoOwnable.sol";
 import {MinterCappedMintSetUp} from "@harbor-test/deployment/MinterCappedMint.t.sol";
 
@@ -53,7 +54,7 @@ contract MinterFreeMintCappedTest is MinterCappedMintSetUp {
     /// dC = (C·1e18 − R·Z)/(R − 1e18). Valid only above the floor (dC > 0).
     function _analyticCapacityToFloor() internal view returns (uint256) {
         uint256 collateral = IMinter(minter).collateralTokenBalance();
-        uint256 pegged = IMinter(minter).peggedTokenBalance();
+        uint256 pegged = IPeggedToken_v1(pegged).mintedBy(minter);
         uint256 floor = _disallowFloor();
         return (collateral * 1 ether - floor * pegged) / (floor - 1 ether);
     }
@@ -157,7 +158,7 @@ contract MinterFreeMintCappedTest is MinterCappedMintSetUp {
         assertLt(IMinter(minter).collateralRatio(), _disallowFloor(), "setup: CR is below the floor");
 
         uint256 backingBefore = IMinter(minter).collateralTokenBalance();
-        uint256 peggedBefore = IMinter(minter).peggedTokenBalance();
+        uint256 peggedBefore = IPeggedToken_v1(pegged).mintedBy(minter);
 
         _fund(1000 ether);
         (uint256 peggedOut, uint256 used) = _cappedFreeMint(1000 ether, address(this));
@@ -165,7 +166,7 @@ contract MinterFreeMintCappedTest is MinterCappedMintSetUp {
         assertEq(used, 0, "nothing consumed below the floor");
         assertEq(peggedOut, 0, "nothing minted below the floor");
         assertEq(IMinter(minter).collateralTokenBalance(), backingBefore, "backing unchanged");
-        assertEq(IMinter(minter).peggedTokenBalance(), peggedBefore, "pegged supply unchanged");
+        assertEq(IPeggedToken_v1(pegged).mintedBy(minter), peggedBefore, "pegged supply unchanged");
         assertEq(IERC20(wrappedCollateral).balanceOf(address(this)), 1000 ether, "nothing pulled from caller");
     }
 

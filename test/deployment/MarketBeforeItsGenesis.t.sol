@@ -6,6 +6,9 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IGenesis} from "@harbor/interfaces/IGenesis.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IMinter_v4} from "@harbor/interfaces/IMinter_v4.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
+import {IPeggedTokenMarket_v1} from "@harbor/interfaces/IPeggedTokenMarket_v1.sol";
 import {IStabilityPoolManager_v2} from "@harbor/interfaces/IStabilityPoolManager_v2.sol";
 import {IStabilityPool_v3} from "@harbor/interfaces/IStabilityPool_v3.sol";
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
@@ -23,20 +26,33 @@ contract MarketBeforeItsGenesisTest is DeployEURSetUp {
     function setUp() public override {
         super.setUp();
         heldPegged = _mintPegged(fxUSD.minter, holder, 1000 ether);
-        assertEq(IMinter(stETH.minter).peggedTokenBalance(), 0, "precondition: this market has minted nothing");
+        assertEq(
+            IPeggedToken_v1(stETH.pegged).mintedBy(stETH.minter),
+            0,
+            "precondition: this market has minted nothing"
+        );
         assertEq(IMinter(stETH.minter).collateralTokenBalance(), 0, "precondition: this market holds no collateral");
         assertEq(IERC20(stETH.pegged).balanceOf(holder), heldPegged, "precondition: the market mints the same token");
     }
 
-    /// The fee-paying redeem refuses another market's pegged token, naming the token, and takes none of it.
-    function test_itsMinter_refusesARedeemOfAnotherMarketsPegged() public {
+    /// A redemption of the pegged token gives this market no part, since it has minted none: the market that minted
+    /// the tokens redeems all of them, and this market pays nothing and keeps no count. Its fee-paying redeem takes no
+    /// holder's call directly.
+    function test_itsMinter_redeemsNoneOfAnotherMarketsPegged() public {
+        address[] memory markets = IPeggedToken_v1(pegged).markets();
+        assertEq(markets.length, 2, "fixture: the pegged token lists the peg's two markets");
+        assertEq(markets[1], stETH.minter, "fixture: this market second");
+
         vm.startPrank(holder);
-        IERC20(pegged).approve(stETH.minter, heldPegged);
-        vm.expectRevert(abi.encodeWithSelector(IMinter.NoRedeemableTokens.selector, pegged));
-        IMinter(stETH.minter).redeemPeggedToken(heldPegged, holder, 0);
+        vm.expectRevert(abi.encodeWithSelector(IMinter_v4.CallerIsNotPeggedToken.selector, holder));
+        IPeggedTokenMarket_v1(stETH.minter).redeemPeggedToken(heldPegged, holder, 0);
+        uint256[] memory paid = IPeggedToken_v1(pegged).redeemForCollateral(heldPegged, holder, new uint256[](2));
         vm.stopPrank();
 
-        assertEq(IERC20(pegged).balanceOf(holder), heldPegged, "the holder keeps their pegged token");
+        assertEq(paid[1], 0, "this market pays nothing");
+        assertEq(IMinter(stETH.minter).collateralTokenBalance(), 0, "and holds no collateral");
+        assertEq(IPeggedToken_v1(pegged).mintedBy(stETH.minter), 0, "nor any count");
+        assertEq(IERC20(pegged).balanceOf(holder), 0, "the market that minted the tokens redeems all of them");
     }
 
     /// Both pools credit another market's pegged token one for one, and the market's minter records nothing of it.
@@ -49,7 +65,7 @@ contract MarketBeforeItsGenesisTest is DeployEURSetUp {
             assertEq(IStabilityPool_v3(pools[i]).totalAssetSupply(), each, "the pool's supply is the deposit");
             assertEq(IERC20(pegged).balanceOf(pools[i]), each, "the pool holds the pegged token");
         }
-        assertEq(IMinter(stETH.minter).peggedTokenBalance(), 0, "the minter records nothing it did not mint");
+        assertEq(IPeggedToken_v1(stETH.pegged).mintedBy(stETH.minter), 0, "the minter records nothing it did not mint");
     }
 
     /// A rebalance cannot take the deposit: the market's minter has minted no pegged token, so there is none it can
@@ -113,7 +129,11 @@ contract MarketBeforeItsGenesisTest is DeployEURSetUp {
 
         uint256 mintedByTheGenesis = IERC20(pegged).balanceOf(genesis);
         assertGt(mintedByTheGenesis, 0, "the genesis minted pegged tokens");
-        assertEq(IMinter(stETH.minter).peggedTokenBalance(), mintedByTheGenesis, "the record is the genesis's alone");
+        assertEq(
+            IPeggedToken_v1(stETH.pegged).mintedBy(stETH.minter),
+            mintedByTheGenesis,
+            "the record is the genesis's alone"
+        );
         assertGt(IMinter_v3(stETH.minter).collateralRatio(), 1 ether, "the market is open, above the peg");
         assertEq(IStabilityPool_v3(stETH.collateralPool).assetBalanceOf(holder), heldPegged, "the deposit is whole");
         assertEq(

@@ -7,6 +7,7 @@ import {console2} from "forge-std/console2.sol";
 import {VmSafe} from "forge-std/Vm.sol";
 
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 
@@ -104,7 +105,7 @@ contract MinterOracleEdgesTest is TestMinterSetUp {
         if (route == Route.MintPegged) {
             out = IMinter_v3(minter).mintPeggedToken(amount, zeroFee, 0);
         } else if (route == Route.RedeemPegged) {
-            out = IMinter_v3(minter).redeemPeggedToken(amount, zeroFee, 0);
+            out = IPeggedToken_v1(peggedToken).redeemForCollateral(amount, zeroFee, _minimums(0))[MINTER_INDEX];
         } else if (route == Route.MintLeveraged) {
             out = IMinter_v3(minter).mintLeveragedToken(amount, zeroFee, 0);
         } else if (route == Route.RedeemLeveraged) {
@@ -608,7 +609,7 @@ contract MinterOracleEdgesTest is TestMinterSetUp {
             }
             vm.startPrank(points[i].caller);
             vm.startStateDiffRecording();
-            (bool served, ) = minter.call(points[i].call);
+            (bool served, ) = points[i].target.call(points[i].call);
             uint256 reads = _oracleReads(vm.stopAndReturnStateDiff());
             vm.stopPrank();
             vm.revertToState(snapshot);
@@ -630,7 +631,7 @@ contract MinterOracleEdgesTest is TestMinterSetUp {
         EntryPoint[] memory points = _oracleReadingEntryPoints(zeroFee, 1 ether, 1_000 ether);
         for (uint256 i = 0; i < points.length; ++i) {
             vm.startPrank(points[i].caller);
-            (bool served, bytes memory reason) = minter.call(points[i].call);
+            (bool served, bytes memory reason) = points[i].target.call(points[i].call);
             vm.stopPrank();
 
             assertFalse(served, string.concat(points[i].name, " is served"));

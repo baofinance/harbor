@@ -9,6 +9,7 @@ import {IHarborOwnable} from "@bao/interfaces/IHarborOwnable.sol";
 import {IHarborRoles} from "@bao/interfaces/IHarborRoles.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {MinterValuationLib} from "@harbor/minter/library/MinterValuationLib.sol";
 import {Deployed} from "@bao/Deployed.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
@@ -36,7 +37,7 @@ contract TestMinterMintPegged is TestMinterMint {
         uint256 receiverBaoUSDBefore = IERC20(peggedToken).balanceOf(receiver);
         uint256 minterCollateralBefore = IMinter(minter).collateralTokenBalance();
         uint256 minterWstETHBefore = IERC20(Deployed.wstETH).balanceOf(minter);
-        uint256 minterPeggedBefore = IMinter(minter).peggedTokenBalance();
+        uint256 minterPeggedBefore = IPeggedToken_v1(peggedToken).mintedBy(minter);
         uint256 peggedSupplyBefore = IERC20(peggedToken).totalSupply();
 
         assertEq(
@@ -73,7 +74,7 @@ contract TestMinterMintPegged is TestMinterMint {
         );
         assertEq(IMinter(minter).collateralTokenBalance(), minterCollateralBefore + ownerCollateralDecrease);
         assertEq(IERC20(Deployed.wstETH).balanceOf(minter), minterWstETHBefore + ownerCollateralDecrease);
-        assertEq(IMinter(minter).peggedTokenBalance(), minterPeggedBefore + receiverBaoUSDIncrease);
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), minterPeggedBefore + receiverBaoUSDIncrease);
         assertEq(IERC20(peggedToken).totalSupply(), peggedSupplyBefore + receiverBaoUSDIncrease);
     }
 
@@ -177,7 +178,7 @@ contract TestMinterMintPegged is TestMinterMint {
         b.receiverCollateralBefore = IERC20(Deployed.wstETH).balanceOf(receiver);
         b.receiverPeggedBefore = IERC20(peggedToken).balanceOf(receiver);
         b.minterCollateralBalanceBefore = IMinter(minter).collateralTokenBalance();
-        b.minterPeggedBalanceBefore = IMinter(minter).peggedTokenBalance();
+        b.minterPeggedBalanceBefore = IPeggedToken_v1(peggedToken).mintedBy(minter);
         b.minterLeveragedBalanceBefore = IMinter(minter).leveragedTokenBalance();
         b.minterCollateralBefore = IERC20(Deployed.wstETH).balanceOf(minter);
 
@@ -218,7 +219,7 @@ contract TestMinterMintPegged is TestMinterMint {
             "minter is tracking the new collateral"
         );
         assertEq(
-            IMinter(minter).peggedTokenBalance(),
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
             b.minterPeggedBalanceBefore + receiverBaoUSDIncrease,
             "minter is tracking the new pegged"
         );
@@ -504,7 +505,7 @@ contract TestMinterMintPegged is TestMinterMint {
         // no minting at the peg: under the min CR, before the incentive config is consulted
         setUp_collateral(1 ether, 0); // make a finite collateral ratio, 1.0
         assertEq(IMinter(minter).collateralRatio(), 1 ether, "CR=1.0");
-        assertEq(IMinter(minter).peggedTokenBalance(), price, "1 collateral's worth of pegged");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), price, "1 collateral's worth of pegged");
         assertEq(IMinter(minter).collateralTokenBalance(), 1 ether, "1 collateral");
         assertEq(
             IERC20(IMinter(minter).WRAPPED_COLLATERAL_TOKEN()).balanceOf(minter),
@@ -527,7 +528,7 @@ contract TestMinterMintPegged is TestMinterMint {
         // no minting into the disallowed band
         setUp_collateral(3 ether, 2 ether); // make CR = 6/4  = 1.5
         assertEq(IMinter(minter).collateralRatio(), 6 ether / 4, "CR=1.5");
-        assertEq(IMinter(minter).peggedTokenBalance(), 4 * price, "4 collateral's worth of pegged");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 4 * price, "4 collateral's worth of pegged");
         assertEq(IMinter(minter).collateralTokenBalance(), 6 ether, "6 collateral");
         assertEq(
             IERC20(IMinter(minter).WRAPPED_COLLATERAL_TOKEN()).balanceOf(minter),
@@ -789,7 +790,7 @@ contract TestMinterMintPeggedCredit is TestMinterSetUp {
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(price, rate);
         deal(wrappedCollateralToken, user, wrappedIn);
         uint256 backing = IMinter(minter).collateralTokenBalance();
-        uint256 supply = IMinter(minter).peggedTokenBalance();
+        uint256 supply = IPeggedToken_v1(peggedToken).mintedBy(minter);
 
         vm.startPrank(user);
         IERC20(wrappedCollateralToken).approve(minter, wrappedIn);
@@ -837,7 +838,7 @@ contract TestMinterMintPeggedRoundedOnce is TestMinterSetUp {
         uint256 feeE54;
         {
             uint256 collateralE36 = IMinter(minter).collateralTokenBalance() * 1 ether;
-            uint256 peggedHeldE36 = IMinter(minter).peggedTokenBalance() * 1 ether;
+            uint256 peggedHeldE36 = IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether;
             for (uint256 band = 2; band > 0; band--) {
                 uint256 lowerBound = config.mintPeggedIncentiveConfig.collateralRatioBandUpperBounds[band - 1];
                 uint256 feeRatio = uint256(config.mintPeggedIncentiveConfig.incentiveRatios[band]);
@@ -1009,7 +1010,7 @@ contract TestMinterMintPeggedAcrossBands is TestMinterSetUp {
         return
             Math.mulDiv(
                 IMinter(minter).collateralTokenBalance() * 1 ether * price -
-                    targetRatio * IMinter(minter).peggedTokenBalance() * 1 ether,
+                    targetRatio * IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether,
                 1 ether,
                 price * (targetRatio - 1 ether) * rate
             );
@@ -1024,7 +1025,7 @@ contract TestMinterMintPeggedAcrossBands is TestMinterSetUp {
         MintWalk memory w = MintWalk(
             wrappedIn * rate,
             IMinter(minter).collateralTokenBalance() * 1 ether,
-            IMinter(minter).peggedTokenBalance() * 1 ether,
+            IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether,
             0
         );
         for (uint256 band = config.mintPeggedIncentiveConfig.incentiveRatios.length - 1; w.leftE36 > 0; band--) {
@@ -1230,7 +1231,7 @@ contract TestMinterMintPeggedCapped is TestMinterSetUp {
     function test_cappedMint_belowTheReportablePeggedPrice_reverts() public {
         uint256 price = Math.mulDiv(
             MinterValuationLib.MIN_REPORTABLE_PEGGED_PRICE_E36,
-            IMinter(minter).peggedTokenBalance(),
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
             2 * IMinter(minter).collateralTokenBalance() * 1 ether
         );
         assertGt(price, 0, "precondition: the price is not zero");
@@ -1290,7 +1291,7 @@ contract TestMinterMintPeggedAtTheMinimumCollateralRatio is TestMinterSetUp {
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(
             Math.mulDiv(
                 minimum,
-                IMinter(minter).peggedTokenBalance(),
+                IPeggedToken_v1(peggedToken).mintedBy(minter),
                 IMinter(minter).collateralTokenBalance(),
                 Math.Rounding.Ceil
             )
@@ -1354,7 +1355,7 @@ contract TestMinterMintPeggedAtTheMinimumCollateralRatio is TestMinterSetUp {
             // / (p phi) for phi = (T - 1)(1 - f), at 1e36; the wrapped taken is that rounded up to a whole wei.
             uint256 cutE36 = Math.mulDiv(
                 IMinter(minter).collateralTokenBalance() * 1 ether * price -
-                    minimum * (IMinter(minter).peggedTokenBalance() * 1 ether),
+                    minimum * (IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether),
                 1e36,
                 price * ((minimum - 1 ether) * (1 ether - feeRatio))
             );
@@ -1388,7 +1389,7 @@ contract TestMinterMintPeggedAtTheMinimumCollateralRatio is TestMinterSetUp {
         assertGe(IMinter(minter).collateralRatio(), minimum, "the market is never left below the min CR");
         assertLe(
             IMinter(minter).collateralRatio() - minimum,
-            Math.mulDiv(2, price, IMinter(minter).peggedTokenBalance()) + 1,
+            Math.mulDiv(2, price, IPeggedToken_v1(peggedToken).mintedBy(minter)) + 1,
             "and ends within its roundings of it"
         );
     }
@@ -1510,7 +1511,7 @@ contract TestMinterFreeMintPegged is TestMinterSetUp {
     function _expectNothingMinted(uint256 wrappedIn) private {
         uint256 heldBefore = IERC20(wrappedCollateralToken).balanceOf(zeroFee);
         uint256 recordBefore = IMinter(minter).collateralTokenBalance();
-        uint256 supplyBefore = IMinter(minter).peggedTokenBalance();
+        uint256 supplyBefore = IPeggedToken_v1(peggedToken).mintedBy(minter);
 
         vm.startPrank(zeroFee);
         IERC20(wrappedCollateralToken).approve(minter, wrappedIn);
@@ -1520,7 +1521,7 @@ contract TestMinterFreeMintPegged is TestMinterSetUp {
 
         assertEq(IERC20(wrappedCollateralToken).balanceOf(zeroFee), heldBefore, "nothing is taken");
         assertEq(IMinter(minter).collateralTokenBalance(), recordBefore, "the record is unchanged");
-        assertEq(IMinter(minter).peggedTokenBalance(), supplyBefore, "and so is the pegged supply");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), supplyBefore, "and so is the pegged supply");
     }
 
     /// A deposit too small to buy one pegged token reverts by name and nothing is taken - one that credits no

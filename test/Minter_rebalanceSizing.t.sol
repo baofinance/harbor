@@ -6,6 +6,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 
@@ -73,7 +74,7 @@ contract MinterRebalanceSizingTest is TestMinterSetUp {
         (holdingCollateral, holdingLeveraged) = (fullCollateral, 3 * fullLeveraged);
         assertLe(
             holdingCollateral + holdingLeveraged,
-            IMinter_v3(minter).peggedTokenBalance(),
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
             "the pools hold no more than the supply"
         );
     }
@@ -108,7 +109,10 @@ contract MinterRebalanceSizingTest is TestMinterSetUp {
         _redeem(_collateralRouteTo(target), 0);
 
         uint256 landed = IMinter(minter).collateralRatio();
-        uint256 roundingBound = Math.ceilDiv(2 * price + target - 1 ether, IMinter(minter).peggedTokenBalance());
+        uint256 roundingBound = Math.ceilDiv(
+            2 * price + target - 1 ether,
+            IPeggedToken_v1(peggedToken).mintedBy(minter)
+        );
         assertGe(landed, target, "the collateral route reaches its target");
         assertLe(landed, target + roundingBound, "the collateral route redeems no more than reaching it takes");
     }
@@ -162,7 +166,7 @@ contract MinterRebalanceSizingTest is TestMinterSetUp {
         assertEq(forLeveraged, 0, "or for leveraged");
 
         setUp_collateral(0, 40 ether);
-        assertEq(IMinter_v3(minter).peggedTokenBalance(), 0, "the market holds leveraged alone");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "the market holds leveraged alone");
         (forCollateral, forLeveraged) = _intercepts(SPLIT_TARGET);
         assertEq(forCollateral, 0, "a market without pegged redeems nothing for collateral");
         assertEq(forLeveraged, 0, "or for leveraged");
@@ -175,7 +179,7 @@ contract MinterRebalanceSizingTest is TestMinterSetUp {
         setUp_collateral(100 ether, 3 ether); // a ratio of 1.03
         MockWrappedPriceOracle(priceOracle).setLatestAnswer((price * 9) / 10, rate);
         assertLt(IMinter_v3(minter).collateralRatio(), 1 ether, "the market is below the peg");
-        uint256 supply = IMinter_v3(minter).peggedTokenBalance();
+        uint256 supply = IPeggedToken_v1(peggedToken).mintedBy(minter);
 
         (uint256 forCollateral, ) = _intercepts(1 ether);
         assertEq(forCollateral, supply, "to a ratio of one: the whole supply");
@@ -193,7 +197,7 @@ contract MinterRebalanceSizingTest is TestMinterSetUp {
         IMinter_v3(minter).recogniseImpairment();
         vm.stopPrank();
         assertEq(IMinter_v3(minter).collateralTokenBalance(), 0, "the backing is recognised away");
-        uint256 supply = IMinter_v3(minter).peggedTokenBalance();
+        uint256 supply = IPeggedToken_v1(peggedToken).mintedBy(minter);
 
         (uint256 forCollateral, uint256 forLeveraged) = _intercepts(SPLIT_TARGET);
         assertEq(forCollateral, supply, "the collateral route: the whole supply");
@@ -246,7 +250,7 @@ contract MinterRebalanceSizingTest is TestMinterSetUp {
     /// wei. A market of 100,000 wei of pegged at a ratio of 1.02, asked to reach 1.3.
     function test_split_whereTheRoundedLegsPassThePeggedOutstanding_sizesThemAsTheRedemptionCutsThem() public {
         setUp_collateral(50, 1);
-        uint256 supply = IMinter_v3(minter).peggedTokenBalance();
+        uint256 supply = IPeggedToken_v1(peggedToken).mintedBy(minter);
         assertEq(supply, 100_000, "fixture: 100,000 wei of pegged");
         assertEq(IMinter_v3(minter).collateralRatio(), 1.02 ether, "fixture: at a ratio of 1.02");
         assertEq(
@@ -279,7 +283,7 @@ contract MinterRebalanceSizingTest is TestMinterSetUp {
         uint256 target
     ) public {
         setUp_collateral(50, 1);
-        uint256 supply = IMinter_v3(minter).peggedTokenBalance();
+        uint256 supply = IPeggedToken_v1(peggedToken).mintedBy(minter);
         holdingCollateral = bound(holdingCollateral, 0, 1e12 ether);
         holdingLeveraged = bound(holdingLeveraged, 0, 1e12 ether);
         maxCollateralPegged = bound(maxCollateralPegged, 0, holdingCollateral);

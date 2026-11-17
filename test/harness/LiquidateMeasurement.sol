@@ -79,7 +79,7 @@ abstract contract LiquidateMeasurement is GraphTestBase, Array, RatioSweepMeasur
     /// true of a market with a crowd in it, and a measurement that grew one would have to read the claim.
     function _readMeasures() internal view returns (Measures memory m) {
         m.collateralRatio = IMinter(market.minter).collateralRatio();
-        m.minterPegged = IMinter(market.minter).peggedTokenBalance();
+        m.minterPegged = reader.mintedCount(market.minter);
         m.minterCollateral = IERC20(market.wrappedCollateral).balanceOf(market.minter);
         m.collateralPoolPegged = IERC20(market.pegged).balanceOf(market.collateralPool);
         m.leveragedPoolPegged = IERC20(market.pegged).balanceOf(market.leveragedPool);

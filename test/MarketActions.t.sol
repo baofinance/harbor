@@ -10,6 +10,7 @@ import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 
 import {MarketActions} from "@harbor-test/harness/MarketActions.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
@@ -49,7 +50,7 @@ contract MarketActionsTest is TestMinterSetUp {
 
         // Round figures, on which every division a reshaping makes is exact: 20,000 pegged and 20,000 leveraged, a
         // leveraged token worth one pegged, and the collateral 2000 at a wrapped-to-underlying rate of one.
-        assertEq(IMinter(minter).peggedTokenBalance(), 20_000 ether, "precondition: 20,000 pegged");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 20_000 ether, "precondition: 20,000 pegged");
         assertEq(IMinter(minter).leveragedTokenBalance(), 20_000 ether, "precondition: 20,000 leveraged");
         assertEq(
             IMinter_v3(minter).leveragedTokenPrice(),
@@ -62,7 +63,8 @@ contract MarketActionsTest is TestMinterSetUp {
     ///      price floors, contributing at most `backing / pegged` to the collateral ratio, and the division that
     ///      collateral ratio is computed by floors by at most one.
     function _placingTolerance() private view returns (uint256) {
-        return Math.ceilDiv(IMinter(minter).collateralTokenBalance(), IMinter(minter).peggedTokenBalance()) + 1;
+        return
+            Math.ceilDiv(IMinter(minter).collateralTokenBalance(), IPeggedToken_v1(peggedToken).mintedBy(minter)) + 1;
     }
 
     /// Placing by price writes the collateral price that inverts `backing x price / pegged`, as a single price, and
@@ -71,7 +73,7 @@ contract MarketActionsTest is TestMinterSetUp {
         _mintGenesisAtTwo();
         uint256 expectedPrice = Math.mulDiv(
             TARGET,
-            IMinter(minter).peggedTokenBalance(),
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
             IMinter(minter).collateralTokenBalance()
         );
 
@@ -117,7 +119,7 @@ contract MarketActionsTest is TestMinterSetUp {
     function test_setCollateralRatioByPrice_revertsOnAMarketWithNoPeggedSupply() public {
         setUp_collateral(0, 10 ether, address(this));
         assertGt(IMinter(minter).collateralTokenBalance(), 0, "precondition: the market has backing");
-        assertEq(IMinter(minter).peggedTokenBalance(), 0, "precondition: and no pegged supply");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "precondition: and no pegged supply");
 
         vm.expectRevert(abi.encodeWithSelector(MarketActions.NoPeggedSupply.selector, minter));
         marketActions.setCollateralRatioByPrice(TARGET);
@@ -340,7 +342,7 @@ contract MarketActionsTest is TestMinterSetUp {
 
         uint256 supplyAfter = IMinter(minter).leveragedTokenBalance();
         assertEq(achieved, 3 ether, "the market carries the multiple asked");
-        assertEq(supplyAfter, 3 * IMinter(minter).peggedTokenBalance(), "three leveraged tokens per pegged");
+        assertEq(supplyAfter, 3 * IPeggedToken_v1(peggedToken).mintedBy(minter), "three leveraged tokens per pegged");
         assertEq(
             IERC20(leveragedToken).balanceOf(trader) - heldBefore,
             supplyAfter - supplyBefore,
@@ -367,7 +369,7 @@ contract MarketActionsTest is TestMinterSetUp {
         address trader = _mintGenesisAtTwoWithATrader();
         uint256 supplyBefore = IMinter(minter).leveragedTokenBalance();
         uint256 heldBefore = IERC20(leveragedToken).balanceOf(trader);
-        uint256 target = IMinter(minter).peggedTokenBalance() / 2;
+        uint256 target = IPeggedToken_v1(peggedToken).mintedBy(minter) / 2;
 
         uint256 achieved = marketActions.setLeveragedSupplyMultiple(trader, 0.5 ether);
 
@@ -387,7 +389,7 @@ contract MarketActionsTest is TestMinterSetUp {
         uint256 supplyBefore = IMinter(minter).leveragedTokenBalance();
         uint256 heldBefore = IERC20(leveragedToken).balanceOf(trader);
         uint256 collateralBefore = IERC20(wrappedCollateralToken).balanceOf(trader);
-        uint256 multiple = Math.mulDiv(supplyBefore, 1 ether, IMinter(minter).peggedTokenBalance());
+        uint256 multiple = Math.mulDiv(supplyBefore, 1 ether, IPeggedToken_v1(peggedToken).mintedBy(minter));
 
         uint256 achieved = marketActions.setLeveragedSupplyMultiple(trader, multiple);
 
@@ -458,10 +460,10 @@ contract MarketActionsTest is TestMinterSetUp {
         assertEq(leveragedMinted, 0, "and no leveraged");
         assertEq(IMinter(minter).leveragedTokenBalance(), 0, "the market has no leveraged supply");
 
-        uint256 peggedSupply = IMinter(minter).peggedTokenBalance();
+        uint256 peggedSupply = IPeggedToken_v1(peggedToken).mintedBy(minter);
         (peggedMinted, leveragedMinted) = marketActions.mint(0, 10 ether, recipient);
         assertEq(peggedMinted, 0, "leveraged alone mints no pegged");
         assertGt(leveragedMinted, 0, "and mints leveraged");
-        assertEq(IMinter(minter).peggedTokenBalance(), peggedSupply, "the pegged supply has not moved");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), peggedSupply, "the pegged supply has not moved");
     }
 }

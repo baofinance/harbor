@@ -4,6 +4,7 @@ pragma solidity >=0.8.28 <0.9.0;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 
 import {GraphTestBase} from "@bao-test/GraphTestBase.t.sol";
 import {TestCollateralRatioRangeSetUp} from "@harbor-test/CollateralRatio.t.sol";
@@ -87,7 +88,11 @@ contract TestGraphsConversionCircumvention is GraphTestBase, TestCollateralRatio
 
         // The first leg never reverts under this incentive config - it has no disallowed band for redeeming -
         // so it is not caught: a revert here is a failure, not a closed route.
-        uint256 collateralOut = IMinter_v3(minter).redeemPeggedToken(PEGGED_IN, address(this), 0);
+        uint256 collateralOut = IPeggedToken_v1(peggedToken).redeemForCollateral(
+            PEGGED_IN,
+            address(this),
+            _minimums(0)
+        )[MINTER_INDEX];
         if (collateralOut > 0) {
             try IMinter_v3(minter).mintLeveragedToken(collateralOut, address(this), 0) returns (uint256 leveragedOut) {
                 leveragedPerPegged = int256((leveragedOut * 1 ether) / PEGGED_IN);

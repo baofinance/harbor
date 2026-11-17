@@ -7,6 +7,7 @@ import "@openzeppelin/contracts/utils/math/Math.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IHarborRoles} from "@bao/interfaces/IHarborRoles.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
@@ -79,7 +80,7 @@ contract TestGraphsBasicCalculations is TestStabilityPool2SetUp, GraphTestBase {
     }
 
     function safePegged() internal view returns (int256) {
-        return SafeCast.toInt256(IMinter(minter).peggedTokenBalance());
+        return SafeCast.toInt256(IPeggedToken_v1(peggedToken).mintedBy(minter));
     }
 
     function safePeggedTokenPrice() internal view returns (int256) {
@@ -188,7 +189,7 @@ contract TestGraphsBasicCalculations is TestStabilityPool2SetUp, GraphTestBase {
         // The pegged supply is a whole number of redemptions, so none reverts, and any revert fails the test.
         for (uint256 i = 0; i <= iterations; i++) {
             writeOneLine(file);
-            if (IMinter(minter).peggedTokenBalance() > 0) {
+            if (IPeggedToken_v1(peggedToken).mintedBy(minter) > 0) {
                 IMinter(minter).freeRedeemPeggedToken(price * 1 ether, 0, address(this));
             }
         }

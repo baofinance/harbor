@@ -8,7 +8,7 @@ import {IBaoRoles} from "@bao/interfaces/IBaoRoles.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IStabilityPool_v3} from "@harbor/interfaces/IStabilityPool_v3.sol";
 
-import {MarketReaderV3Lineage} from "@harbor-test/harness/MarketReader.sol";
+import {MarketReaderV4Lineage} from "@harbor-test/harness/MarketReader.sol";
 
 import {TestMinterMarketConfig_rebalanceThreshold130} from "@harbor-test/config/TestMinterMarketConfig_rebalanceThreshold130.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
@@ -75,8 +75,8 @@ abstract contract LocalMarket is TestStabilityPool2SetUp, MarketUnderTest {
             revert LocalMarketRunsOnlyTheTreesRule(ruleLabel);
         }
         _requireHoldersOutsidePools(collateralPoolShare, leveragedPoolShare);
-        // Everything here comes from THIS tree's deploy chain, so every question is asked the v3 way.
-        reader = new MarketReaderV3Lineage();
+        // Everything here comes from THIS tree's deploy chain, so every question is asked the v4 way.
+        reader = new MarketReaderV4Lineage();
         market = deployRun.deployedMarketAddresses(marketConfig);
         // The object the unit-test base made for this minter when it deployed it.
         actions = marketActions;

@@ -5,6 +5,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 import {TestMinterMint} from "@harbor-test/Minter_mint.t.sol";
@@ -67,7 +68,7 @@ contract MinterPeggedOperationsConserveHolderClaimsTest is TestMinterMint {
     ///      Scaled by 1e36: collateral wei times an 18-decimal price, against pegged wei times 1e18.
     function _leveragedResidual() private view returns (uint256) {
         uint256 backingValue = IMinter_v3(minter).collateralTokenBalance() * _price();
-        uint256 peggedValue = IMinter_v3(minter).peggedTokenBalance() * 1 ether;
+        uint256 peggedValue = IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether;
         if (backingValue <= peggedValue) {
             return 0;
         }
@@ -171,8 +172,7 @@ contract MinterPeggedOperationsConserveHolderClaimsTest is TestMinterMint {
         IERC20(peggedToken).transfer(sender, peggedIn);
         vm.stopPrank();
         vm.startPrank(sender);
-        IERC20(peggedToken).approve(minter, peggedIn);
-        IMinter_v3(minter).redeemPeggedToken(peggedIn, sender, 0);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(peggedIn, sender, _minimums(0));
         vm.stopPrank();
     }
 
@@ -287,7 +287,7 @@ contract MinterPeggedOperationsConserveHolderClaimsTest is TestMinterMint {
         _freeMint(collateralIn);
 
         // the claim is shared across the pegged supply the mint leaves behind
-        uint256 tolerance = _perToken(upward, IMinter_v3(minter).peggedTokenBalance());
+        uint256 tolerance = _perToken(upward, IPeggedToken_v1(peggedToken).mintedBy(minter));
         uint256 peggedPriceAfter = IMinter_v3(minter).peggedTokenPrice();
         assertLe(peggedPriceAfter, peggedPriceBefore + tolerance, "mint raised the pegged price beyond rounding");
         assertGe(peggedPriceAfter + tolerance, peggedPriceBefore, "mint diluted the pegged price beyond rounding");
@@ -434,7 +434,7 @@ contract MinterPeggedOperationsConserveHolderClaimsTest is TestMinterMint {
 
         _feeRedeem(peggedIn);
 
-        uint256 tolerance = _perToken(upward, IMinter_v3(minter).peggedTokenBalance());
+        uint256 tolerance = _perToken(upward, IPeggedToken_v1(peggedToken).mintedBy(minter));
         uint256 peggedPriceAfter = IMinter_v3(minter).peggedTokenPrice();
         assertLe(
             peggedPriceAfter,
@@ -471,7 +471,7 @@ contract MinterPeggedOperationsConserveHolderClaimsTest is TestMinterMint {
 
         _freeRedeem(peggedIn);
 
-        uint256 tolerance = _perToken(upward, IMinter_v3(minter).peggedTokenBalance());
+        uint256 tolerance = _perToken(upward, IPeggedToken_v1(peggedToken).mintedBy(minter));
         uint256 peggedPriceAfter = IMinter_v3(minter).peggedTokenPrice();
         assertLe(peggedPriceAfter, peggedPriceBefore + tolerance, "redeem raised the pegged price beyond rounding");
         assertGe(peggedPriceAfter + tolerance, peggedPriceBefore, "redeem diluted the pegged price beyond rounding");

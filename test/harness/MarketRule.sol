@@ -3,6 +3,7 @@ pragma solidity >=0.8.28 <0.9.0;
 
 import {Minter_v3} from "@harbor/minter/Minter_v3.sol";
 import {StabilityPoolManager_v2} from "@harbor/minter/StabilityPoolManager_v2.sol";
+import {StabilityPoolManager_v3} from "@harbor/minter/StabilityPoolManager_v3.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 
 /// @notice A rule under test, as ONE object: what goes behind the minter, which manager the market gets, and the
@@ -32,7 +33,7 @@ abstract contract MarketRule {
     function buildManager(MarketAddresses memory addresses) public virtual returns (address) {
         return
             address(
-                new StabilityPoolManager_v2(
+                new StabilityPoolManager_v3(
                     addresses.minter,
                     addresses.wrappedCollateral,
                     addresses.pegged,
@@ -55,11 +56,11 @@ contract TreeRule is MarketRule {
     }
 }
 
-/// @notice This tree's `Minter_v3` put behind a market's minter proxy, with this tree's manager. On the DEPLOYED
-///         market that is the pending v2 to v3 upgrade, measured on production state: the label is what keys the
-///         deployed market's whole upgrade - minter, both pools and manager together - so a run naming this rule
-///         measures the upgrade and nothing less. Files carry `_v3`. On a local market it reinstalls the minter the
-///         market already has; `TreeRule` is the one to name there.
+/// @notice `Minter_v3` put behind a market's minter proxy, with `StabilityPoolManager_v2`: the pair the v2 to v3
+///         upgrade installed. On the DEPLOYED market, forked before that upgrade, it is the upgrade measured on
+///         production state: the label is what keys the deployed market's whole upgrade - minter, both pools and
+///         manager together - so a run naming this rule measures the upgrade and nothing less. Files carry `_v3`. A
+///         local market runs `TreeRule` alone.
 contract V3Rule is MarketRule {
     function label() public pure override returns (string memory) {
         return "_v3";
@@ -67,5 +68,21 @@ contract V3Rule is MarketRule {
 
     function buildMinter(MarketAddresses memory addresses) public override returns (address) {
         return address(new Minter_v3(addresses.wrappedCollateral, addresses.pegged, addresses.leveraged));
+    }
+
+    /// @dev The manager the v2 to v3 upgrade installed. It reads the count from the minter, which the pegged token of
+    ///      that market does not keep.
+    function buildManager(MarketAddresses memory addresses) public override returns (address) {
+        return
+            address(
+                new StabilityPoolManager_v2(
+                    addresses.minter,
+                    addresses.wrappedCollateral,
+                    addresses.pegged,
+                    addresses.leveraged,
+                    addresses.collateralPool,
+                    addresses.leveragedPool
+                )
+            );
     }
 }

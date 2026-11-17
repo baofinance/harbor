@@ -8,6 +8,7 @@ import {IHarborRoles} from "@bao/interfaces/IHarborRoles.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IStabilityPool_v3} from "@harbor/interfaces/IStabilityPool_v3.sol";
 import {IStabilityPoolManager_v2} from "@harbor/interfaces/IStabilityPoolManager_v2.sol";
 
@@ -80,7 +81,7 @@ contract TestGraphsRebalanceBindingLimits is GraphTestBase, TestStabilityPoolMan
         for (uint256 share = FIRST_POOL_SHARE; share <= LAST_POOL_SHARE; share = (share * 3) / 2) {
             uint256 snapshot = vm.snapshotState();
 
-            uint256 peggedOutstanding = IMinter(minter).peggedTokenBalance();
+            uint256 peggedOutstanding = IPeggedToken_v1(peggedToken).mintedBy(minter);
             uint256 perPool = Math.mulDiv(peggedOutstanding, share, 2 ether);
             IStabilityPool_v3(stabilityPoolCollateral).deposit(perPool, address(this), 0);
             IStabilityPool_v3(stabilityPoolLeveraged).deposit(perPool, address(this), 0);

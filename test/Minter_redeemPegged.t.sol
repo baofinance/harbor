@@ -10,6 +10,7 @@ import {IHarborOwnable} from "@bao/interfaces/IHarborOwnable.sol";
 import {IHarborRoles} from "@bao/interfaces/IHarborRoles.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 
 import {Deployed} from "@bao/Deployed.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
@@ -36,7 +37,7 @@ contract TestMinterRedeemPegged is TestMinterMint {
     function _freeRedeemPeggedToken(uint256 peggedIn) private {
         (uint256 price, , , ) = IWrappedPriceOracle(priceOracle).latestAnswer();
 
-        uint256 minterPeggedBefore = IMinter(minter).peggedTokenBalance();
+        uint256 minterPeggedBefore = IPeggedToken_v1(peggedToken).mintedBy(minter);
         uint256 ownerPeggedDecrease = Math.min(peggedIn, minterPeggedBefore);
 
         uint256 receiverCollateralIncrease = (ownerPeggedDecrease * 1 ether) / price;
@@ -75,7 +76,7 @@ contract TestMinterRedeemPegged is TestMinterMint {
         assertEq(IMinter(minter).collateralTokenBalance(), minterCollateralBefore - receiverCollateralIncrease);
         assertEq(IERC20(Deployed.wstETH).balanceOf(minter), minterWstETHBefore - receiverCollateralIncrease);
 
-        assertEq(IMinter(minter).peggedTokenBalance(), minterPeggedBefore - ownerPeggedDecrease);
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), minterPeggedBefore - ownerPeggedDecrease);
         assertEq(IERC20(peggedToken).balanceOf(zeroFee), ownerPeggedBefore - ownerPeggedDecrease, "pegged not burned");
 
         assertGe(IMinter(minter).collateralRatio(), collateralRatioBefore, "collateral ratio >= before");
@@ -169,14 +170,14 @@ contract TestMinterRedeemPegged is TestMinterMint {
 
         // check that we can't redeem more than minter has minted
         assertEq(IERC20(peggedToken).balanceOf(receiver), 0);
-        assertEq(IMinter(minter).peggedTokenBalance(), price);
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), price);
         vm.startPrank(zeroFee);
         vm.expectEmit(true, true, false, true, minter);
         emit IMinter.RedeemPeggedToken(zeroFee, receiver, price, 1 ether, 0);
         IMinter(minter).freeRedeemPeggedToken(price, 0, receiver);
         vm.stopPrank();
         // 6 ----------------------------------------------------------------
-        assertEq(IMinter(minter).peggedTokenBalance(), 0);
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0);
         assertEq(IERC20(Deployed.wstETH).balanceOf(receiver), 1 ether);
 
         assertEq(
@@ -208,7 +209,7 @@ contract TestMinterRedeemPegged is TestMinterMint {
     ///      balance it moves: capped at what this minter minted, the pegged buying its value's share of the leveraged
     ///      supply, the backing untouched.
     function _freeSwapPeggedForLeveraged(uint256 peggedIn) private {
-        uint256 minterPeggedBefore = IMinter(minter).peggedTokenBalance();
+        uint256 minterPeggedBefore = IPeggedToken_v1(peggedToken).mintedBy(minter);
         uint256 ownerPeggedDecrease = Math.min(peggedIn, minterPeggedBefore);
 
         // With no leveraged yet a pegged converts one for one; otherwise a leveraged token is a claim on the residual,
@@ -242,7 +243,7 @@ contract TestMinterRedeemPegged is TestMinterMint {
         );
         assertEq(IMinter(minter).collateralTokenBalance(), minterCollateralBefore);
 
-        assertEq(IMinter(minter).peggedTokenBalance(), minterPeggedBefore - ownerPeggedDecrease);
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), minterPeggedBefore - ownerPeggedDecrease);
         assertEq(IERC20(peggedToken).balanceOf(zeroFee), ownerPeggedBefore - ownerPeggedDecrease, "pegged not burned");
 
         assertGe(IMinter(minter).collateralRatio(), collateralRatioBefore, "collateral ratio >= before");
@@ -326,7 +327,7 @@ contract TestMinterRedeemPegged is TestMinterMint {
         assertEq(IERC20(peggedToken).balanceOf(zeroFee), mintedBaoUSD + price);
 
         assertEq(IERC20(peggedToken).balanceOf(receiver), 0);
-        assertEq(IMinter(minter).peggedTokenBalance(), price);
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), price);
         // pegged alone: a ratio of exactly one, under the min CR, where no leveraged is minted on any route, so the
         // swap reverts and burns nothing
         bytes memory belowMinimum = abi.encodeWithSelector(
@@ -339,7 +340,7 @@ contract TestMinterRedeemPegged is TestMinterMint {
         IMinter(minter).freeRedeemPeggedToken(0, price, receiver);
         vm.stopPrank();
         // 6 ----------------------------------------------------------------
-        assertEq(IMinter(minter).peggedTokenBalance(), price);
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), price);
         assertEq(IERC20(leveragedToken).balanceOf(receiver), 0);
 
         // first normal swap: with a leveraged supply, and the market above the min CR
@@ -374,9 +375,10 @@ contract TestMinterRedeemPegged is TestMinterMint {
         setUp_collateral(2 ether, 0); // CR == 1.0: minter holds 4000 pegged backed by 2 collateral
         deal(address(peggedToken), sender, 2000 ether);
         vm.startPrank(sender);
-        IERC20(peggedToken).approve(minter, type(uint256).max);
         uint256 feeBefore = IERC20(Deployed.wstETH).balanceOf(feeReceiver);
-        uint256 returned = IMinter(minter).redeemPeggedToken(2000 ether, receiver, 0);
+        uint256 returned = IPeggedToken_v1(peggedToken).redeemForCollateral(2000 ether, receiver, _minimums(0))[
+            MINTER_INDEX
+        ];
         vm.stopPrank();
 
         assertEq(returned, 0.992 ether, "returned = 1984 / 2000 = 0.992");
@@ -402,8 +404,9 @@ contract TestMinterRedeemPegged is TestMinterMint {
         setUp_collateral(2 ether, 0); // CR == 1.0
         deal(address(peggedToken), sender, 2000 ether + 1500);
         vm.startPrank(sender);
-        IERC20(peggedToken).approve(minter, type(uint256).max);
-        uint256 returned = IMinter(minter).redeemPeggedToken(2000 ether + 1500, receiver, 0);
+        uint256 returned = IPeggedToken_v1(peggedToken).redeemForCollateral(2000 ether + 1500, receiver, _minimums(0))[
+            MINTER_INDEX
+        ];
         vm.stopPrank();
         // Returned floors to 0.992; the 0.992 + 1 a rounding flip would produce must be rejected, on every run.
         assertDiscriminates(returned, 0.992 ether, 0, 0.992 ether + 1, "returned floors to 0.992");
@@ -418,9 +421,6 @@ contract TestMinterRedeemPegged is TestMinterMint {
         }
 
         deal(address(peggedToken), sender, senderPeggedDecrease);
-        vm.startPrank(sender);
-        IERC20(peggedToken).approve(minter, type(uint256).max);
-        vm.stopPrank();
 
         WrappedHeld memory before = WrappedHeld(
             IERC20(Deployed.wstETH).balanceOf(feeReceiver),
@@ -431,7 +431,7 @@ contract TestMinterRedeemPegged is TestMinterMint {
         uint256 senderPeggedBefore = IERC20(peggedToken).balanceOf(sender);
         uint256 totalPeggedBefore = IERC20(peggedToken).totalSupply();
         uint256 minterCollateralBalanceBefore = IMinter(minter).collateralTokenBalance();
-        uint256 minterPeggedBalanceBefore = IMinter(minter).peggedTokenBalance();
+        uint256 minterPeggedBalanceBefore = IPeggedToken_v1(peggedToken).mintedBy(minter);
         uint256 collateralRatioBefore = IMinter(minter).collateralRatio();
 
         uint256 receiverCollateralIncrease;
@@ -451,8 +451,12 @@ contract TestMinterRedeemPegged is TestMinterMint {
 
         vm.startPrank(sender);
         vm.expectEmit(minter);
-        emit IMinter.RedeemPeggedToken(sender, receiver, senderPeggedDecrease, receiverCollateralIncrease, 0);
-        uint256 returned = IMinter(minter).redeemPeggedToken(senderPeggedDecrease, receiver, 0);
+        emit IMinter.RedeemPeggedToken(peggedToken, receiver, senderPeggedDecrease, receiverCollateralIncrease, 0);
+        uint256 returned = IPeggedToken_v1(peggedToken).redeemForCollateral(
+            senderPeggedDecrease,
+            receiver,
+            _minimums(0)
+        )[MINTER_INDEX];
         vm.stopPrank();
         assertEq(returned, receiverCollateralIncrease, "unexpected amount returned compared to price");
         assertEq(
@@ -478,7 +482,7 @@ contract TestMinterRedeemPegged is TestMinterMint {
             "minter is tracking the wrapped collateral"
         );
         assertEq(
-            IMinter(minter).peggedTokenBalance(),
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
             minterPeggedBalanceBefore - senderPeggedDecrease,
             "minter is tracking the pegged tokens"
         );
@@ -566,7 +570,7 @@ contract TestMinterRedeemPegged is TestMinterMint {
 
         vm.startPrank(sender);
         vm.expectRevert(abi.encodeWithSelector(IMinter.ZeroInputBalance.selector, peggedToken));
-        IMinter(minter).redeemPeggedToken(0, receiver, 0);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(0, receiver, _minimums(0));
         vm.stopPrank();
         // 1 --------------------------------------------------
         assertEq(IERC20(Deployed.wstETH).balanceOf(receiver), 0);
@@ -578,25 +582,25 @@ contract TestMinterRedeemPegged is TestMinterMint {
 
         vm.startPrank(sender);
         vm.expectRevert(abi.encodeWithSelector(IMinter.ZeroInputBalance.selector, peggedToken));
-        IMinter(minter).redeemPeggedToken(type(uint256).max, receiver, 0);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(type(uint256).max, receiver, _minimums(0));
         vm.stopPrank();
         // 2 ----------------------------------------------------------------------
         assertEq(IERC20(Deployed.wstETH).balanceOf(receiver), 0);
 
-        // some input, when no leveraged Tokens
-        assertEq(IMinter(minter).peggedTokenBalance(), 0);
+        // some input, when nothing is minted: the caller holds none to hand the pegged token
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0);
         expected = zeros();
         expected.incentiveRatio = feeRatio;
         _testRedeemPeggedDryRun(1 ether, expected, sender);
 
         vm.startPrank(sender);
-        vm.expectRevert(abi.encodeWithSelector(IMinter.NoRedeemableTokens.selector, peggedToken));
-        IMinter(minter).redeemPeggedToken(1 ether, receiver, 0);
+        vm.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector, sender, 0, 1 ether));
+        IPeggedToken_v1(peggedToken).redeemForCollateral(1 ether, receiver, _minimums(0));
         vm.stopPrank();
         // 3 -------------------------------------------------------------
         assertEq(IERC20(Deployed.wstETH).balanceOf(receiver), 0);
 
-        // some input, when none: with the burn approved, the caller's empty balance is what makes it revert
+        // some input, when the market has minted but the caller holds none: the caller's empty balance reverts it
         setUp_collateral(1 ether, 0); // collateral ratio == 1.0
         expected = zeros();
         expected.incentiveRatio = feeRatio;
@@ -606,10 +610,8 @@ contract TestMinterRedeemPegged is TestMinterMint {
         _testRedeemPeggedDryRun(1 ether, expected, sender);
 
         vm.startPrank(sender);
-        IERC20(peggedToken).approve(minter, 1 ether);
         vm.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector, sender, 0, 1 ether));
-        IMinter(minter).redeemPeggedToken(1 ether, receiver, 0);
-        IERC20(peggedToken).approve(minter, 0);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(1 ether, receiver, _minimums(0));
         vm.stopPrank();
         // 4 -------------------------------------------------------------
         assertEq(IERC20(Deployed.wstETH).balanceOf(receiver), 0);
@@ -622,7 +624,7 @@ contract TestMinterRedeemPegged is TestMinterMint {
 
         vm.startPrank(sender);
         vm.expectRevert(abi.encodeWithSelector(IMinter.ZeroInputBalance.selector, peggedToken));
-        IMinter(minter).redeemPeggedToken(type(uint256).max, receiver, 0);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(type(uint256).max, receiver, _minimums(0));
         vm.stopPrank();
         // 5 ------------------------------------------------------------------
         assertEq(IERC20(Deployed.wstETH).balanceOf(receiver), 0);
@@ -631,19 +633,13 @@ contract TestMinterRedeemPegged is TestMinterMint {
         setUp_collateral(1 ether, 0, sender);
         assertEq(IERC20(peggedToken).balanceOf(sender), 1 * price, "sender has 1");
 
-        // redeem no allowance: the burn reverts on the allowance before it looks at the balance
-        assertEq(IERC20(peggedToken).allowance(sender, minter), 0);
+        // some input, when some: what the dry run reports
         expected = zeros();
         expected.incentiveRatio = feeRatio;
         expected.wrappedFee = (1 ether * uint256(feeRatio)) / price;
         expected.peggedRedeemed = 1 ether;
         expected.wrappedCollateralReturned = (1 ether * 1 ether) / price - expected.wrappedFee;
         _testRedeemPeggedDryRun(1 ether, expected, sender);
-
-        vm.startPrank(sender);
-        vm.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InsufficientAllowance.selector, minter, 0, 1 ether));
-        IMinter(minter).redeemPeggedToken(1 ether, receiver, 0);
-        vm.stopPrank();
         // 6 --------------------------------------------------
         assertEq(IERC20(Deployed.wstETH).balanceOf(receiver), 0);
 
@@ -654,7 +650,7 @@ contract TestMinterRedeemPegged is TestMinterMint {
 
         vm.startPrank(sender);
         vm.expectRevert(abi.encodeWithSelector(IMinter.ZeroInputBalance.selector, peggedToken));
-        IMinter(minter).redeemPeggedToken(0, receiver, 0);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(0, receiver, _minimums(0));
         vm.stopPrank();
         // 7 --------------------------------------------
         assertEq(IERC20(Deployed.wstETH).balanceOf(receiver), 0);
@@ -666,10 +662,6 @@ contract TestMinterRedeemPegged is TestMinterMint {
         setUp_collateral(2 ether, 0, sender);
         assertEq(IERC20(peggedToken).balanceOf(sender), 3 * price, "sender has 3");
         assertEq(IMinter(minter).collateralRatio(), 1 ether, "CR is still 1");
-        // get allowance
-        vm.startPrank(sender);
-        IERC20(peggedToken).approve(minter, 3 * price);
-        vm.stopPrank();
 
         assertEq(IMinter(minter).collateralTokenBalance(), 4 ether, "collaterals should be 4");
         assertEq(
@@ -685,7 +677,7 @@ contract TestMinterRedeemPegged is TestMinterMint {
         _testRedeemPeggedDryRun(2 * price, expected, sender);
 
         vm.startPrank(sender);
-        IMinter(minter).redeemPeggedToken(2 * price, receiver, 0);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(2 * price, receiver, _minimums(0));
         vm.stopPrank();
         // 8 ------------------------------------------------
         assertEq(IERC20(Deployed.wstETH).balanceOf(receiver), 2 ether - (2 * uint256(feeRatio)));
@@ -716,9 +708,6 @@ contract TestMinterRedeemPegged is TestMinterMint {
         uint256 pegged = (collateral * price) / 1 ether;
 
         deal(address(peggedToken), sender, pegged * 2);
-        vm.startPrank(sender);
-        IERC20(peggedToken).approve(minter, type(uint256).max);
-        vm.stopPrank();
         deal(address(Deployed.wstETH), sender, collateral * 10);
 
         uint256 redeemPeggedFee = (collateral * uint256(ultimate(config.redeemPeggedIncentiveConfig.incentiveRatios))) /
@@ -730,7 +719,7 @@ contract TestMinterRedeemPegged is TestMinterMint {
 
         // just within
         vm.startPrank(sender);
-        IMinter(minter).redeemPeggedToken(pegged, receiver, expectedCollateralOut);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(pegged, receiver, _minimums(expectedCollateralOut));
         vm.stopPrank();
         // 3 ------------------------------------------------------------------------------
         assertEq(IERC20(Deployed.wstETH).balanceOf(receiver), receiverCollateralBefore + expectedCollateralOut);
@@ -750,7 +739,7 @@ contract TestMinterRedeemPegged is TestMinterMint {
                 expectedCollateralOut + 1
             )
         );
-        IMinter(minter).redeemPeggedToken(pegged, receiver, expectedCollateralOut + 1);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(pegged, receiver, _minimums(expectedCollateralOut + 1));
         vm.stopPrank();
         // 4 ------------------------------------------------------------------------------
         assertEq(IERC20(Deployed.wstETH).balanceOf(receiver), receiverCollateralBefore);
@@ -837,9 +826,6 @@ contract TestMinterRedeemPegged is TestMinterMint {
         IERC20(peggedToken).transfer(sender, peggedToRedeem);
         vm.stopPrank();
 
-        vm.startPrank(sender);
-        IERC20(peggedToken).approve(minter, peggedToRedeem);
-        vm.stopPrank();
         assertFalse(IHarborRoles(minter).hasAllRoles(sender, zeroFeeRole), "the payer must not be fee-exempt");
         assertEq(IERC20(Deployed.wstETH).balanceOf(reservePool), 0, "a subsidy would move the price by other means");
 
@@ -850,7 +836,7 @@ contract TestMinterRedeemPegged is TestMinterMint {
         assertGt(leveragedPriceBefore, 0, "the leveraged token needs a price for this to assert anything");
 
         vm.startPrank(sender);
-        IMinter(minter).redeemPeggedToken(peggedToRedeem, sender, 0);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(peggedToRedeem, sender, _minimums(0));
         vm.stopPrank();
 
         assertEq(
@@ -888,7 +874,7 @@ abstract contract TestMinterRedeemPeggedExact is TestMinterSetUp {
         deal(wrappedCollateralToken, reservePool, 1e30); // a subsidy is never capped
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(price, rate);
         uint256 backing = IMinter(minter).collateralTokenBalance();
-        uint256 supply = IMinter(minter).peggedTokenBalance();
+        uint256 supply = IPeggedToken_v1(peggedToken).mintedBy(minter);
         pegged = bound(pegged, 1e9, supply / 2);
         uint256 keptPerUnit = uint256(1 ether - _ratio()); // what is left of each unit after the fee or subsidy
         exact = backing * price >= supply * 1 ether
@@ -896,8 +882,7 @@ abstract contract TestMinterRedeemPeggedExact is TestMinterSetUp {
             : Math.mulDiv(pegged * keptPerUnit, backing, supply * rate);
 
         vm.startPrank(user);
-        IERC20(peggedToken).approve(minter, pegged);
-        paid = IMinter(minter).redeemPeggedToken(pegged, user, 0);
+        paid = IPeggedToken_v1(peggedToken).redeemForCollateral(pegged, user, _minimums(0))[MINTER_INDEX];
         vm.stopPrank();
     }
 
@@ -965,7 +950,7 @@ contract TestMinterRedeemPeggedRoundedOnce is TestMinterSetUp {
         uint256 expected;
         {
             uint256 bound15 = config.redeemPeggedIncentiveConfig.collateralRatioBandUpperBounds[1];
-            uint256 supply = IMinter(minter).peggedTokenBalance();
+            uint256 supply = IPeggedToken_v1(peggedToken).mintedBy(minter);
             // the pegged whose redemption brings the ratio from 1.3 to 1.5, at a pegged price of one
             uint256 toTheBoundE36 = (bound15 * (supply * 1 ether) -
                 (IMinter(minter).collateralTokenBalance() * 1 ether) * price) / (bound15 - 1 ether);
@@ -988,8 +973,7 @@ contract TestMinterRedeemPeggedRoundedOnce is TestMinterSetUp {
         }
 
         vm.startPrank(user);
-        IERC20(peggedToken).approve(minter, pegged);
-        uint256 paid = IMinter(minter).redeemPeggedToken(pegged, user, 0);
+        uint256 paid = IPeggedToken_v1(peggedToken).redeemForCollateral(pegged, user, _minimums(0))[MINTER_INDEX];
         vm.stopPrank();
 
         assertEq(paid, expected, "the collateral less the fee plus the subsidy, rounded down once");
@@ -1039,8 +1023,7 @@ contract TestMinterRedeemPeggedAcrossEqualFees is TestMinterSetUp {
         uint256 feeRatio = uint256(config.redeemPeggedIncentiveConfig.incentiveRatios[1]);
 
         vm.startPrank(user);
-        IERC20(peggedToken).approve(minter, pegged);
-        uint256 paid = IMinter(minter).redeemPeggedToken(pegged, user, 0);
+        uint256 paid = IPeggedToken_v1(peggedToken).redeemForCollateral(pegged, user, _minimums(0))[MINTER_INDEX];
         vm.stopPrank();
 
         assertGt(
@@ -1053,8 +1036,8 @@ contract TestMinterRedeemPeggedAcrossEqualFees is TestMinterSetUp {
 }
 
 /// @notice A pegged redemption walks up through the bands it crosses, each slice priced at its own band's fee or
-/// subsidy; it redeems no more than this minter minted, reads the sentinel as the caller's whole balance, and reverts as
-/// paying nothing wherever it would pay nothing, whatever minimum the caller set.
+/// subsidy; it redeems no more than this minter minted, and reads the sentinel as the caller's whole balance. A
+/// redemption that pays nothing burns its part for nothing, and the pegged token refuses one that no market pays for.
 contract TestMinterRedeemPeggedAcrossBands is TestMinterSetUp {
     address user;
 
@@ -1093,40 +1076,25 @@ contract TestMinterRedeemPeggedAcrossBands is TestMinterSetUp {
         deal(wrappedCollateralToken, reservePool, 1e30); // a subsidy is never capped
     }
 
-    /// A redemption that pays nothing reverts as paying nothing, whatever minimum the caller set: a wei of pegged,
-    /// worth a two-thousandth of a collateral wei, with a minimum of one.
-    function test_redeemPegged_aPayoutOfNothingWithAMinimumSet_revertsAsReturningNothing() public {
+    /// A redemption that pays nothing, with a minimum set, reverts on the minimum: a wei of pegged, worth a
+    /// two-thousandth of a collateral wei, with a minimum of one.
+    function test_redeemPegged_aPayoutOfNothingWithAMinimumSet_revertsOnTheMinimum() public {
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(2000 ether, 1 ether);
         setUp_collateral(100 ether, 80 ether, user); // a ratio of 1.8
         (, , , , uint256 dryRunPaid, , ) = IMinter(minter).redeemPeggedTokenDryRun(1);
         assertEq(dryRunPaid, 0, "precondition: a wei of pegged pays nothing");
 
         vm.startPrank(user);
-        IERC20(peggedToken).approve(minter, 1);
-        vm.expectRevert(abi.encodeWithSelector(IMinter.ReturnZeroAmount.selector, wrappedCollateralToken));
-        IMinter(minter).redeemPeggedToken(1, user, 1);
+        vm.expectRevert(
+            abi.encodeWithSelector(IMinter.ReturnInsufficientAmount.selector, wrappedCollateralToken, 0, 1)
+        );
+        IPeggedToken_v1(peggedToken).redeemForCollateral(1, user, _minimums(1));
         vm.stopPrank();
     }
 
-    /// Where a redemption would pay nothing its call reverts, so no pegged is redeemed. The dry run reports that:
-    /// nothing redeemed, no fee, and the fee ratio of the band the market is in, as wherever nothing is used. A wei of
-    /// pegged is worth a two-thousandth of a wei of collateral.
-    function test_redeemPeggedDryRun_ofTooLittleToBePaidAWei_reportsNothingRedeemed() public {
-        MockWrappedPriceOracle(priceOracle).setLatestAnswer(2000 ether, 1 ether);
-        setUp_collateral(100 ether, 80 ether, user); // a ratio of 1.8
-        int256 bandRatio = IMinter_v3(minter).redeemPeggedTokenIncentiveRatio();
-        assertEq(bandRatio, 0.008 ether, "fixture: the market's band charges 0.8%");
-
-        (int256 ratio, uint256 fee, , uint256 redeemed, uint256 paid, , ) = IMinter(minter).redeemPeggedTokenDryRun(1);
-
-        assertEq(paid, 0, "a wei of pegged pays nothing");
-        assertEq(redeemed, 0, "so none is redeemed");
-        assertEq(fee, 0, "no fee is charged");
-        assertEq(ratio, bandRatio, "and the ratio is the band's");
-    }
-
-    /// The same in a band that pays a subsidy, from a funded reserve: nothing is redeemed, so no subsidy is drawn, and
-    /// the ratio is the band's, a subsidy's.
+    /// A wei of pegged in a band that pays a subsidy, from a funded reserve, is too little to be paid a wei. The call
+    /// burns it for nothing, so the dry run reports it redeemed, with no subsidy drawn and no fee, and the ratio of the
+    /// band, a subsidy's.
     function test_redeemPeggedDryRun_ofTooLittleToBePaidAWei_inABandThatPaysASubsidy_reportsNoSubsidy() public {
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(2000 ether, 1 ether);
         setUp_collateral(100 ether, 10 ether, user); // a ratio of 1.1
@@ -1138,16 +1106,18 @@ contract TestMinterRedeemPeggedAcrossBands is TestMinterSetUp {
             .redeemPeggedTokenDryRun(1);
 
         assertEq(paid, 0, "a wei of pegged pays nothing");
-        assertEq(redeemed, 0, "so none is redeemed");
+        assertEq(redeemed, 1, "and is reported redeemed: the call burns it");
         assertEq(subsidy, 0, "no subsidy is drawn");
         assertEq(fee, 0, "no fee is charged");
         assertEq(ratio, bandRatio, "and the ratio is the band's");
     }
 
-    /// The same where the pegged is worth a wei of collateral and the fee leaves none of it to pay: 2,000 wei of pegged
-    /// redeem for one wei, the 0.8% fee leaves under a wei, and that rounds down to nothing. The call reverts as
-    /// returning nothing, so the dry run reports no fee and nothing redeemed: the wei is not reported as a fee.
-    function test_redeemPeggedDryRun_whereTheFeeLeavesNothingToPay_reportsNoFeeAndNothingRedeemed() public {
+    /// Where the pegged is worth a wei of collateral and the fee leaves none of it to pay: 2,000 wei of pegged redeem
+    /// for one wei, and the 0.8% fee leaves under a wei, which rounds down to nothing. The call burns the pegged and
+    /// pays the wei as the fee, so the dry run reports the pegged redeemed, the wei as the fee, and the whole of what
+    /// it takes as the fee's ratio. A redemption of it through the pegged token alone pays nothing, and the token
+    /// refuses it.
+    function test_redeemPeggedDryRun_whereTheFeeLeavesNothingToPay_reportsTheWeiAsTheFee() public {
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(2000 ether, 1 ether);
         setUp_collateral(100 ether, 80 ether, user); // a ratio of 1.8
         int256 bandRatio = IMinter_v3(minter).redeemPeggedTokenIncentiveRatio();
@@ -1161,14 +1131,13 @@ contract TestMinterRedeemPeggedAcrossBands is TestMinterSetUp {
         );
 
         assertEq(paid, 0, "the fee leaves nothing to pay");
-        assertEq(redeemed, 0, "so none is redeemed");
-        assertEq(fee, 0, "no fee is charged");
-        assertEq(ratio, bandRatio, "and the ratio is the band's");
+        assertEq(redeemed, worthAWei, "the pegged is reported redeemed: the call burns it");
+        assertEq(fee, 1, "the wei is the fee");
+        assertEq(ratio, 1 ether, "the whole of what it takes");
 
         vm.startPrank(user);
-        IERC20(peggedToken).approve(minter, worthAWei);
-        vm.expectRevert(abi.encodeWithSelector(IMinter.ReturnZeroAmount.selector, wrappedCollateralToken));
-        IMinter(minter).redeemPeggedToken(worthAWei, user, 0);
+        vm.expectRevert(abi.encodeWithSelector(IPeggedToken_v1.RedemptionPaysNothing.selector, worthAWei));
+        IPeggedToken_v1(peggedToken).redeemForCollateral(worthAWei, user, _minimums(0));
         vm.stopPrank();
     }
 
@@ -1179,24 +1148,30 @@ contract TestMinterRedeemPeggedAcrossBands is TestMinterSetUp {
         setUp_collateral(100 ether, 80 ether); // a ratio of 1.8, its pegged held by another
         setUp_collateral(10 ether, 0, user); // the caller's part of the supply
         uint256 balance = IERC20(peggedToken).balanceOf(user);
-        assertLt(balance, IMinter(minter).peggedTokenBalance(), "precondition: the caller holds part of the supply");
+        assertLt(
+            balance,
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
+            "precondition: the caller holds part of the supply"
+        );
         (, , , , uint256 dryRunPaid, , ) = IMinter(minter).redeemPeggedTokenDryRun(balance);
 
         vm.startPrank(user);
-        IERC20(peggedToken).approve(minter, type(uint256).max);
-        uint256 paid = IMinter(minter).redeemPeggedToken(type(uint256).max, user, 0);
+        uint256 paid = IPeggedToken_v1(peggedToken).redeemForCollateral(type(uint256).max, user, _minimums(0))[
+            MINTER_INDEX
+        ];
         vm.stopPrank();
 
         assertEq(IERC20(peggedToken).balanceOf(user), 0, "the caller's whole balance is redeemed");
         assertEq(paid, dryRunPaid, "paid as a redemption of exactly that balance");
     }
 
-    /// A3: a caller holding pegged minted elsewhere as well as all this minter minted redeems exactly what this minter
-    /// minted; the rest stays with them, beyond the reach of this market's collateral.
+    /// A3: a caller holding pegged minted elsewhere as well as all this minter minted redeems through the pegged token,
+    /// which gives each market its count's part: this minter redeems exactly what it minted, and the other market the
+    /// rest.
     function test_redeemPegged_redeemsNoMoreThanThisMinterMinted() public {
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(2000 ether, 1 ether);
         setUp_collateral(100 ether, 80 ether, user); // the caller holds all this minter minted
-        uint256 mintedHere = IMinter(minter).peggedTokenBalance();
+        uint256 mintedHere = IPeggedToken_v1(peggedToken).mintedBy(minter);
         uint256 mintedElsewhere = 5000 ether;
         _mintPegged(user, mintedElsewhere);
         (, , , uint256 dryRunRedeemed, uint256 dryRunPaid, , ) = IMinter(minter).redeemPeggedTokenDryRun(
@@ -1205,14 +1180,14 @@ contract TestMinterRedeemPeggedAcrossBands is TestMinterSetUp {
         assertEq(dryRunRedeemed, mintedHere, "the dry run redeems only what this minter minted");
 
         vm.startPrank(user);
-        IERC20(peggedToken).approve(minter, type(uint256).max);
         vm.expectEmit(true, true, false, true, minter);
-        emit IMinter_v3.RedeemPeggedToken(user, user, mintedHere, dryRunPaid, 0);
-        IMinter(minter).redeemPeggedToken(mintedHere + mintedElsewhere, user, 0);
+        emit IMinter_v3.RedeemPeggedToken(peggedToken, user, mintedHere, dryRunPaid, 0);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(mintedHere + mintedElsewhere, user, _minimums(0));
         vm.stopPrank();
 
-        assertEq(IMinter(minter).peggedTokenBalance(), 0, "exactly what this minter minted is redeemed");
-        assertEq(IERC20(peggedToken).balanceOf(user), mintedElsewhere, "the pegged minted elsewhere stays");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "exactly what this minter minted is redeemed here");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(otherMarket), 0, "and the rest at the other market");
+        assertEq(IERC20(peggedToken).balanceOf(user), 0, "the caller's whole holding is redeemed");
     }
 
     /// Below the peg a pegged token redeems for its share of the backing, and the band's subsidy is paid on top from
@@ -1230,7 +1205,7 @@ contract TestMinterRedeemPeggedAcrossBands is TestMinterSetUp {
             uint256 shareE36 = Math.mulDiv(
                 pegged * 1 ether,
                 IMinter(minter).collateralTokenBalance() * 1 ether,
-                IMinter(minter).peggedTokenBalance()
+                IPeggedToken_v1(peggedToken).mintedBy(minter)
             ) / 1 ether;
             uint256 subsidyE54 = shareE36 * uint256(-config.redeemPeggedIncentiveConfig.incentiveRatios[0]);
             expectedSubsidy = subsidyE54 / (rate * 1 ether);
@@ -1244,10 +1219,9 @@ contract TestMinterRedeemPeggedAcrossBands is TestMinterSetUp {
         uint256 heldBefore = IERC20(wrappedCollateralToken).balanceOf(user);
 
         vm.startPrank(user);
-        IERC20(peggedToken).approve(minter, pegged);
         vm.expectEmit(true, true, false, true, minter);
-        emit IMinter_v3.RedeemPeggedToken(user, user, pegged, expectedPaid, 0);
-        IMinter(minter).redeemPeggedToken(pegged, user, 0);
+        emit IMinter_v3.RedeemPeggedToken(peggedToken, user, pegged, expectedPaid, 0);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(pegged, user, _minimums(0));
         vm.stopPrank();
 
         assertEq(
@@ -1318,8 +1292,8 @@ contract TestMinterRedeemPeggedAcrossBands is TestMinterSetUp {
     function _peggedToReach(uint256 targetRatio) private view returns (uint256) {
         (uint256 price, , , ) = IWrappedPriceOracle(priceOracle).latestAnswer();
         return
-            (targetRatio * IMinter(minter).peggedTokenBalance() - IMinter(minter).collateralTokenBalance() * price) /
-            (targetRatio - 1 ether);
+            (targetRatio * IPeggedToken_v1(peggedToken).mintedBy(minter) -
+                IMinter(minter).collateralTokenBalance() * price) / (targetRatio - 1 ether);
     }
 
     /// @dev What a redemption of `pegged` moves, by the schedule. Walking up from the band at index 1, where the market
@@ -1331,7 +1305,14 @@ contract TestMinterRedeemPeggedAcrossBands is TestMinterSetUp {
     function _expectedRedemption(uint256 pegged) private view returns (Outcome memory expected) {
         (uint256 price, , uint256 rate, ) = IWrappedPriceOracle(priceOracle).latestAnswer();
         uint256 backingE36 = IMinter(minter).collateralTokenBalance() * 1 ether;
-        RedeemWalk memory w = RedeemWalk(pegged * 1 ether, IMinter(minter).peggedTokenBalance() * 1 ether, 0, 0, 0, 0);
+        RedeemWalk memory w = RedeemWalk(
+            pegged * 1 ether,
+            IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether,
+            0,
+            0,
+            0,
+            0
+        );
         for (uint256 band = 1; w.leftE36 > 0; band++) {
             uint256 inBandE36 = w.leftE36;
             if (band < config.redeemPeggedIncentiveConfig.collateralRatioBandUpperBounds.length) {
@@ -1377,8 +1358,7 @@ contract TestMinterRedeemPeggedAcrossBands is TestMinterSetUp {
         uint256 feeBefore = IERC20(wrappedCollateralToken).balanceOf(feeReceiver);
         uint256 reserveBefore = IERC20(wrappedCollateralToken).balanceOf(reservePool);
         vm.startPrank(user);
-        IERC20(peggedToken).approve(minter, pegged);
-        IMinter(minter).redeemPeggedToken(pegged, user, 0);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(pegged, user, _minimums(0));
         vm.stopPrank();
 
         assertEq(
@@ -1428,7 +1408,7 @@ contract TestMinterFreeRedeemPegged is TestMinterSetUp {
         leveraged = Math.mulDiv(
             peggedForLeveraged * 1 ether,
             IMinter(minter).leveragedTokenBalance(),
-            IMinter(minter).collateralTokenBalance() * price - IMinter(minter).peggedTokenBalance() * 1 ether
+            IMinter(minter).collateralTokenBalance() * price - IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether
         );
     }
 
@@ -1437,7 +1417,7 @@ contract TestMinterFreeRedeemPegged is TestMinterSetUp {
     /// as a redemption of its capped amount is, and the event reporting what was burned. The rest stays with the
     /// caller.
     function test_freeRedeemPegged_ofMoreThanThisMinterMinted_isCappedAtWhatItMinted() public {
-        uint256 supply = IMinter(minter).peggedTokenBalance();
+        uint256 supply = IPeggedToken_v1(peggedToken).mintedBy(minter);
         _mintPegged(zeroFee, supply); // as much again, minted elsewhere
         uint256 heldBefore = IERC20(peggedToken).balanceOf(zeroFee);
         uint256 forCollateral = (supply * 3) / 4;
@@ -1460,7 +1440,7 @@ contract TestMinterFreeRedeemPegged is TestMinterSetUp {
 
         assertEq(collateralOut, expectedCollateral, "the collateral leg is paid for its capped amount");
         assertEq(leveragedOut, expectedLeveraged, "and the conversion leg for the rest of the supply");
-        assertEq(IMinter(minter).peggedTokenBalance(), 0, "exactly what this minter minted is redeemed");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "exactly what this minter minted is redeemed");
         assertEq(IERC20(peggedToken).balanceOf(zeroFee), heldBefore - supply, "the pegged minted elsewhere stays");
     }
 
@@ -1468,7 +1448,7 @@ contract TestMinterFreeRedeemPegged is TestMinterSetUp {
     /// leg alone pays collateral for the whole supply and mints no leveraged, and the conversion leg alone converts the
     /// whole supply and pays no collateral.
     function test_freeRedeemPegged_ofOneLegAboveWhatThisMinterMinted_staysOneLeg() public {
-        uint256 supply = IMinter(minter).peggedTokenBalance();
+        uint256 supply = IPeggedToken_v1(peggedToken).mintedBy(minter);
         _mintPegged(zeroFee, supply); // as much again, minted elsewhere
         (uint256 expectedCollateral, uint256 expectedLeveraged) = _expectedRedemption(supply, supply);
         uint256 snapshot = vm.snapshotState();
@@ -1478,7 +1458,7 @@ contract TestMinterFreeRedeemPegged is TestMinterSetUp {
         vm.stopPrank();
         assertEq(collateralOut, expectedCollateral, "the collateral leg alone pays for the whole supply");
         assertEq(leveragedOut, 0, "and mints no leveraged");
-        assertEq(IMinter(minter).peggedTokenBalance(), 0, "the whole supply is redeemed");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "the whole supply is redeemed");
 
         vm.revertToState(snapshot);
         vm.startPrank(zeroFee);
@@ -1486,12 +1466,12 @@ contract TestMinterFreeRedeemPegged is TestMinterSetUp {
         vm.stopPrank();
         assertEq(collateralOut, 0, "the conversion leg alone pays no collateral");
         assertEq(leveragedOut, expectedLeveraged, "and converts the whole supply");
-        assertEq(IMinter(minter).peggedTokenBalance(), 0, "the whole supply is converted");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "the whole supply is converted");
     }
 
     /// The dry run of a redemption of more than this minter minted reports the capped redemption the call makes.
     function test_freeRedeemDryRun_ofMoreThanThisMinterMinted_reportsTheCappedRedeem() public {
-        uint256 supply = IMinter(minter).peggedTokenBalance();
+        uint256 supply = IPeggedToken_v1(peggedToken).mintedBy(minter);
         uint256 forCollateral = (supply * 3) / 4;
         uint256 forLeveraged = supply / 2; // together a quarter more than this minter minted
         uint256 cappedForCollateral = Math.mulDiv(forCollateral, supply, forCollateral + forLeveraged);
@@ -1515,14 +1495,14 @@ contract TestMinterFreeRedeemPegged is TestMinterSetUp {
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(3000 ether, 1 ether); // the residual now 400,000
         (, uint256 previewed) = IMinter_v3(minter).freeRedeemDryRun(0, 1);
         assertEq(previewed, 0, "precondition: a wei of pegged converts to no leveraged");
-        uint256 supplyBefore = IMinter(minter).peggedTokenBalance();
+        uint256 supplyBefore = IPeggedToken_v1(peggedToken).mintedBy(minter);
 
         vm.startPrank(zeroFee);
         vm.expectRevert(abi.encodeWithSelector(IMinter.ReturnZeroAmount.selector, leveragedToken));
         IMinter(minter).freeRedeemPeggedToken(0, 1, zeroFee);
         vm.stopPrank();
 
-        assertEq(IMinter(minter).peggedTokenBalance(), supplyBefore, "nothing is burned");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), supplyBefore, "nothing is burned");
     }
 
     /// The collateral leg debits the record by the collateral it pays out, rounded up from the exact figure - so the
@@ -1555,7 +1535,7 @@ contract TestMinterFreeRedeemPegged is TestMinterSetUp {
         uint256 forLeveraged = 3000 ether;
         (uint256 expectedCollateral, uint256 expectedLeveraged) = _expectedRedemption(forCollateral, forLeveraged);
         uint256 recordBefore = IMinter(minter).collateralTokenBalance();
-        uint256 peggedBefore = IMinter(minter).peggedTokenBalance();
+        uint256 peggedBefore = IPeggedToken_v1(peggedToken).mintedBy(minter);
         uint256 leveragedBefore = IMinter(minter).leveragedTokenBalance();
 
         vm.startPrank(zeroFee);
@@ -1575,7 +1555,11 @@ contract TestMinterFreeRedeemPegged is TestMinterSetUp {
             expectedCollateral,
             "the record gives up the collateral leg alone"
         );
-        assertEq(peggedBefore - IMinter(minter).peggedTokenBalance(), forCollateral + forLeveraged, "both legs burn");
+        assertEq(
+            peggedBefore - IPeggedToken_v1(peggedToken).mintedBy(minter),
+            forCollateral + forLeveraged,
+            "both legs burn"
+        );
         assertEq(IMinter(minter).leveragedTokenBalance() - leveragedBefore, expectedLeveraged, "the leveraged minted");
     }
 }

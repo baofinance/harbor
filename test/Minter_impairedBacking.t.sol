@@ -8,6 +8,7 @@ import {IBaoOwnable} from "@bao/interfaces/IBaoOwnable.sol";
 import {ITokenHolder} from "@bao/interfaces/ITokenHolder.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 
@@ -138,7 +139,7 @@ contract MinterImpairedBackingTest is TestMinterSetUp {
     function testFuzz_collateralRatioTracksHeldCollateral(uint256 dropBps) public {
         dropBps = bound(dropBps, 0, 9_000);
         setUp_collateral(100 ether, 40 ether);
-        uint256 peggedClaims = IMinter(minter).peggedTokenBalance();
+        uint256 peggedClaims = IPeggedToken_v1(peggedToken).mintedBy(minter);
 
         _impair(dropBps);
         _recogniseImpairmentIfThereIsAny();
@@ -157,7 +158,7 @@ contract MinterImpairedBackingTest is TestMinterSetUp {
     function testFuzz_peggedPriceIsShareOfWhatIsHeld(uint256 dropBps) public {
         dropBps = bound(dropBps, 0, 9_000);
         setUp_collateral(100 ether, 40 ether);
-        uint256 peggedClaims = IMinter(minter).peggedTokenBalance();
+        uint256 peggedClaims = IPeggedToken_v1(peggedToken).mintedBy(minter);
 
         _impair(dropBps);
         _recogniseImpairmentIfThereIsAny();
@@ -301,8 +302,9 @@ contract MinterImpairedBackingTest is TestMinterSetUp {
         (, , , , uint256 forecast, , ) = IMinter(minter).redeemPeggedTokenDryRun(redeeming);
 
         vm.startPrank(zeroFee);
-        IERC20(peggedToken).approve(minter, redeeming);
-        uint256 actual = IMinter(minter).redeemPeggedToken(redeeming, zeroFee, 0);
+        uint256 actual = IPeggedToken_v1(peggedToken).redeemForCollateral(redeeming, zeroFee, _minimums(0))[
+            MINTER_INDEX
+        ];
         vm.stopPrank();
 
         assertEq(actual, forecast, "the pegged redeem dry run must match its call");
@@ -360,7 +362,7 @@ contract MinterImpairedBackingTest is TestMinterSetUp {
     function testFuzz_leverageRatioTracksHeldCollateral(uint256 dropBps) public {
         dropBps = bound(dropBps, 0, 9_000);
         setUp_collateral(100 ether, 40 ether);
-        uint256 peggedClaims = IMinter(minter).peggedTokenBalance();
+        uint256 peggedClaims = IPeggedToken_v1(peggedToken).mintedBy(minter);
 
         _impair(dropBps);
         _recogniseImpairmentIfThereIsAny();
@@ -379,7 +381,7 @@ contract MinterImpairedBackingTest is TestMinterSetUp {
     function testFuzz_leveragedPriceIsResidualOfWhatIsHeld(uint256 dropBps) public {
         dropBps = bound(dropBps, 0, 9_000);
         setUp_collateral(100 ether, 40 ether);
-        uint256 peggedClaims = IMinter(minter).peggedTokenBalance();
+        uint256 peggedClaims = IPeggedToken_v1(peggedToken).mintedBy(minter);
         uint256 leveragedSupply = IMinter(minter).leveragedTokenBalance();
 
         _impair(dropBps);
@@ -690,9 +692,10 @@ contract MinterImpairedBackingTest is TestMinterSetUp {
     }
 
     /// With both edges of the wrap rate at zero no amount of wrapped collateral pays a collateral amount, so a pegged
-    /// redemption returns nothing and redeems nothing. Its dry run reports that before the loss is recognised, in a
-    /// band that charges a fee, and after, in the band below the peg that pays a subsidy from a funded reserve.
-    function test_atAZeroRate_thePeggedRedeemDryRunReportsNothingReturnedOrRedeemed() public {
+    /// redemption returns nothing for the pegged it burns. Its dry run reports the pegged redeemed and nothing
+    /// returned, charged or subsidised: before the loss is recognised, in a band that charges a fee, and after, in the
+    /// band below the peg that pays a subsidy from a funded reserve.
+    function test_atAZeroRate_thePeggedRedeemDryRunReportsNothingReturned() public {
         (uint256 peggedTokens, ) = setUp_collateral(100 ether, 40 ether);
         deal(wrappedCollateralToken, reservePool, 1 ether);
         _setRate(0);
@@ -702,19 +705,20 @@ contract MinterImpairedBackingTest is TestMinterSetUp {
             .redeemPeggedTokenDryRun(peggedTokens / 10);
         assertGt(ratio, 0, "precondition: unrecognised, the market is in a band that charges a fee");
         assertEq(returned, 0, "unrecognised: nothing is returned");
-        assertEq(redeemed, 0, "before recognition: no pegged is redeemed");
+        assertEq(redeemed, peggedTokens / 10, "before recognition: the pegged is reported redeemed");
         assertEq(fee, 0, "unrecognised: no fee is charged");
 
         _recogniseImpairment();
         (ratio, fee, subsidy, redeemed, returned, , ) = IMinter_v3(minter).redeemPeggedTokenDryRun(peggedTokens / 10);
         assertLt(ratio, 0, "precondition: recognised, the market is in a band that pays a subsidy");
         assertEq(returned, 0, "recognised: nothing is returned");
-        assertEq(redeemed, 0, "after recognition: no pegged is redeemed");
+        assertEq(redeemed, peggedTokens / 10, "after recognition: the pegged is reported redeemed");
         assertEq(fee, 0, "recognised: no fee is charged");
         assertEq(subsidy, 0, "recognised: no subsidy is paid, though the reserve is funded");
     }
 
-    /// Once a loss that took the rate to zero is recognised, a pegged redemption pays nothing and reverts by name.
+    /// Once a loss that took the rate to zero is recognised, a pegged redemption pays nothing, and the pegged token
+    /// refuses it by name.
     function test_atAZeroRate_onceRecognised_thePeggedRedeemRevertsByName() public {
         (uint256 peggedTokens, ) = setUp_collateral(100 ether, 40 ether);
         _setRate(0);
@@ -722,9 +726,8 @@ contract MinterImpairedBackingTest is TestMinterSetUp {
         assertEq(IMinter(minter).collateralTokenBalance(), 0, "precondition: the record is zero");
 
         vm.startPrank(zeroFee);
-        IERC20(peggedToken).approve(minter, peggedTokens);
-        vm.expectRevert(abi.encodeWithSelector(IMinter_v3.ReturnZeroAmount.selector, wrappedCollateralToken));
-        IMinter(minter).redeemPeggedToken(peggedTokens / 10, zeroFee, 0);
+        vm.expectRevert(abi.encodeWithSelector(IPeggedToken_v1.RedemptionPaysNothing.selector, peggedTokens / 10));
+        IPeggedToken_v1(peggedToken).redeemForCollateral(peggedTokens / 10, zeroFee, _minimums(0));
         vm.stopPrank();
     }
 
@@ -825,7 +828,7 @@ contract MinterImpairedBackingTest is TestMinterSetUp {
     /// dividing by the zero price it just computed.
     function test_noBacking_freePeggedMintRevertsByName() public {
         setUp_collateral(100 ether, 40 ether);
-        assertGt(IMinter(minter).peggedTokenBalance(), 0, "pegged must be outstanding for this to bite");
+        assertGt(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "pegged must be outstanding for this to bite");
 
         // The whole holding is gone, and recognising that is what makes the record say so - until then the
         // guard is what stands in the way, and this test is about what happens once it does not.
@@ -914,7 +917,7 @@ contract MinterImpairedBackingTest is TestMinterSetUp {
     /// at its depressed value, which yields more tokens per unit of collateral, not fewer.
     function test_impairedBacking_freePeggedMintPricesAtTheDepressedPrice() public {
         setUp_collateral(100 ether, 40 ether);
-        uint256 peggedClaims = IMinter(minter).peggedTokenBalance();
+        uint256 peggedClaims = IPeggedToken_v1(peggedToken).mintedBy(minter);
 
         _impair(3_000);
         _recogniseImpairment();
@@ -1010,9 +1013,8 @@ contract MinterImpairedBackingTest is TestMinterSetUp {
         _impair(_SMALL_DROP_BPS);
 
         vm.startPrank(zeroFee);
-        IERC20(peggedToken).approve(minter, peggedTokens);
         _expectUnrecognisedImpairment();
-        IMinter(minter).redeemPeggedToken(peggedTokens / 10, zeroFee, 0);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(peggedTokens / 10, zeroFee, _minimums(0));
         vm.stopPrank();
     }
 
@@ -1371,7 +1373,7 @@ contract MinterImpairedBackingTest is TestMinterSetUp {
                 0,
                 0.05 ether
             ),
-            abi.encodeCall(IMinter_v3.redeemPeggedToken, (peggedTokens / 10, zeroFee, 0)),
+            abi.encodeCall(IPeggedToken_v1.redeemForCollateral, (peggedTokens / 10, zeroFee, _minimums(0))),
             abi.encodeCall(IMinter_v3.mintLeveragedToken, (1 ether, zeroFee, 0)),
             abi.encodeCall(IMinter_v3.redeemLeveragedToken, (leveragedTokens / 10, zeroFee, 0)),
             abi.encodeCall(IMinter_v3.freeMintPeggedToken, (1 ether, zeroFee)),
@@ -1380,9 +1382,22 @@ contract MinterImpairedBackingTest is TestMinterSetUp {
             abi.encodeCall(IMinter_v3.freeRedeemPeggedToken, (0, peggedTokens / 10, zeroFee)),
             abi.encodeCall(IMinter_v3.freeRedeemLeveragedToken, (leveragedTokens / 10, zeroFee))
         ];
+        // A holder's pegged redemption is the pegged token's, which redeems this minter's part at this minter.
+        address[10] memory targets = [
+            minter,
+            minter,
+            peggedToken,
+            minter,
+            minter,
+            minter,
+            minter,
+            minter,
+            minter,
+            minter
+        ];
         for (uint256 i = 0; i < updaters.length; i++) {
             vm.startPrank(zeroFee);
-            (bool served, bytes memory reason) = minter.call(updaters[i]);
+            (bool served, bytes memory reason) = targets[i].call(updaters[i]);
             vm.stopPrank();
             assertFalse(served, string.concat("updating call ", vm.toString(i), " was served"));
             assertEq(reason, halted, string.concat("updating call ", vm.toString(i), " is halted at the low edge"));

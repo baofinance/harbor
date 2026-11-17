@@ -6,6 +6,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 
 import {GraphTestBase} from "@bao-test/GraphTestBase.t.sol";
 import {TestConversionBoundReleaseSetUp} from "@harbor-test/TestConversionBoundReleaseSetUp.sol";
@@ -86,7 +87,7 @@ contract TestGraphsRefusalBoundary is GraphTestBase, TestConversionBoundReleaseS
     function _trueLeverageRatio() private view returns (uint256) {
         (uint256 price, , , ) = IWrappedPriceOracle(priceOracle).latestAnswer();
         uint256 collateralValueE36 = IMinter(minter).collateralTokenBalance() * price;
-        uint256 peggedClaimE36 = IMinter(minter).peggedTokenBalance() * 1 ether;
+        uint256 peggedClaimE36 = IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether;
         if (collateralValueE36 <= peggedClaimE36) {
             return type(uint256).max; // no residual: leverage is unbounded
         }

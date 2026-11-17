@@ -6,6 +6,7 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 
 import {TestMinterFeeSetUp} from "@harbor-test/Minter_fees.t.sol";
@@ -36,11 +37,11 @@ contract TestMinterLiquidate is TestMinterFeeSetUp {
         assertEq(IMinter(minter).collateralRatio(), 1 ether);
 
         (uint256 peggedTokens, ) = _intercepts(11 ether / 10);
-        assertEq(peggedTokens, IMinter(minter).peggedTokenBalance(), "should be all tokens");
+        assertEq(peggedTokens, IPeggedToken_v1(peggedToken).mintedBy(minter), "should be all tokens");
         vm.startPrank(zeroFee);
         IMinter(minter).freeRedeemPeggedToken(peggedTokens, 0, zeroFee);
         vm.stopPrank();
-        assertEq(IMinter(minter).peggedTokenBalance(), 0, "should have liquidated all");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "should have liquidated all");
     }
 
     /// @notice freeRedeemDryRun previews EXACTLY what freeRedeemPeggedToken returns for the same pegged split against
@@ -49,7 +50,7 @@ contract TestMinterLiquidate is TestMinterFeeSetUp {
     function test_freeRedeemDryRun_matchesActualBothLegs() public {
         setUp_collateral(10 ether, 2 ether); // both collateral and leveraged present, so both redeem legs are exercised
 
-        uint256 balance = IMinter(minter).peggedTokenBalance();
+        uint256 balance = IPeggedToken_v1(peggedToken).mintedBy(minter);
         uint256 peggedForCollateral = balance / 3;
         uint256 peggedForLeveraged = balance / 4;
 

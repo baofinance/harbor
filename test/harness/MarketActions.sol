@@ -13,17 +13,20 @@ import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
 
+import {MarketReader} from "@harbor-test/harness/MarketReader.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 
 /// @notice What a test does to ONE market, as an object the test holds.
 ///
-/// A test contract HOLDS one of these per market - `new MarketActions(minter)`, once the market is deployed and its
-/// mock oracle is in place - and drives it from outside, as it does the deploy run that stood the market up. Nothing
-/// here is reached by inheritance: every entry point is public, so a layer outside Solidity can compose the same
-/// scenarios from the same pieces, and a test contract's base list says what it is rather than what it borrows.
+/// A test contract HOLDS one of these per market - `new MarketActions(minter, reader)`, once the market is deployed
+/// and its mock oracle is in place - and drives it from outside, as it does the deploy run that stood the market up.
+/// Nothing here is reached by inheritance: every entry point is public, so a layer outside Solidity can compose the
+/// same scenarios from the same pieces, and a test contract's base list says what it is rather than what it borrows.
 ///
 /// The minter is the identity, and the only one. The oracle, the owner and the wrapped collateral token are read from
-/// the minter when an action needs them, so there is no second address here to drift from the market's own.
+/// the minter when an action needs them, so there is no second address here to drift from the market's own. The
+/// minter's count is asked of the reader for the versions behind the market (`MarketReader`): the minter keeps it in
+/// one lineage, and the pegged token in another.
 ///
 /// TWO THINGS A CALLER MUST KNOW.
 /// - A call into this object is an external call. A one-shot cheatcode (`vm.expectRevert`, `vm.expectCall`) placed
@@ -40,6 +43,9 @@ contract MarketActions is StdCheats {
     /// @notice The market these actions are taken on.
     address public immutable minter;
 
+    /// @notice How the market's questions are asked, in the dialect of the versions behind it.
+    MarketReader public immutable reader;
+
     /// @notice The market's oracle address holds no code, so there is nothing to price the market through.
     error OracleHasNoCode(address oracle);
 
@@ -55,8 +61,9 @@ contract MarketActions is StdCheats {
     /// @notice A price band this wide either side of the collateral ratio would reach a price of zero or below.
     error PriceBandAsWideAsTheCollateralRatio(uint256 middleCollateralRatio, uint256 halfWidth);
 
-    constructor(address minter_) {
+    constructor(address minter_, MarketReader reader_) {
         minter = minter_;
+        reader = reader_;
     }
 
     /// @notice Price the collateral so the market reports `targetCollateralRatio`, leaving the wrapped-to-underlying
@@ -177,7 +184,7 @@ contract MarketActions is StdCheats {
     /// @param holder Who trades: whose leveraged tokens are redeemed, or whose collateral buys more.
     /// @param multiple Leveraged tokens per pegged token, 1e18-scaled.
     function setLeveragedSupplyMultiple(address holder, uint256 multiple) public returns (uint256 achieved) {
-        uint256 target = Math.mulDiv(IMinter(minter).peggedTokenBalance(), multiple, 1 ether);
+        uint256 target = Math.mulDiv(reader.mintedCount(minter), multiple, 1 ether);
         uint256 current = IMinter(minter).leveragedTokenBalance();
 
         if (target < current) {
@@ -195,7 +202,7 @@ contract MarketActions is StdCheats {
             _vm.stopPrank();
         }
 
-        achieved = Math.mulDiv(IMinter(minter).leveragedTokenBalance(), 1 ether, IMinter(minter).peggedTokenBalance());
+        achieved = Math.mulDiv(IMinter(minter).leveragedTokenBalance(), 1 ether, reader.mintedCount(minter));
     }
 
     /// @notice Mint pegged against `collateralForPegged` and leveraged against `collateralForLeveraged` of wrapped
@@ -263,7 +270,7 @@ contract MarketActions is StdCheats {
         if (backing == 0) {
             revert NoBacking(minter);
         }
-        peggedSupply = IMinter(minter).peggedTokenBalance();
+        peggedSupply = reader.mintedCount(minter);
         if (peggedSupply == 0) {
             revert NoPeggedSupply(minter);
         }

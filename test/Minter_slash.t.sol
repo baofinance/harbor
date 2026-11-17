@@ -9,6 +9,7 @@ import {Token} from "@bao/Token.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 import {IHarborOwnable} from "@bao/interfaces/IHarborOwnable.sol";
@@ -140,7 +141,7 @@ contract MinterSlashTest is TestMinterSetUp {
         );
         assertEq(
             IMinter_v3(minter).collateralRatio(),
-            Math.mulDiv(recordBefore + credit, price, IMinter_v3(minter).peggedTokenBalance()),
+            Math.mulDiv(recordBefore + credit, price, IPeggedToken_v1(peggedToken).mintedBy(minter)),
             "the ratio rises with the record"
         );
         // A residual of 80,000 across 80,000 leveraged tokens prices each at exactly one, with nothing floored, so the

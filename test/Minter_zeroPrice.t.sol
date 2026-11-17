@@ -6,6 +6,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 import {TestMinterSetUp} from "@harbor-test/Minter_base.t.sol";
 
@@ -50,7 +51,12 @@ contract TestMinterZeroPrice is TestMinterSetUp {
 
     /// @dev A pegged token's share of the backing, in collateral: the backing over the pegged supply.
     function _shareOf(uint256 pegged) private view returns (uint256) {
-        return Math.mulDiv(pegged, IMinter(minter).collateralTokenBalance(), IMinter(minter).peggedTokenBalance());
+        return
+            Math.mulDiv(
+                pegged,
+                IMinter(minter).collateralTokenBalance(),
+                IPeggedToken_v1(peggedToken).mintedBy(minter)
+            );
     }
 
     /// At a zero price a pegged redemption pays the redeemer its share of the backing, less the fee of the band below
@@ -63,7 +69,7 @@ contract TestMinterZeroPrice is TestMinterSetUp {
         uint256 feeBefore = IERC20(wrappedCollateralToken).balanceOf(feeReceiver);
 
         vm.startPrank(user);
-        uint256 paid = IMinter(minter).redeemPeggedToken(1 ether, user, 0);
+        uint256 paid = IPeggedToken_v1(peggedToken).redeemForCollateral(1 ether, user, _minimums(0))[MINTER_INDEX];
         vm.stopPrank();
 
         assertEq(paid, share - fee, "the share, less the fee");
@@ -77,7 +83,7 @@ contract TestMinterZeroPrice is TestMinterSetUp {
             .redeemPeggedTokenDryRun(1 ether);
 
         vm.startPrank(user);
-        uint256 paid = IMinter(minter).redeemPeggedToken(1 ether, user, 0);
+        uint256 paid = IPeggedToken_v1(peggedToken).redeemForCollateral(1 ether, user, _minimums(0))[MINTER_INDEX];
         vm.stopPrank();
 
         assertEq(returned, paid, "the collateral the call pays");
@@ -101,12 +107,12 @@ contract TestMinterZeroPrice is TestMinterSetUp {
         assertEq(previewed, paid, "the dry run says what the call does");
     }
 
-    /// @dev Calls the minter as `actor` and requires it to answer, or to revert with a named error - a custom error,
-    ///      not an arithmetic panic, a bare revert or a string.
-    function _answersOrRevertsByName(string memory name, address actor, bytes memory call) private {
+    /// @dev Calls `target` as `actor` and requires it to answer, or to revert with a named error - a custom error, not
+    ///      an arithmetic panic, a bare revert or a string.
+    function _answersOrRevertsByName(string memory name, address actor, address target, bytes memory call) private {
         uint256 snapshot = vm.snapshotState();
         vm.startPrank(actor);
-        (bool answered, bytes memory reason) = minter.call(call);
+        (bool answered, bytes memory reason) = target.call(call);
         vm.stopPrank();
         vm.revertToState(snapshot);
         if (answered) {
@@ -123,7 +129,7 @@ contract TestMinterZeroPrice is TestMinterSetUp {
     function test_everyOracleReadingEntryPoint_atAZeroPrice_answersOrRevertsByName() public {
         EntryPoint[] memory points = _oracleReadingEntryPoints(user, 1 ether, 1 ether);
         for (uint256 i = 0; i < points.length; ++i) {
-            _answersOrRevertsByName(points[i].name, points[i].caller, points[i].call);
+            _answersOrRevertsByName(points[i].name, points[i].caller, points[i].target, points[i].call);
         }
     }
 }
@@ -156,7 +162,7 @@ contract TestMinterZeroPriceLeveragedAlone is TestMinterSetUp {
     /// A leveraged mint reverts by name and takes nothing; its dry run reports nothing used, charged, subsidised or
     /// minted, at the ratio of the band an unbounded collateral ratio is in.
     function test_mintLeveraged_inAMarketOfLeveragedAloneAtAZeroPrice_revertsAndItsDryRunReportsNothing() public {
-        assertEq(IMinter(minter).peggedTokenBalance(), 0, "precondition: no pegged supply");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "precondition: no pegged supply");
         assertGt(IMinter(minter).leveragedTokenBalance(), 0, "precondition: leveraged outstanding");
         assertTrue(IMinter_v3(minter).leveragedMintable(), "precondition: the min CR lets the mint through");
 

@@ -4,11 +4,13 @@ pragma solidity >=0.8.28 <0.9.0;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IStabilityPoolManager_v2} from "@harbor/interfaces/IStabilityPoolManager_v2.sol";
 import {IStabilityPool_v3} from "@harbor/interfaces/IStabilityPool_v3.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {DeployEURSetUp} from "@harbor-test/deployment/DeployEURSetUp.t.sol";
 import {MarketActions} from "@harbor-test/harness/MarketActions.sol";
+import {MarketReaderV4Lineage} from "@harbor-test/harness/MarketReader.sol";
 
 /// @notice The markets of a peg share one pegged token and nothing else. When one of them falls below the peg, a
 ///         rebalance there draws on that market's own pools, at its own price, and the other market is as it was:
@@ -46,7 +48,7 @@ contract DepeggedMarketOfAPegTest is DeployEURSetUp {
     /// that market's minter alone: the other market's record, pools and redemption quote are unchanged, and the pegged
     /// token's supply falls by exactly what the rebalance took.
     function test_aRebalanceOfTheMarketBelowThePeg_leavesTheOtherMarketAsItWas() public {
-        MarketActions belowThePeg = new MarketActions(fxUSD.minter);
+        MarketActions belowThePeg = new MarketActions(fxUSD.minter, new MarketReaderV4Lineage());
         belowThePeg.setCollateralRatioByPrice(0.9 ether);
         MarketState memory fxUSDBefore = _stateOf(fxUSD);
         MarketState memory stETHBefore = _stateOf(stETH);
@@ -69,7 +71,7 @@ contract DepeggedMarketOfAPegTest is DeployEURSetUp {
 
         assertEq(taken, fxUSDPoolsCanGive, "the market below the peg takes all its own pools can give");
         assertEq(
-            IMinter(fxUSD.minter).peggedTokenBalance(),
+            IPeggedToken_v1(pegged).mintedBy(fxUSD.minter),
             fxUSDBefore.minted - taken,
             "its minter redeems what its pools gave up"
         );
@@ -125,7 +127,7 @@ contract DepeggedMarketOfAPegTest is DeployEURSetUp {
     }
 
     function _stateOf(MarketAddresses memory market) private view returns (MarketState memory state) {
-        state.minted = IMinter(market.minter).peggedTokenBalance();
+        state.minted = IPeggedToken_v1(market.pegged).mintedBy(market.minter);
         state.backing = IMinter(market.minter).collateralTokenBalance();
         state.collateralRatio = IMinter(market.minter).collateralRatio();
         state.collateralPoolSupply = IStabilityPool_v3(market.collateralPool).totalAssetSupply();

@@ -2,6 +2,7 @@
 pragma solidity >=0.8.28 <0.9.0;
 
 import {UnsafeUpgrades} from "openzeppelin-foundry-upgrades/Upgrades.sol";
+import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 
 import {BaoTest} from "@bao-test/BaoTest.sol";
 
@@ -19,11 +20,13 @@ import {IHarborOwnable} from "@bao/interfaces/IHarborOwnable.sol";
 import {IHarborRoles} from "@bao/interfaces/IHarborRoles.sol";
 import {ITokenHolder} from "@bao/interfaces/ITokenHolder.sol";
 
-import {Minter_v3} from "@harbor/minter/Minter_v3.sol";
+import {Minter_v4} from "@harbor/minter/Minter_v4.sol";
 import {ConfigIncentiveLib} from "@harbor/minter/library/ConfigIncentiveLib.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IMinter_v4} from "@harbor/interfaces/IMinter_v4.sol";
+import {IPeggedTokenMarket_v1} from "@harbor/interfaces/IPeggedTokenMarket_v1.sol";
 import {Token} from "@bao/Token.sol";
 import {IMintable} from "@bao/interfaces/IMintable.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
@@ -39,6 +42,7 @@ import {Array} from "@bao-test/utils/Array.sol";
 
 import {ConfigFile} from "@harbor-test/Config.sol";
 import {MarketActions} from "@harbor-test/harness/MarketActions.sol";
+import {MarketReaderV4Lineage} from "@harbor-test/harness/MarketReader.sol";
 import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
 import {MarketDeployRun} from "@harbor-test/harness/MarketDeployRun.sol";
 import {TestMinterMarketConfig} from "@harbor-test/config/TestMinterMarketConfig.sol";
@@ -88,6 +92,14 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
     address peggedToken;
     /// @dev Another market of the pegged token, which mints the tokens the suite sets positions up with.
     address otherMarket;
+
+    /// @dev The pegged token's markets, in the order of its `markets()`: this minter, which the deploy lists, then the
+    ///      other market, which `setUpContract` lists. A redemption through the token takes one minimum per market and
+    ///      reports what each paid, in that order. `setUpContract` checks the order against the token.
+    uint256 internal constant MINTER_INDEX = 0;
+    uint256 internal constant OTHER_MARKET_INDEX = 1;
+    uint256 internal constant MARKET_COUNT = 2;
+
     address wrappedCollateralToken;
     address collateralToken;
 
@@ -107,6 +119,13 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
     uint256 minterRole;
     uint256 burnerRole;
     uint256 requesterRole;
+
+    /// @dev The minimums of a redemption through the pegged token: `minimum` from this minter, nothing from the other
+    ///      market. Makes no call, so it can be an argument of the call a cheatcode binds to.
+    function _minimums(uint256 minimum) internal pure returns (uint256[] memory minimums) {
+        minimums = new uint256[](MARKET_COUNT);
+        minimums[MINTER_INDEX] = minimum;
+    }
 
     function _mintPegged(address receiver, uint256 amount) internal {
         // the pegged token may or may not have an operator; a staticcall that succeeds says it does
@@ -386,7 +405,7 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
         priceOracle = deployRun.installMockPriceOracle(marketConfig);
         vm.label(priceOracle, "priceOracle");
 
-        marketActions = new MarketActions(minter);
+        marketActions = new MarketActions(minter, new MarketReaderV4Lineage());
 
         minterRole = IMintableRole(leveragedToken).MINTER_ROLE();
         burnerRole = IBurnableRole(leveragedToken).BURNER_ROLE();
@@ -403,6 +422,10 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
         otherMarket = address(new MockPeggedTokenMarket(peggedToken, address(new MockERC20("other", "OTHER", 18))));
         IPeggedToken_v1(peggedToken).addMarket(otherMarket);
         vm.stopPrank();
+        address[] memory markets = IPeggedToken_v1(peggedToken).markets();
+        assertEq(markets.length, MARKET_COUNT, "the pegged token lists two markets");
+        assertEq(markets[MINTER_INDEX], minter, "this minter first");
+        assertEq(markets[OTHER_MARKET_INDEX], otherMarket, "then the other market");
 
         // free* is onlyOwnerOrRoles, so the owner is authorised without ZERO_FEE_ROLE. Guard that no setup path
         // grants the role to the owner - a grant-to-owner would hide the owner path behind the role path in tests.
@@ -475,10 +498,12 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
         vm.stopPrank();
     }
 
-    /// @dev One of the minter's entry points as a test calls it: its name, the account that calls it, and the call.
+    /// @dev An entry point that reaches the minter, as a test calls it: its name, the account that calls it, the
+    ///      contract it calls - the minter, or the pegged token for a holder's pegged redemption - and the call.
     struct EntryPoint {
         string name;
         address caller;
+        address target;
         bytes call;
     }
 
@@ -488,116 +513,141 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
     ///      by the owner to recognise an impairment, with `mintAmount` of wrapped and `redeemAmount` of pegged or
     ///      leveraged, sized to a suite's
     ///      market. The dry runs appear with an amount and with zero, because a dry run that uses nothing falls back to
-    ///      the incentive-ratio lookup; the zero-fee pegged redemption and its dry run with each leg alone and both.
+    ///      the incentive-ratio lookup; the zero-fee pegged redemption and its dry run with each leg alone and both. A
+    ///      holder's pegged redemption is the pegged token's, which redeems this minter's part at this minter.
     function _oracleReadingEntryPoints(
         address retail,
         uint256 mintAmount,
         uint256 redeemAmount
     ) internal view returns (EntryPoint[] memory points) {
         points = new EntryPoint[](37);
-        points[0] = EntryPoint("collateralRatio", retail, abi.encodeCall(IMinter_v3.collateralRatio, ()));
-        points[1] = EntryPoint("leverageRatio", retail, abi.encodeCall(IMinter_v3.leverageRatio, ()));
-        points[2] = EntryPoint("leveragedMintable", retail, abi.encodeCall(IMinter_v3.leveragedMintable, ()));
-        points[3] = EntryPoint("leveragedTokenPrice", retail, abi.encodeCall(IMinter_v3.leveragedTokenPrice, ()));
-        points[4] = EntryPoint("peggedTokenPrice", retail, abi.encodeCall(IMinter_v3.peggedTokenPrice, ()));
-        points[5] = EntryPoint("impairment", retail, abi.encodeCall(IMinter_v3.impairment, ()));
+        points[0] = EntryPoint("collateralRatio", retail, minter, abi.encodeCall(IMinter_v3.collateralRatio, ()));
+        points[1] = EntryPoint("leverageRatio", retail, minter, abi.encodeCall(IMinter_v3.leverageRatio, ()));
+        points[2] = EntryPoint("leveragedMintable", retail, minter, abi.encodeCall(IMinter_v3.leveragedMintable, ()));
+        points[3] = EntryPoint(
+            "leveragedTokenPrice",
+            retail,
+            minter,
+            abi.encodeCall(IMinter_v3.leveragedTokenPrice, ())
+        );
+        points[4] = EntryPoint("peggedTokenPrice", retail, minter, abi.encodeCall(IMinter_v3.peggedTokenPrice, ()));
+        points[5] = EntryPoint("impairment", retail, minter, abi.encodeCall(IMinter_v3.impairment, ()));
         points[6] = EntryPoint(
             "mintPeggedTokenIncentiveRatio",
             retail,
+            minter,
             abi.encodeCall(IMinter_v3.mintPeggedTokenIncentiveRatio, ())
         );
         points[7] = EntryPoint(
             "redeemPeggedTokenIncentiveRatio",
             retail,
+            minter,
             abi.encodeCall(IMinter_v3.redeemPeggedTokenIncentiveRatio, ())
         );
         points[8] = EntryPoint(
             "mintLeveragedTokenIncentiveRatio",
             retail,
+            minter,
             abi.encodeCall(IMinter_v3.mintLeveragedTokenIncentiveRatio, ())
         );
         points[9] = EntryPoint(
             "redeemLeveragedTokenIncentiveRatio",
             retail,
+            minter,
             abi.encodeCall(IMinter_v3.redeemLeveragedTokenIncentiveRatio, ())
         );
         points[10] = EntryPoint(
             "redeemPeggedForCollateralRatio",
             retail,
+            minter,
             abi.encodeCall(
                 IMinter_v3.redeemPeggedForCollateralRatio,
                 (1.5 ether, redeemAmount, redeemAmount, redeemAmount, redeemAmount)
             )
         );
-        points[11] = EntryPoint("harvestable", retail, abi.encodeCall(IMinter_v3.harvestable, ()));
+        points[11] = EntryPoint("harvestable", retail, minter, abi.encodeCall(IMinter_v3.harvestable, ()));
         points[12] = EntryPoint(
             "mintPeggedTokenDryRun",
             retail,
+            minter,
             abi.encodeWithSignature("mintPeggedTokenDryRun(uint256)", mintAmount)
         );
         points[13] = EntryPoint(
             "mintPeggedTokenDryRun(0)",
             retail,
+            minter,
             abi.encodeWithSignature("mintPeggedTokenDryRun(uint256)", 0)
         );
         points[14] = EntryPoint(
             "mintPeggedTokenDryRun(capped)",
             retail,
+            minter,
             abi.encodeWithSignature("mintPeggedTokenDryRun(uint256,uint256)", mintAmount, 0.05 ether)
         );
         points[15] = EntryPoint(
             "redeemPeggedTokenDryRun",
             retail,
+            minter,
             abi.encodeCall(IMinter_v3.redeemPeggedTokenDryRun, (redeemAmount))
         );
         points[16] = EntryPoint(
             "redeemPeggedTokenDryRun(0)",
             retail,
+            minter,
             abi.encodeCall(IMinter_v3.redeemPeggedTokenDryRun, (0))
         );
         points[17] = EntryPoint(
             "mintLeveragedTokenDryRun",
             retail,
+            minter,
             abi.encodeCall(IMinter_v3.mintLeveragedTokenDryRun, (mintAmount))
         );
         points[18] = EntryPoint(
             "mintLeveragedTokenDryRun(0)",
             retail,
+            minter,
             abi.encodeCall(IMinter_v3.mintLeveragedTokenDryRun, (0))
         );
         points[19] = EntryPoint(
             "redeemLeveragedTokenDryRun",
             retail,
+            minter,
             abi.encodeCall(IMinter_v3.redeemLeveragedTokenDryRun, (redeemAmount))
         );
         points[20] = EntryPoint(
             "redeemLeveragedTokenDryRun(0)",
             retail,
+            minter,
             abi.encodeCall(IMinter_v3.redeemLeveragedTokenDryRun, (0))
         );
         points[21] = EntryPoint(
             "freeRedeemDryRun",
             retail,
+            minter,
             abi.encodeCall(IMinter_v3.freeRedeemDryRun, (redeemAmount, redeemAmount))
         );
         points[22] = EntryPoint(
             "freeRedeemDryRun(collateral leg)",
             retail,
+            minter,
             abi.encodeCall(IMinter_v3.freeRedeemDryRun, (redeemAmount, 0))
         );
         points[23] = EntryPoint(
             "freeRedeemDryRun(leveraged leg)",
             retail,
+            minter,
             abi.encodeCall(IMinter_v3.freeRedeemDryRun, (0, redeemAmount))
         );
         points[24] = EntryPoint(
             "mintPeggedToken",
             retail,
+            minter,
             abi.encodeWithSignature("mintPeggedToken(uint256,address,uint256)", mintAmount, retail, 0)
         );
         points[25] = EntryPoint(
             "mintPeggedToken(capped)",
             retail,
+            minter,
             abi.encodeWithSignature(
                 "mintPeggedToken(uint256,address,uint256,uint256)",
                 mintAmount,
@@ -607,56 +657,71 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
             )
         );
         points[26] = EntryPoint(
-            "redeemPeggedToken",
+            "redeemForCollateral",
             retail,
-            abi.encodeCall(IMinter_v3.redeemPeggedToken, (redeemAmount, retail, 0))
+            peggedToken,
+            abi.encodeCall(IPeggedToken_v1.redeemForCollateral, (redeemAmount, retail, _minimums(0)))
         );
         points[27] = EntryPoint(
             "mintLeveragedToken",
             retail,
+            minter,
             abi.encodeCall(IMinter_v3.mintLeveragedToken, (mintAmount, retail, 0))
         );
         points[28] = EntryPoint(
             "redeemLeveragedToken",
             retail,
+            minter,
             abi.encodeCall(IMinter_v3.redeemLeveragedToken, (redeemAmount, retail, 0))
         );
         points[29] = EntryPoint(
             "freeMintPeggedToken",
             zeroFee,
+            minter,
             abi.encodeCall(IMinter_v3.freeMintPeggedToken, (mintAmount, zeroFee))
         );
         points[30] = EntryPoint(
             "freeRedeemPeggedToken",
             zeroFee,
+            minter,
             abi.encodeCall(IMinter_v3.freeRedeemPeggedToken, (redeemAmount, redeemAmount, zeroFee))
         );
         points[31] = EntryPoint(
             "freeRedeemPeggedToken(collateral leg)",
             zeroFee,
+            minter,
             abi.encodeCall(IMinter_v3.freeRedeemPeggedToken, (redeemAmount, 0, zeroFee))
         );
         points[32] = EntryPoint(
             "freeRedeemPeggedToken(leveraged leg)",
             zeroFee,
+            minter,
             abi.encodeCall(IMinter_v3.freeRedeemPeggedToken, (0, redeemAmount, zeroFee))
         );
         points[33] = EntryPoint(
             "freeMintLeveragedToken",
             zeroFee,
+            minter,
             abi.encodeCall(IMinter_v3.freeMintLeveragedToken, (mintAmount, zeroFee))
         );
         points[34] = EntryPoint(
             "freeRedeemLeveragedToken",
             zeroFee,
+            minter,
             abi.encodeCall(IMinter_v3.freeRedeemLeveragedToken, (redeemAmount, zeroFee))
         );
         points[35] = EntryPoint(
             "donateWrappedCollateral",
             donor,
+            minter,
             abi.encodeCall(IMinter_v3.donateWrappedCollateral, (mintAmount))
         );
-        points[36] = EntryPoint("recogniseImpairment", owner(), abi.encodeCall(IMinter_v3.recogniseImpairment, ()));
+        points[36] = EntryPoint(
+            "recogniseImpairment",
+            owner(),
+            minter,
+            abi.encodeCall(IMinter_v3.recogniseImpairment, ())
+        );
     }
 }
 
@@ -668,7 +733,7 @@ contract TestMinterInit is TestMinterSetUp {
 
     function setUp() public override {
         super.setUp();
-        impl = address(new Minter_v3(wrappedCollateralToken, peggedToken, leveragedToken));
+        impl = address(new Minter_v4(wrappedCollateralToken, peggedToken, leveragedToken));
     }
 
     /// Ownership initialisation names the deployer explicitly rather than taking it from msg.sender, and the
@@ -683,7 +748,7 @@ contract TestMinterInit is TestMinterSetUp {
 
         address proxy = UnsafeUpgrades.deployUUPSProxy(
             impl,
-            abi.encodeCall(Minter_v3.initialize, (deployerOwner, owner()))
+            abi.encodeCall(Minter_v4.initialize, (deployerOwner, owner()))
         );
 
         // the owner is the address passed in, not whoever made the initializing call
@@ -701,7 +766,7 @@ contract TestMinterInit is TestMinterSetUp {
     function test_config_afterInitialisation_isTwoFreeBandsSplitAtThePeg() public {
         address proxy = UnsafeUpgrades.deployUUPSProxy(
             impl,
-            abi.encodeCall(Minter_v3.initialize, (address(this), owner()))
+            abi.encodeCall(Minter_v4.initialize, (address(this), owner()))
         );
         IMinter.Config memory expected;
         expected.mintPeggedIncentiveConfig = ic(ua(100), ia(0, 0));
@@ -714,7 +779,7 @@ contract TestMinterInit is TestMinterSetUp {
     /// The implementation behind the proxies can never be initialised itself, so nobody can own it.
     function test_implementation_cannotBeInitialised() public {
         vm.expectRevert(Initializable.InvalidInitialization.selector);
-        Minter_v3(impl).initialize(address(this), owner());
+        Minter_v4(impl).initialize(address(this), owner());
     }
 
     /// Only the owner upgrades the minter: for a stranger and a holder of the zero-fee role it reverts, and the owner's
@@ -722,7 +787,7 @@ contract TestMinterInit is TestMinterSetUp {
     function test_upgrade_revertsForAnyoneButTheOwner() public {
         setUp_collateral(3 ether, 1 ether);
         IMinter.Config memory configBefore = IMinter(minter).config();
-        uint256 peggedBefore = IMinter(minter).peggedTokenBalance();
+        uint256 peggedBefore = IPeggedToken_v1(peggedToken).mintedBy(minter);
         uint256 leveragedBefore = IMinter(minter).leveragedTokenBalance();
         uint256 collateralBefore = IMinter(minter).collateralTokenBalance();
 
@@ -741,15 +806,16 @@ contract TestMinterInit is TestMinterSetUp {
         vm.stopPrank();
 
         _assertEqConfig(IMinter(minter).config(), configBefore);
-        assertEq(IMinter(minter).peggedTokenBalance(), peggedBefore, "pegged balance kept");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), peggedBefore, "pegged balance kept");
         assertEq(IMinter(minter).leveragedTokenBalance(), leveragedBefore, "leveraged balance kept");
         assertEq(IMinter(minter).collateralTokenBalance(), collateralBefore, "collateral record kept");
     }
 
-    /// The minter reports each interface it implements - its own, the token holder's, ownership, roles and ERC-165
-    /// itself - and not the id ERC-165 reserves as invalid.
+    /// The minter reports each interface it implements - its own, a pegged token market's, the token holder's,
+    /// ownership, roles and ERC-165 itself - and not the id ERC-165 reserves as invalid.
     function test_supportsInterface_reportsEachInterfaceItImplements() public view {
-        assertTrue(IERC165(minter).supportsInterface(type(IMinter_v3).interfaceId), "IMinter_v3");
+        assertTrue(IERC165(minter).supportsInterface(type(IMinter_v4).interfaceId), "IMinter_v4");
+        assertTrue(IERC165(minter).supportsInterface(type(IPeggedTokenMarket_v1).interfaceId), "IPeggedTokenMarket_v1");
         assertTrue(IERC165(minter).supportsInterface(type(ITokenHolder).interfaceId), "ITokenHolder");
         assertTrue(IERC165(minter).supportsInterface(type(IHarborOwnable).interfaceId), "IHarborOwnable");
         assertTrue(IERC165(minter).supportsInterface(type(IHarborRoles).interfaceId), "IHarborRoles");
@@ -760,13 +826,13 @@ contract TestMinterInit is TestMinterSetUp {
     /// A minter cannot be built with a zero address for any of its three tokens: the constructor refuses each.
     function test_constructor_aZeroToken_reverts() public {
         vm.expectRevert(abi.encodeWithSelector(Token.ZeroAddress.selector));
-        new Minter_v3(address(0), peggedToken, leveragedToken);
+        new Minter_v4(address(0), peggedToken, leveragedToken);
 
         vm.expectRevert(abi.encodeWithSelector(Token.ZeroAddress.selector));
-        new Minter_v3(Deployed.wstETH, address(0), leveragedToken);
+        new Minter_v4(Deployed.wstETH, address(0), leveragedToken);
 
         vm.expectRevert(abi.encodeWithSelector(Token.ZeroAddress.selector));
-        new Minter_v3(Deployed.wstETH, peggedToken, address(0));
+        new Minter_v4(Deployed.wstETH, peggedToken, address(0));
     }
 
     /// A minter calls none of its tokens when it is built, so it builds before they exist - or while they are paused -
@@ -777,17 +843,17 @@ contract TestMinterInit is TestMinterSetUp {
         address futurePegged = makeAddr("futurePegged");
         address futureLeveraged = makeAddr("futureLeveraged");
 
-        address built = address(new Minter_v3(futureWrappedCollateral, futurePegged, futureLeveraged));
+        address built = address(new Minter_v4(futureWrappedCollateral, futurePegged, futureLeveraged));
 
-        assertEq(IMinter_v3(built).WRAPPED_COLLATERAL_TOKEN(), futureWrappedCollateral, "the wrapped collateral");
-        assertEq(IMinter_v3(built).PEGGED_TOKEN(), futurePegged, "the pegged token");
-        assertEq(IMinter_v3(built).LEVERAGED_TOKEN(), futureLeveraged, "the leveraged token");
+        assertEq(IMinter_v4(built).WRAPPED_COLLATERAL_TOKEN(), futureWrappedCollateral, "the wrapped collateral");
+        assertEq(IMinter_v4(built).PEGGED_TOKEN(), futurePegged, "the pegged token");
+        assertEq(IMinter_v4(built).LEVERAGED_TOKEN(), futureLeveraged, "the leveraged token");
     }
 
     function test_initEventsImplementation() public {
         vm.expectEmit();
         emit Initializable.Initialized(type(uint64).max); // from the logic contract constructor
-        address(new Minter_v3(Deployed.wstETH, peggedToken, address(leveragedToken)));
+        address(new Minter_v4(Deployed.wstETH, peggedToken, address(leveragedToken)));
     }
 
     function test_initEvents() public {
@@ -798,13 +864,13 @@ contract TestMinterInit is TestMinterSetUp {
         vm.expectEmit();
         emit Initializable.Initialized(1); // from the proxy delegate call
 
-        UnsafeUpgrades.deployUUPSProxy(impl, abi.encodeCall(Minter_v3.initialize, (address(this), owner())));
+        UnsafeUpgrades.deployUUPSProxy(impl, abi.encodeCall(Minter_v4.initialize, (address(this), owner())));
     }
 
     function test_init() public {
         // expect a revert if initialize called twice
         vm.expectRevert(Initializable.InvalidInitialization.selector);
-        Minter_v3(minter).initialize(address(this), owner());
+        Minter_v4(minter).initialize(address(this), owner());
 
         // The deploy applied the market's config, which is how a minter gets one in production. Changing it
         // afterwards is a separate operation with its own tests - and its own production script.
@@ -848,7 +914,7 @@ contract TestMinterBasics is TestMinterSetUp {
         assertEq(IMinter(minter).priceOracle(), address(priceOracle));
         assertEq(IMinter(minter).feeReceiver(), feeReceiver);
         assertEq(IMinter(minter).reservePool(), reservePool);
-        assertEq(IMinter(minter).peggedTokenBalance(), 0);
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0);
         assertEq(IMinter(minter).leveragedTokenBalance(), 0);
         assertEq(IMinter(minter).collateralTokenBalance(), 0);
         assertEq(IMinter(minter).collateralRatio(), 1 ether);
@@ -866,19 +932,20 @@ contract TestMinterBasics is TestMinterSetUp {
         IMinter(minter).updateConfig(config);
         vm.stopPrank();
 
-        assertEq(IMinter(minter).peggedTokenBalance(), 0, "no pegged");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "no pegged");
         assertEq(IMinter(minter).leveragedTokenBalance(), 0, "no leveraged");
 
         // make sure we have it all
         deal(wrappedCollateralToken, address(this), 10 ether);
-        deal(peggedToken, address(this), 10 ether);
         deal(leveragedToken, address(this), 10 ether);
-        IERC20(peggedToken).approve(minter, type(uint256).max);
         IERC20(leveragedToken).approve(minter, type(uint256).max);
         IERC20(wrappedCollateralToken).approve(minter, type(uint256).max);
 
-        vm.expectRevert(abi.encodeWithSelector(IMinter.NoRedeemableTokens.selector, peggedToken));
-        IMinter(minter).redeemPeggedToken(1 ether, user, 0);
+        // no market has minted, so the caller holds no pegged token to hand the pegged token
+        vm.expectRevert(
+            abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector, address(this), 0, 1 ether)
+        );
+        IPeggedToken_v1(peggedToken).redeemForCollateral(1 ether, user, _minimums(0));
 
         vm.expectRevert(abi.encodeWithSelector(IMinter.NoRedeemableTokens.selector, leveragedToken));
         IMinter(minter).redeemLeveragedToken(1 ether, user, 0);
@@ -918,7 +985,7 @@ contract TestMinterBasics is TestMinterSetUp {
         assertEq(rate, 1 ether, "precondition: a wei of wrapped is a wei of collateral");
         uint256 midPrice = (minPrice + maxPrice + 1) / 2;
         uint256 backing = IMinter(minter).collateralTokenBalance();
-        uint256 pegged = IMinter(minter).peggedTokenBalance();
+        uint256 pegged = IPeggedToken_v1(peggedToken).mintedBy(minter);
         uint256 lift = Math.mulDiv(minimum, pegged, midPrice, Math.Rounding.Ceil) - backing;
         deal(wrappedCollateralToken, zeroFee, lift);
         bytes memory wouldLeave = abi.encodeWithSelector(
@@ -936,7 +1003,7 @@ contract TestMinterBasics is TestMinterSetUp {
         assertEq(
             minted,
             Math.mulDiv(IMinter(minter).collateralTokenBalance(), maxPrice, 1 ether) -
-                IMinter(minter).peggedTokenBalance(),
+                IPeggedToken_v1(peggedToken).mintedBy(minter),
             "the first leveraged tokens hold the whole residual after the deposit"
         );
         assertEq(IMinter(minter).collateralRatio(), minimum, "the market is left exactly at the min CR");
@@ -961,7 +1028,6 @@ contract TestMinterBasics is TestMinterSetUp {
             IERC20(address(Deployed.wstETH)).balanceOf(minter),
             "collaterals balance after freeMint"
         );
-        IERC20(peggedToken).approve(minter, type(uint256).max);
         IERC20(leveragedToken).approve(minter, type(uint256).max);
         IERC20(wrappedCollateralToken).approve(minter, type(uint256).max);
         deal(wrappedCollateralToken, reservePool, 1 ether);
@@ -986,7 +1052,7 @@ contract TestMinterBasics is TestMinterSetUp {
         // The zero-fee pegged mint is not judged: below the peg it mints at the depressed pegged price - each
         // collateral token buying the pegged that one already backs - so the price a pegged token redeems at is
         // unchanged.
-        uint256 peggedBefore = IMinter(minter).peggedTokenBalance();
+        uint256 peggedBefore = IPeggedToken_v1(peggedToken).mintedBy(minter);
         deal(wrappedCollateralToken, zeroFee, 2 ether);
         vm.startPrank(zeroFee);
         IERC20(wrappedCollateralToken).approve(minter, 2 ether);
@@ -1015,11 +1081,14 @@ contract TestMinterBasics is TestMinterSetUp {
         setUp_collateral(1 ether, 1 ether, address(this));
         (uint256 rawPrice, , uint256 rawRate, ) = IWrappedPriceOracle(priceOracle).latestAnswer();
         uint256 startPeggedOrLeveraged = (rawRate * rawPrice) / 1 ether;
-        assertEq(IMinter(minter).peggedTokenBalance(), startPeggedOrLeveraged, "setup_collateral works - pegged");
+        assertEq(
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
+            startPeggedOrLeveraged,
+            "setup_collateral works - pegged"
+        );
         assertEq(IMinter(minter).leveragedTokenBalance(), startPeggedOrLeveraged, "setup_collateral works - leveraged");
         assertEq(IMinter(minter).collateralTokenBalance(), 2 ether, "setup_collateral works - leveraged");
 
-        IERC20(peggedToken).approve(minter, type(uint256).max);
         IERC20(leveragedToken).approve(minter, type(uint256).max);
         IERC20(wrappedCollateralToken).approve(minter, type(uint256).max);
         deal(wrappedCollateralToken, reservePool, 1 ether);
@@ -1059,7 +1128,11 @@ contract TestMinterBasics is TestMinterSetUp {
         // --------------------------------------------------------------------------
         assertEq(fee, (1 ether * 5) / 1000);
         assertEq(IERC20(wrappedCollateralToken).balanceOf(feeReceiver), (1 ether * 5) / 1000);
-        assertEq(IMinter(minter).peggedTokenBalance(), price + (price * 995) / 1000, "correct amount minted, 2");
+        assertEq(
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
+            price + (price * 995) / 1000,
+            "correct amount minted, 2"
+        );
         assertEq(minted, peggedMinted, "amount minted is the same as predicted");
         assertEq(IERC20(wrappedCollateralToken).balanceOf(address(this)), startCollateral - 1 ether);
 
@@ -1075,7 +1148,9 @@ contract TestMinterBasics is TestMinterSetUp {
         assertEq(peggedRedeemed, price, "dryRun peggedRedeemed");
 
         assertEq(IERC20(wrappedCollateralToken).balanceOf(reservePool), 1 ether);
-        uint256 returned = IMinter(minter).redeemPeggedToken(price, address(this), 0);
+        uint256 returned = IPeggedToken_v1(peggedToken).redeemForCollateral(price, address(this), _minimums(0))[
+            MINTER_INDEX
+        ];
         // --------------------------------------------------------------------------
         assertEq(peggedRedeemed, price, "Pegged redeemed");
         assertEq(
@@ -1084,7 +1159,11 @@ contract TestMinterBasics is TestMinterSetUp {
             "feeOrSubsidy"
         );
         assertEq(IERC20(wrappedCollateralToken).balanceOf(feeReceiver), (1 ether * 5) / 1000, "feeReceiver as before");
-        assertEq(IMinter(minter).peggedTokenBalance(), (price * 995) / 1000, "pegged balance as before - redeemed");
+        assertEq(
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
+            (price * 995) / 1000,
+            "pegged balance as before - redeemed"
+        );
         assertEq(returned, collateralReturned, "amount returned is the same as predicted");
         assertEq(
             IERC20(wrappedCollateralToken).balanceOf(address(this)),
@@ -1103,7 +1182,7 @@ contract TestMinterBasics is TestMinterSetUp {
         assertEq(IMinter(minter).leverageRatio(), type(uint256).max, "initial leverage ratio");
         assertEq(IMinter(minter).peggedTokenPrice(), 1 ether, "initial pegged token price");
         assertEq(IMinter(minter).leveragedTokenPrice(), 1 ether, "initial leveraged token price");
-        assertEq(IMinter(minter).peggedTokenBalance(), 0, "initial pegged token balance");
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "initial pegged token balance");
         assertEq(IMinter(minter).leveragedTokenBalance(), 0, "initial leveraged token balance");
         assertEq(IMinter(minter).collateralTokenBalance(), 0, "initial collateral token balance");
 
@@ -1114,7 +1193,7 @@ contract TestMinterBasics is TestMinterSetUp {
         assertEq(IMinter(minter).leverageRatio(), type(uint256).max, "post pegged mint leverage ratio");
         assertEq(IMinter(minter).peggedTokenPrice(), 1 ether, "post pegged mint pegged token price");
         assertEq(IMinter(minter).leveragedTokenPrice(), 1 ether, "post pegged mint leveraged token price");
-        assertEq(IMinter(minter).peggedTokenBalance(), peggedMinted, "post pegged mint pegged token balance"); // minted some pegged
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), peggedMinted, "post pegged mint pegged token balance"); // minted some pegged
         assertEq(IMinter(minter).leveragedTokenBalance(), 0, "post pegged mint leveraged token balance");
         assertEq(IMinter(minter).collateralTokenBalance(), 10 ether, "post pegged mint collateral token balance"); // updated collateral balance
 
@@ -1124,7 +1203,11 @@ contract TestMinterBasics is TestMinterSetUp {
         assertEq(IMinter(minter).leverageRatio(), 2 ether, "post leveraged mint leverage ratio"); // highest value
         assertEq(IMinter(minter).peggedTokenPrice(), 1 ether, "post leveraged mint pegged token price");
         assertEq(IMinter(minter).leveragedTokenPrice(), 1 ether, "post leveraged mint leveraged token price");
-        assertEq(IMinter(minter).peggedTokenBalance(), peggedMinted, "post leveraged mint pegged token balance"); // minted some pegged
+        assertEq(
+            IPeggedToken_v1(peggedToken).mintedBy(minter),
+            peggedMinted,
+            "post leveraged mint pegged token balance"
+        ); // minted some pegged
         assertEq(
             IMinter(minter).leveragedTokenBalance(),
             leveragedMinted,

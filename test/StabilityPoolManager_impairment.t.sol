@@ -8,6 +8,7 @@ import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IStabilityPool_v3} from "@harbor/interfaces/IStabilityPool_v3.sol";
 import {IStabilityPoolManager_v2} from "@harbor/interfaces/IStabilityPoolManager_v2.sol";
 
@@ -29,7 +30,7 @@ contract StabilityPoolManagerImpairmentTest is TestStabilityPoolManagerSetUp_reb
         setUp_collateral(100 ether, 25 ether, user);
 
         // a third of the pegged supply in each pool
-        uint256 supply = IMinter(minter).peggedTokenBalance();
+        uint256 supply = IPeggedToken_v1(peggedToken).mintedBy(minter);
         vm.startPrank(user);
         IERC20(peggedToken).approve(stabilityPoolCollateral, type(uint256).max);
         IERC20(peggedToken).approve(stabilityPoolLeveraged, type(uint256).max);
@@ -54,7 +55,7 @@ contract StabilityPoolManagerImpairmentTest is TestStabilityPoolManagerSetUp_reb
     function _owedForAllItCanGive(address pool) private view returns (uint256 wrapped, uint256 unconverted) {
         uint256 gives = IERC20(pool).totalSupply() - IStabilityPool_v3(pool).MIN_TOTAL_ASSET_SUPPLY();
         uint256 backing = IMinter(minter).collateralTokenBalance();
-        uint256 supply = IMinter(minter).peggedTokenBalance();
+        uint256 supply = IPeggedToken_v1(peggedToken).mintedBy(minter);
         wrapped = Math.mulDiv(gives * backing, 1 ether, supply * _rate());
         unconverted = Math.mulDiv(gives, backing, supply);
     }
@@ -175,7 +176,7 @@ contract StabilityPoolManagerImpairmentTest is TestStabilityPoolManagerSetUp_reb
         (uint256 recorded, uint256 held) = IMinter_v3(minter).impairment();
         assertEq(recorded, 0, "precondition: the minter has no backing on record");
         assertEq(held, 0, "precondition: and none in hand, so it is not halted");
-        assertGt(IMinter(minter).peggedTokenBalance(), 0, "precondition: its pegged is still outstanding");
+        assertGt(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "precondition: its pegged is still outstanding");
         assertGt(
             IStabilityPool_v3(stabilityPoolCollateral).maxAssetLoss(),
             0,

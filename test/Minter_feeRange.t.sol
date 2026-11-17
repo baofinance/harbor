@@ -10,6 +10,7 @@ import {SignedMath} from "@openzeppelin/contracts/utils/math/SignedMath.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 
@@ -25,14 +26,12 @@ abstract contract TestMinterFeeRangeSetUp is TestMinterSetUp {
         (price, , rate, ) = IWrappedPriceOracle(priceOracle).latestAnswer();
         deal(address(wrappedCollateralToken), address(this), 1_000_000_000_000 ether);
         IERC20(wrappedCollateralToken).approve(minter, type(uint256).max);
-        IERC20(peggedToken).approve(minter, type(uint256).max);
         IERC20(leveragedToken).approve(minter, type(uint256).max);
 
         user = makeAddr("user");
         deal(address(wrappedCollateralToken), user, 1e70);
         vm.startPrank(user);
         IERC20(wrappedCollateralToken).approve(minter, type(uint256).max);
-        IERC20(peggedToken).approve(minter, type(uint256).max);
         IERC20(leveragedToken).approve(minter, type(uint256).max);
         vm.stopPrank();
     }
@@ -104,13 +103,14 @@ abstract contract TestMinterFeeRange is TestMinterFeeRangeSetUp {
         setUp_collateral(p, l, user);
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(measurePrice, measureRate);
         // At dust `w` the redeem floors cleanly: the input rounds to zero (`ZeroInputBalance`) or the returned
-        // collateral rounds to zero (`ReturnZeroAmount`) - a clean revert, not a silent error, so tolerate ONLY those
-        // two. Every other revert, and every accuracy assertion inside `_redeemPegged`, still surfaces (re-raised).
+        // collateral rounds to zero, and the pegged token refuses a redemption no market pays for
+        // (`RedemptionPaysNothing`) - a clean revert, not a silent error, so tolerate ONLY those two. Every other
+        // revert, and every accuracy assertion inside `_redeemPegged`, still surfaces (re-raised).
         try this.redeemPeggedProbe(w) {
             // redeemed and asserted accurately
         } catch (bytes memory err) {
             bytes4 sel = bytes4(err);
-            if (sel != IMinter.ZeroInputBalance.selector && sel != IMinter.ReturnZeroAmount.selector) {
+            if (sel != IMinter.ZeroInputBalance.selector && sel != IPeggedToken_v1.RedemptionPaysNothing.selector) {
                 assembly {
                     revert(add(err, 0x20), mload(err))
                 }
@@ -286,7 +286,7 @@ abstract contract TestMinterFeeRange is TestMinterFeeRangeSetUp {
                     if (C.targetCR >= bandUpper) C.targetCR = bandUpper - 1;
 
                     C.underlyingCurrent = IMinter(minter).collateralTokenBalance();
-                    C.peggedSupply = IMinter(minter).peggedTokenBalance();
+                    C.peggedSupply = IPeggedToken_v1(peggedToken).mintedBy(minter);
                     C.underlyingTarget = Math.mulDiv(C.targetCR, C.peggedSupply, C.price);
 
                     if (C.underlyingTarget > C.underlyingCurrent && C.rate != 0) {
@@ -325,7 +325,7 @@ abstract contract TestMinterFeeRange is TestMinterFeeRangeSetUp {
                 uint256 preLevSupply = IERC20(leveragedToken).totalSupply();
 
                 C.underlyingCurrent = IMinter(minter).collateralTokenBalance();
-                C.peggedSupply = IMinter(minter).peggedTokenBalance();
+                C.peggedSupply = IPeggedToken_v1(peggedToken).mintedBy(minter);
                 C.underlyingTarget = Math.mulDiv(C.targetCR, C.peggedSupply, C.price);
 
                 if (C.underlyingTarget <= C.underlyingCurrent) continue;
@@ -384,7 +384,7 @@ abstract contract TestMinterFeeRange is TestMinterFeeRangeSetUp {
         m.userLeveraged = IERC20(leveragedToken).balanceOf(user);
         m.userWrapped = IERC20(wrappedCollateralToken).balanceOf(user);
 
-        m.minterPegged = IMinter(minter).peggedTokenBalance();
+        m.minterPegged = IPeggedToken_v1(peggedToken).mintedBy(minter);
         m.minterLeveraged = IERC20(leveragedToken).totalSupply();
         m.minterWrapped = IERC20(wrappedCollateralToken).balanceOf(minter);
         m.minterUnderlying = IMinter(minter).collateralTokenBalance();
@@ -676,7 +676,7 @@ contract TestMinterFixedFeeRange_ is TestMinterFeeRange {
         // get the equivalent amount of pegged
         uint256 pegged = Math.min(
             mulDivNearest(wrapped, p * r, pre.peggedPrice * 1e18),
-            IMinter(minter).peggedTokenBalance()
+            IPeggedToken_v1(peggedToken).mintedBy(minter)
         );
         // The flat expectation covers a redemption that ends below the schedule's flat bound, judged by this test's own
         // arithmetic: the record less the collateral the pegged is worth, against the pegged left. Redeemed at par, x
@@ -733,7 +733,9 @@ contract TestMinterFixedFeeRange_ is TestMinterFeeRange {
             pre.incentiveMeasure = pre.incentiveMeasure + dryRunFee - dryRunSubsidy;
         }
         vm.startPrank(user);
-        uint256 wrappedReturned = IMinter(minter).redeemPeggedToken(pegged, user, 0);
+        uint256 wrappedReturned = IPeggedToken_v1(peggedToken).redeemForCollateral(pegged, user, _minimums(0))[
+            MINTER_INDEX
+        ];
         vm.stopPrank();
         // -------------------------------------------------------------------------
         Measures memory post = _measure();
@@ -853,7 +855,7 @@ contract TestMinterFixedFeeRange_ is TestMinterFeeRange {
             uint256 flatBound = _flatBelow(config.mintLeveragedIncentiveConfig);
             if (flatBound != type(uint256).max) {
                 int256 incentiveRatio = initial(config.mintLeveragedIncentiveConfig.incentiveRatios);
-                uint256 room = Math.mulDiv(flatBound, IMinter(minter).peggedTokenBalance(), p) -
+                uint256 room = Math.mulDiv(flatBound, IPeggedToken_v1(peggedToken).mintedBy(minter), p) -
                     IMinter(minter).collateralTokenBalance();
                 uint256 mostOffer = Math.mulDiv(
                     Math.mulDiv(room, 1 ether, r),
@@ -882,7 +884,7 @@ contract TestMinterFixedFeeRange_ is TestMinterFeeRange {
                 uint256 collateralAfter = IMinter(minter).collateralTokenBalance() +
                     ((wrapped - fee + subsidy) * r) / 1e18;
                 assertLt(
-                    Math.mulDiv(collateralAfter, p, IMinter(minter).peggedTokenBalance()),
+                    Math.mulDiv(collateralAfter, p, IPeggedToken_v1(peggedToken).mintedBy(minter)),
                     flatBound,
                     "precondition: the mint ends below the schedule's flat bound"
                 );
@@ -1010,7 +1012,7 @@ contract TestMinterFixedFeeRange_ is TestMinterFeeRange {
         }
 
         uint256 collateralValueE36 = IMinter(minter).collateralTokenBalance() * p;
-        uint256 peggedValueE36 = IMinter(minter).peggedTokenBalance() * IMinter(minter).peggedTokenPrice();
+        uint256 peggedValueE36 = IPeggedToken_v1(peggedToken).mintedBy(minter) * IMinter(minter).peggedTokenPrice();
 
         return Math.mulDiv(collateralValueE36 - peggedValueE36, 1e18, leveragedTokenBalance);
     }
@@ -1567,7 +1569,7 @@ abstract contract TestMinterIntegralFees is TestMinterFeeRange {
         (, uint256 p, , uint256 r) = IWrappedPriceOracle(priceOracle).latestAnswer();
 
         uint256 wrappedReturnedSteps = 0;
-        uint256 pegged = Math.min((wrapped * p * r) / 1e36, IMinter(minter).peggedTokenBalance());
+        uint256 pegged = Math.min((wrapped * p * r) / 1e36, IPeggedToken_v1(peggedToken).mintedBy(minter));
 
         if (subsidyLimitRatio > 0) {
             // adjust wrapped for limited pegged
@@ -1600,7 +1602,9 @@ abstract contract TestMinterIntegralFees is TestMinterFeeRange {
                     sumpart += part;
 
                     vm.startPrank(user);
-                    wrappedReturnedSteps += IMinter(minter).redeemPeggedToken(part, user, 0);
+                    wrappedReturnedSteps += IPeggedToken_v1(peggedToken).redeemForCollateral(part, user, _minimums(0))[
+                        MINTER_INDEX
+                    ];
                     vm.stopPrank();
                     // -----------------------------------------------------------------
                 }
@@ -1612,7 +1616,9 @@ abstract contract TestMinterIntegralFees is TestMinterFeeRange {
         Measures memory pre = _measure();
 
         vm.startPrank(user);
-        uint256 wrappedReturned = IMinter(minter).redeemPeggedToken(pegged, user, 0);
+        uint256 wrappedReturned = IPeggedToken_v1(peggedToken).redeemForCollateral(pegged, user, _minimums(0))[
+            MINTER_INDEX
+        ];
         vm.stopPrank();
         // -------------------------------------------------------------------------
 
@@ -1792,7 +1798,7 @@ abstract contract TestMinterIntegralFees is TestMinterFeeRange {
             Math.mulDiv(
                 (IMinter(minter).collateralTokenBalance() - record) * p,
                 supply,
-                record * p - IMinter(minter).peggedTokenBalance() * 1 ether
+                record * p - IPeggedToken_v1(peggedToken).mintedBy(minter) * 1 ether
             ),
             "ml integral step minted at the residual's price"
         );

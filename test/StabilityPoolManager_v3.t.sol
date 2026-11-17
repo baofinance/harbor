@@ -6,6 +6,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {DeploymentTypes} from "@bao-script/deployment/DeploymentTypes.sol";
 
 import {IMinter_v4} from "@harbor/interfaces/IMinter_v4.sol";
+import {IMultipleRewardAccumulator_v3} from "@harbor/interfaces/IMultipleRewardAccumulator_v3.sol";
 import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IStabilityPoolManager_v2} from "@harbor/interfaces/IStabilityPoolManager_v2.sol";
 import {IStabilityPool_v3} from "@harbor/interfaces/IStabilityPool_v3.sol";
@@ -135,5 +136,49 @@ contract TestStabilityPoolManagerV3 is TestStabilityPoolManagerSetUp_rebalanceTh
         assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "the Minter's whole count is taken");
         assertEq(inThePoolsBefore - _peggedInThePools(), count, "the pools give up exactly that count");
         assertEq(IMinter_v4(minter).collateralTokenBalance(), 0, "and are paid the whole backing");
+    }
+
+    /// Below the peg, a pool that can give more than the Minter minted, and is held by its `maxLiquidationReward`, is
+    /// sized at what that reward pays for out of the Minter's count. So its shortfall slides to the other pool, and the
+    /// rebalance still takes the whole count.
+    function test_rebalance_aPoolHeldByItsMaxLiquidationReward_passesItsShortfallWithinTheTokensCount() public {
+        uint256 count = IPeggedToken_v1(peggedToken).mintedBy(minter);
+        assertEq(count, 200_000 ether, "fixture: 200,000 pegged tokens minted");
+        _mintPegged(user, 2 * count);
+        _deposit(stabilityPoolCollateral, count);
+        _deposit(stabilityPoolLeveraged, 2 * count);
+        // 125 x 1440 / 200,000
+        MockWrappedPriceOracle(priceOracle).setLatestAnswer(1440 ether, 1 ether);
+        assertEq(IMinter_v4(minter).collateralRatio(), 0.9 ether, "fixture: a ratio of 0.9, below the peg");
+        assertGt(
+            IStabilityPool_v3(stabilityPoolLeveraged).maxAssetLoss(),
+            count,
+            "fixture: the leveraged pool can give more than the Minter minted"
+        );
+        // The whole count redeems for the whole backing, so a fifth of the backing pays for a fifth of the count.
+        // slither-disable-next-line unused-return no pegged is converted, so no leveraged is minted
+        (uint256 forTheCount, ) = IMinter_v4(minter).freeRedeemDryRun(count, 0);
+        assertEq(forTheCount, 125 ether, "fixture: the whole count redeems for the whole backing");
+        vm.mockCall(
+            stabilityPoolLeveraged,
+            abi.encodeWithSelector(IMultipleRewardAccumulator_v3.maxLiquidationReward.selector),
+            abi.encode(forTheCount / 5)
+        );
+        uint256 collateralPoolBefore = IERC20(peggedToken).balanceOf(stabilityPoolCollateral);
+        uint256 leveragedPoolBefore = IERC20(peggedToken).balanceOf(stabilityPoolLeveraged);
+
+        IStabilityPoolManager_v2(stabilityPoolManager).rebalance(bountyReceiver, 0);
+
+        assertEq(
+            leveragedPoolBefore - IERC20(peggedToken).balanceOf(stabilityPoolLeveraged),
+            count / 5,
+            "the leveraged pool gives what its maxLiquidationReward pays for"
+        );
+        assertEq(
+            collateralPoolBefore - IERC20(peggedToken).balanceOf(stabilityPoolCollateral),
+            count - count / 5,
+            "the collateral pool gives the rest"
+        );
+        assertEq(IPeggedToken_v1(peggedToken).mintedBy(minter), 0, "the Minter's whole count is taken");
     }
 }

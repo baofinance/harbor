@@ -3,6 +3,8 @@ pragma solidity >=0.8.28 <0.9.0;
 
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 
+import {IMinter} from "@harbor/interfaces/IMinter.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {ConfigTokenNames} from "@harbor-script/config/ConfigTokenNames.sol";
 
 /// @notice The questions a measurement asks of a market, answered in the DIALECT of the versions actually
@@ -32,10 +34,14 @@ abstract contract MarketReader {
     function poolName(address pool, bool isCollateralPool) public view virtual returns (string memory);
 
     function poolSymbol(address pool, bool isCollateralPool) public view virtual returns (string memory);
+
+    /// @dev The pegged tokens `minter` has minted, less those burned through it: the count its collateral ratio and its
+    /// pegged price are measured against. Kept by the minter in one lineage, and by the pegged token in another.
+    function mintedCount(address minter) public view virtual returns (uint256);
 }
 
-/// @notice The lineage DEPLOYED today: `Minter_v2` beside `StabilityPool_v2`, a pool from before v3's `name()` and
-/// `symbol()`.
+/// @notice The lineage deployed before the v3 upgrade: `Minter_v2` beside `StabilityPool_v2`, a pool from before v3's
+/// `name()` and `symbol()`.
 contract MarketReaderV2Lineage is MarketReader {
     /// @dev The market's configuration, which is where this lineage's pool names have to come from. Set once
     /// at construction: what this reader IS, not something it is told later.
@@ -59,9 +65,15 @@ contract MarketReaderV2Lineage is MarketReader {
     function poolSymbol(address, bool isCollateralPool) public view override returns (string memory) {
         return isCollateralPool ? _NAMES.stabilityPoolCollateralSymbol() : _NAMES.stabilityPoolLeveragedSymbol();
     }
+
+    /// @dev The minter's own: `Minter_v2` keeps the count.
+    function mintedCount(address minter) public view override returns (uint256) {
+        return IMinter(minter).peggedTokenBalance();
+    }
 }
 
-/// @notice The lineage in THIS TREE: `Minter_v3` (or a candidate derived from it) beside `StabilityPool_v3`.
+/// @notice The lineage the v3 upgrade deployed: `Minter_v3` (or a candidate derived from it) beside `StabilityPool_v3`,
+/// on a pegged token that keeps no count of its markets.
 contract MarketReaderV3Lineage is MarketReader {
     function lineage() public pure override returns (string memory) {
         return "v3";
@@ -73,5 +85,31 @@ contract MarketReaderV3Lineage is MarketReader {
 
     function poolSymbol(address pool, bool) public view override returns (string memory) {
         return IERC20Metadata(pool).symbol();
+    }
+
+    /// @dev The minter's own: `Minter_v3` keeps the count.
+    function mintedCount(address minter) public view override returns (uint256) {
+        return IMinter(minter).peggedTokenBalance();
+    }
+}
+
+/// @notice The lineage in THIS TREE: `Minter_v4` beside `StabilityPool_v3`, on `PeggedToken_v1`, which keeps each
+/// market's count.
+contract MarketReaderV4Lineage is MarketReader {
+    function lineage() public pure override returns (string memory) {
+        return "v4";
+    }
+
+    function poolName(address pool, bool) public view override returns (string memory) {
+        return IERC20Metadata(pool).name();
+    }
+
+    function poolSymbol(address pool, bool) public view override returns (string memory) {
+        return IERC20Metadata(pool).symbol();
+    }
+
+    /// @dev The pegged token's: `Minter_v4` keeps no count of its own.
+    function mintedCount(address minter) public view override returns (uint256) {
+        return IPeggedToken_v1(IMinter(minter).PEGGED_TOKEN()).mintedBy(minter);
     }
 }

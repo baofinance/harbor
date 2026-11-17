@@ -8,6 +8,7 @@ import "@openzeppelin/contracts/utils/math/SignedMath.sol";
 import {IHarborRoles} from "@bao/interfaces/IHarborRoles.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {GraphRefinement} from "@bao-test/GraphRefinement.t.sol";
 import {TestStabilityPool2SetUp} from "@harbor-test/TestStabilityPool2SetUp.sol";
@@ -98,7 +99,7 @@ abstract contract TestCollateralRatioRangeSetUp is GraphRefinement, TestStabilit
         holdings.reservePoolCollateral = IERC20(wrappedCollateralToken).balanceOf(reservePool);
         holdings.minterCollateral = IERC20(wrappedCollateralToken).balanceOf(minter);
         holdings.minterUnderlyingCollateral = IMinter(minter).collateralTokenBalance();
-        holdings.minterPegged = IMinter(minter).peggedTokenBalance();
+        holdings.minterPegged = IPeggedToken_v1(peggedToken).mintedBy(minter);
         holdings.thisCollateral = IERC20(wrappedCollateralToken).balanceOf(address(this));
         holdings.thisPegged = IERC20(peggedToken).balanceOf(address(this));
         holdings.thisLeveraged = IERC20(leveragedToken).balanceOf(address(this));
@@ -322,7 +323,7 @@ contract TestCollateralRatioRangeTransfersNoReserve is TestCollateralRatioRangeS
         ).redeemPeggedTokenDryRun(1000 ether);
         snap = vm.snapshotState();
         beforeHolding = readHoldings();
-        IMinter(minter).redeemPeggedToken(1000 ether, address(this), 0);
+        IPeggedToken_v1(peggedToken).redeemForCollateral(1000 ether, address(this), _minimums(0));
         afterHolding = readHoldings();
         deltas = DeltaHoldings(
             int256(data.fee),
@@ -683,7 +684,7 @@ contract TestCollateralRatioRangeIntegralNoReserve is TestCollateralRatioRangeSe
                 IMinter(minter).mintPeggedToken(multiple * COLLATERAL_PER_TRADE, address(this), 0);
             }
         } else if (action == Action.RedeemPegged) {
-            IMinter(minter).redeemPeggedToken(multiple * PEGGED_PER_TRADE, address(this), 0);
+            IPeggedToken_v1(peggedToken).redeemForCollateral(multiple * PEGGED_PER_TRADE, address(this), _minimums(0));
         } else if (action == Action.MintLeveraged) {
             // below the leverage cap's collateral-ratio floor the market sells no leverage, so there is nothing to compare
             if (collateralRatio >= IMinter_v3(minter).MINIMUM_COLLATERAL_RATIO()) {
@@ -717,7 +718,7 @@ contract TestCollateralRatioRangeIntegralNoReserve is TestCollateralRatioRangeSe
             // a market whose residual is gone prices its leveraged at nothing, and sells none
             point.peggedPerCollateralWei = Math.ceilDiv(price, point.peggedPrice);
             point.leveragedPerCollateralWei = leveragedPrice == 0 ? 0 : Math.ceilDiv(price, leveragedPrice);
-            point.peggedSupply = IMinter(minter).peggedTokenBalance();
+            point.peggedSupply = IPeggedToken_v1(peggedToken).mintedBy(minter);
             point.leveragedSupply = IERC20(leveragedToken).totalSupply();
         }
 
@@ -802,7 +803,7 @@ contract TestCollateralRatioRangeRoutesNoReserve is TestCollateralRatioRangeInte
             // the target or a wei below it - wherever the backing in collateral wei is no more than the pegged supply.
             assertLe(
                 IMinter(minter).collateralTokenBalance(),
-                IMinter(minter).peggedTokenBalance(),
+                IPeggedToken_v1(peggedToken).mintedBy(minter),
                 string.concat(
                     context,
                     ": the collateral ratio's bound is derived for a backing below the pegged supply"
