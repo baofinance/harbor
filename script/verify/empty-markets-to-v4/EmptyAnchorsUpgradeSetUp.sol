@@ -45,8 +45,8 @@ contract EmptyAnchorUpgradeRun is UpgradeMarketToV4 {
 /// @title EmptyAnchorsUpgradeSetUp
 /// @notice The ten markets not live - GOLD's and SILVER's, emptied first, and MCAP's and USD's, which never opened -
 ///         upgraded to release 1.4 by the upgrade's own builder, on a fork of mainnet at the chain's head, for the
-///         campaign's tests to check. GOLD's emptying runs once its wallet's leveraged token is with the multisig, the
-///         state both ways of settling that holding reach.
+///         campaign's tests to check. GOLD's emptying takes its wallet's leveraged token against a refund, as its batch
+///         does.
 abstract contract EmptyAnchorsUpgradeSetUp is BaoTest {
     /// @dev What a genesis depositor puts in, and what a retail user trades with, in dollars of wrapped collateral.
     uint256 internal constant DOLLARS_IN_GENESIS = 100_000;
