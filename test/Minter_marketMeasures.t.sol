@@ -18,7 +18,7 @@ contract TestMinterMarketMeasures is TestMinterSetUp {
     function setUpConfig() internal virtual override {
         setUp_config(
             ic(ua(100, 110, 120, 130, 140), ia(10, 20, 30, 40, 50, 60)), // mint pegged
-            ic(ua(100, 110, 120, 130, 140), ia(-15, -25, -35, -45, -55, 65)), // redeem pegged
+            ic(ua(100, 110, 120, 130, 140), ia(15, -25, -35, -45, -55, 65)), // redeem pegged
             ic(ua(100, 110, 120, 130, 140), ia(-12, -22, -32, -42, -52, 62)), // mint leveraged
             ic(ua(100, 110, 120, 130, 140), ia(14, 24, 34, 44, 54, 64)) // redeem leveraged
         );

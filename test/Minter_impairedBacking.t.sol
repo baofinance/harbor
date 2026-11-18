@@ -583,7 +583,7 @@ contract MinterImpairedBackingTest is TestMinterSetUp {
 
         assertEq(IMinter(minter).mintPeggedTokenIncentiveRatio(), 1 ether, "pegged minting disallowed");
         assertEq(IMinter(minter).redeemLeveragedTokenIncentiveRatio(), 1 ether, "leveraged redemption disallowed");
-        assertEq(IMinter(minter).redeemPeggedTokenIncentiveRatio(), -7.5e15, "pegged redemption subsidised");
+        assertEq(IMinter(minter).redeemPeggedTokenIncentiveRatio(), 0, "pegged redemption free below the peg");
         assertEq(IMinter(minter).mintLeveragedTokenIncentiveRatio(), -5e15, "leveraged minting subsidised");
     }
 
@@ -694,7 +694,7 @@ contract MinterImpairedBackingTest is TestMinterSetUp {
     /// With both edges of the wrap rate at zero no amount of wrapped collateral pays a collateral amount, so a pegged
     /// redemption returns nothing for the pegged it burns. Its dry run reports the pegged redeemed and nothing
     /// returned, charged or subsidised: before the loss is recognised, in a band that charges a fee, and after, in the
-    /// band below the peg that pays a subsidy from a funded reserve.
+    /// band below the peg, which pays nothing, though the reserve is funded.
     function test_atAZeroRate_thePeggedRedeemDryRunReportsNothingReturned() public {
         (uint256 peggedTokens, ) = setUp_collateral(100 ether, 40 ether);
         deal(wrappedCollateralToken, reservePool, 1 ether);
@@ -710,7 +710,7 @@ contract MinterImpairedBackingTest is TestMinterSetUp {
 
         _recogniseImpairment();
         (ratio, fee, subsidy, redeemed, returned, , ) = IMinter_v3(minter).redeemPeggedTokenDryRun(peggedTokens / 10);
-        assertLt(ratio, 0, "precondition: recognised, the market is in a band that pays a subsidy");
+        assertEq(ratio, 0, "precondition: recognized, the market is below the peg, in the band that pays nothing");
         assertEq(returned, 0, "recognised: nothing is returned");
         assertEq(redeemed, peggedTokens / 10, "after recognition: the pegged is reported redeemed");
         assertEq(fee, 0, "recognised: no fee is charged");

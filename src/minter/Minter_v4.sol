@@ -26,7 +26,7 @@ import {IBurnableFrom} from "@bao/interfaces/IBurnableFrom.sol";
 import {IReservePool} from "@harbor/interfaces/IReservePool.sol";
 
 import {ConfigIncentiveLib} from "@harbor/minter/library/ConfigIncentiveLib.sol";
-import {Config_v2} from "@harbor/minter/library/Config_v2.sol";
+import {Config_v3} from "@harbor/minter/library/Config_v3.sol";
 import {MinterAdjustments_v1} from "@harbor/minter/library/MinterAdjustments_v1.sol";
 import {MinterValuationLib} from "@harbor/minter/library/MinterValuationLib.sol";
 import {MinterBacking_v1} from "@harbor/minter/library/MinterBacking_v1.sol";
@@ -208,7 +208,7 @@ contract Minter_v4 is
         $.underlyingCollateral = 0;
 
         // initialise the config to something that works
-        Config_v2.defaultIncentive($.incentiveConfig);
+        Config_v3.defaultIncentive($.incentiveConfig);
     }
     /// @notice In UUPS proxies the constructor is used only to stop the implementation being initialized to any version
     /// https://forum.openzeppelin.com/t/what-does-disableinitializers-function-mean/28730
@@ -281,7 +281,7 @@ contract Minter_v4 is
     /// @inheritdoc IMinter_v4
     function config() external view returns (IMinter_v3.Config memory config_) {
         MinterStorage storage $ = _getMinterStorage();
-        config_ = Config_v2.copyIncentivesBack($.incentiveConfig);
+        config_ = Config_v3.copyIncentivesBack($.incentiveConfig);
     }
 
     /// @inheritdoc IMinter_v4
@@ -411,7 +411,7 @@ contract Minter_v4 is
     /// @inheritdoc IMinter_v4
     function mintPeggedTokenIncentiveRatio() external view override returns (int256 incentiveRatio) {
         incentiveRatio = _lookupIncentiveRatio(
-            Config_v2.MINT_PEGGED,
+            Config_v3.MINT_PEGGED,
             MinterValuationLib.readOracle(_getMinterStorage().priceOracle)
         );
     }
@@ -419,7 +419,7 @@ contract Minter_v4 is
     /// @inheritdoc IMinter_v4
     function redeemPeggedTokenIncentiveRatio() external view override returns (int256 incentiveRatio) {
         incentiveRatio = _lookupIncentiveRatio(
-            Config_v2.REDEEM_PEGGED,
+            Config_v3.REDEEM_PEGGED,
             MinterValuationLib.readOracle(_getMinterStorage().priceOracle)
         );
     }
@@ -427,7 +427,7 @@ contract Minter_v4 is
     /// @inheritdoc IMinter_v4
     function mintLeveragedTokenIncentiveRatio() external view override returns (int256 incentiveRatio) {
         incentiveRatio = _lookupIncentiveRatio(
-            Config_v2.MINT_LEVERAGED,
+            Config_v3.MINT_LEVERAGED,
             MinterValuationLib.readOracle(_getMinterStorage().priceOracle)
         );
     }
@@ -435,7 +435,7 @@ contract Minter_v4 is
     /// @inheritdoc IMinter_v4
     function redeemLeveragedTokenIncentiveRatio() external view override returns (int256 incentiveRatio) {
         incentiveRatio = _lookupIncentiveRatio(
-            Config_v2.REDEEM_LEVERAGED,
+            Config_v3.REDEEM_LEVERAGED,
             MinterValuationLib.readOracle(_getMinterStorage().priceOracle)
         );
     }
@@ -510,7 +510,7 @@ contract Minter_v4 is
         (price, rate) = (reading.maxPrice, reading.maxRate); // the edges the redeem reads
         // slither-disable-next-line unused-return a dry run does not touch the backing record
         (wrappedFee, wrappedSubsidy, wrappedCollateralReturned, ) = MinterAdjustments_v1.redeemPeggedAdjustments(
-            $.incentiveConfig[Config_v2.REDEEM_PEGGED],
+            $.incentiveConfig[Config_v3.REDEEM_PEGGED],
             peggedIn,
             MinterValuationLib.CollateralRatioData(
                 $.underlyingCollateral,
@@ -529,7 +529,7 @@ contract Minter_v4 is
         // slither-disable-next-line incorrect-equality
         if (wrappedRedeemedFor == 0) {
             // It takes nothing from the backing: the ratio of the band the market is in, as wherever nothing is used.
-            incentiveRatio = _lookupIncentiveRatio(Config_v2.REDEEM_PEGGED, reading);
+            incentiveRatio = _lookupIncentiveRatio(Config_v3.REDEEM_PEGGED, reading);
         } else {
             uint256 incentive;
             int256 sign;
@@ -650,7 +650,7 @@ contract Minter_v4 is
         emit UpdateConfig(config_);
         MinterStorage storage $ = _getMinterStorage();
         // incentive config
-        Config_v2.checkAndCopyIncentives(config_, $.incentiveConfig);
+        Config_v3.checkAndCopyIncentives(config_, $.incentiveConfig);
     }
 
     // Price/Rate Oracle
@@ -776,7 +776,7 @@ contract Minter_v4 is
         // Minting pegged reads the low edge of both bands, which credits the collateral offered with the least value.
         (wrappedFee, peggedOut, wrappedCollateralUsed, underlyingCollateralAdded) = MinterAdjustments_v1
             .mintPeggedAdjustments(
-                $.incentiveConfig[Config_v2.MINT_PEGGED],
+                $.incentiveConfig[Config_v3.MINT_PEGGED],
                 wrappedCollateralIn,
                 MinterValuationLib.CollateralRatioData(
                     underlyingCollateral_,
@@ -859,7 +859,7 @@ contract Minter_v4 is
         // Redeeming pegged reads the high edge of both bands, which pays the fewest wrapped tokens per pegged.
         (wrappedFee, wrappedSubsidy, wrappedCollateralOut, underlyingCollateralRemoved) = MinterAdjustments_v1
             .redeemPeggedAdjustments(
-                $.incentiveConfig[Config_v2.REDEEM_PEGGED],
+                $.incentiveConfig[Config_v3.REDEEM_PEGGED],
                 peggedIn,
                 MinterValuationLib.CollateralRatioData(
                     underlyingCollateral_,
@@ -945,7 +945,7 @@ contract Minter_v4 is
             wrappedCollateralIn,
             underlyingCollateralAdded
         ) = MinterAdjustments_v1.mintLeveragedAdjustments(
-                $.incentiveConfig[Config_v2.MINT_LEVERAGED],
+                $.incentiveConfig[Config_v3.MINT_LEVERAGED],
                 wrappedCollateralIn,
                 crData,
                 IERC20(WRAPPED_COLLATERAL_TOKEN).balanceOf(reservePool_)
@@ -1001,7 +1001,7 @@ contract Minter_v4 is
         // rate, which converts the collateral it is owed into the fewest wrapped tokens.
         (wrappedFee, leveragedIn, wrappedCollateralOut, underlyingCollateralOut) = MinterAdjustments_v1
             .redeemLeveragedAdjustments(
-                $.incentiveConfig[Config_v2.REDEEM_LEVERAGED],
+                $.incentiveConfig[Config_v3.REDEEM_LEVERAGED],
                 leveragedIn,
                 MinterValuationLib.CollateralRatioData(
                     underlyingCollateral_,

@@ -8,7 +8,7 @@ import {Token} from "@bao/Token.sol";
 
 import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {Minter_v4} from "@harbor/minter/Minter_v4.sol";
-import {Config_v2} from "@harbor/minter/library/Config_v2.sol";
+import {Config_v3} from "@harbor/minter/library/Config_v3.sol";
 import {MinterAdjustments_v1} from "@harbor/minter/library/MinterAdjustments_v1.sol";
 import {MinterValuationLib} from "@harbor/minter/library/MinterValuationLib.sol";
 
@@ -77,7 +77,7 @@ library MinterDryRuns_v1 {
         ) {
             // slither-disable-next-line unused-return a dry run does not touch the backing record
             (wrappedFee, peggedMinted, wrappedCollateralUsed, ) = MinterAdjustments_v1.mintPeggedAdjustments(
-                $.incentiveConfig[Config_v2.MINT_PEGGED],
+                $.incentiveConfig[Config_v3.MINT_PEGGED],
                 wrappedCollateralIn,
                 data,
                 maxFeeRatio,
@@ -93,7 +93,7 @@ library MinterDryRuns_v1 {
             (wrappedFee, wrappedCollateralUsed) = (0, 0);
             incentiveRatio = MinterValuationLib.lookupIncentiveRatio(
                 $.incentiveConfig,
-                Config_v2.MINT_PEGGED,
+                Config_v3.MINT_PEGGED,
                 data.underlyingCollateral,
                 reading,
                 data.peggedTokenBalance
@@ -147,7 +147,7 @@ library MinterDryRuns_v1 {
             // slither-disable-next-line unused-return a dry run does not touch the backing record
             (wrappedFee, wrappedSubsidy, leveragedMinted, wrappedCollateralUsed, ) = MinterAdjustments_v1
                 .mintLeveragedAdjustments(
-                    $.incentiveConfig[Config_v2.MINT_LEVERAGED],
+                    $.incentiveConfig[Config_v3.MINT_LEVERAGED],
                     wrappedCollateralIn,
                     data,
                     reserveBalance
@@ -157,7 +157,7 @@ library MinterDryRuns_v1 {
         if (wrappedCollateralUsed == 0) {
             incentiveRatio = MinterValuationLib.lookupIncentiveRatio(
                 $.incentiveConfig,
-                Config_v2.MINT_LEVERAGED,
+                Config_v3.MINT_LEVERAGED,
                 data.underlyingCollateral,
                 reading,
                 data.peggedTokenBalance
@@ -211,7 +211,7 @@ library MinterDryRuns_v1 {
 
         // slither-disable-next-line unused-return a dry run does not touch the backing record
         (wrappedFee, leveragedRedeemed, wrappedCollateralReturned, ) = MinterAdjustments_v1.redeemLeveragedAdjustments(
-            $.incentiveConfig[Config_v2.REDEEM_LEVERAGED],
+            $.incentiveConfig[Config_v3.REDEEM_LEVERAGED],
             leveragedIn,
             data
         );
@@ -219,7 +219,7 @@ library MinterDryRuns_v1 {
         incentiveRatio = wrappedCollateralReturned == 0
             ? MinterValuationLib.lookupIncentiveRatio(
                 $.incentiveConfig,
-                Config_v2.REDEEM_LEVERAGED,
+                Config_v3.REDEEM_LEVERAGED,
                 data.underlyingCollateral,
                 reading,
                 data.peggedTokenBalance

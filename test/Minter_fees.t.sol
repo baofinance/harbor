@@ -583,7 +583,7 @@ contract TestMinterFees is TestMinterFeeSetUp {
     function test_redeemPeggedFeeCalcs() public {
         _assertEqIncentiveConfig(
             config.redeemPeggedIncentiveConfig,
-            ic(ua(100, 105, 115, 150), ia(-75, -75, -25, 60, 80)),
+            ic(ua(100, 105, 115, 150), ia(0, -75, -25, 60, 80)),
             "redeem pegged incentive config"
         );
         (uint256 price, , , ) = IWrappedPriceOracle(priceOracle).latestAnswer();

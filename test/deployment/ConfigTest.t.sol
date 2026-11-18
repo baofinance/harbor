@@ -28,6 +28,12 @@ import {ConfigPriceVolatility_125} from "@harbor-script/config/volatility/Config
 import {ConfigPriceVolatility_125_stable} from "@harbor-script/config/volatility/ConfigPriceVolatility_125_stable.sol";
 import {ConfigPriceVolatility_130} from "@harbor-script/config/volatility/ConfigPriceVolatility_130.sol";
 import {ConfigPriceVolatility_130_stable} from "@harbor-script/config/volatility/ConfigPriceVolatility_130_stable.sol";
+import {ConfigPriceVolatility_105_may_26} from "@harbor-script/config/volatility/ConfigPriceVolatility_105_may_26.sol";
+import {ConfigPriceVolatility_125_may_26} from "@harbor-script/config/volatility/ConfigPriceVolatility_125_may_26.sol";
+import {ConfigPriceVolatility_130_may_26} from "@harbor-script/config/volatility/ConfigPriceVolatility_130_may_26.sol";
+import {ConfigPriceVolatility_105_may_26_noSubsidyBelowPeg} from "@harbor-script/config/volatility/ConfigPriceVolatility_105_may_26_noSubsidyBelowPeg.sol";
+import {ConfigPriceVolatility_125_may_26_noSubsidyBelowPeg} from "@harbor-script/config/volatility/ConfigPriceVolatility_125_may_26_noSubsidyBelowPeg.sol";
+import {ConfigPriceVolatility_130_may_26_noSubsidyBelowPeg} from "@harbor-script/config/volatility/ConfigPriceVolatility_130_may_26_noSubsidyBelowPeg.sol";
 import {allMintersConfig, marketsNamed, marketsToUpgrade, pegNamed} from "@harbor-script/src/AllMintersConfig.sol";
 import {ethMintersConfig} from "@harbor-script/src/Deploy_ETH_Minter.sol";
 import {usdMintersConfig} from "@harbor-script/src/Deploy_USD_Minter.sol";
@@ -212,6 +218,42 @@ contract ConfigTest is Test {
                 string.concat(class, ": the first band ends at the peg")
             );
             assertEq(redeemAnchor.incentiveRatios[0], 0, string.concat(class, ": and pays nothing"));
+        }
+    }
+
+    /// Each schedule a deployed market runs once its anchor's v4 batch has set it is that market's deployed schedule,
+    /// the record, with redeeming pegged free below the peg, and nothing else changed: the same threshold and every
+    /// other band as the record.
+    function test_eachScheduleAfterTheV4Batch_isItsRecordFreeBelowThePeg() public {
+        ConfigPriceVolatilityBase[3] memory records = [
+            ConfigPriceVolatilityBase(new ConfigPriceVolatility_105_may_26()),
+            new ConfigPriceVolatility_125_may_26(),
+            new ConfigPriceVolatility_130_may_26()
+        ];
+        ConfigPriceVolatilityBase[3] memory afterTheBatch = [
+            ConfigPriceVolatilityBase(new ConfigPriceVolatility_105_may_26_noSubsidyBelowPeg()),
+            new ConfigPriceVolatility_125_may_26_noSubsidyBelowPeg(),
+            new ConfigPriceVolatility_130_may_26_noSubsidyBelowPeg()
+        ];
+        for (uint256 i = 0; i < records.length; i++) {
+            string memory class = string.concat("record ", LibString.toString(i));
+            IMinter.Config memory expected = records[i].minterConfig();
+            assertLt(
+                expected.redeemPeggedIncentiveConfig.incentiveRatios[0],
+                0,
+                string.concat(class, ": fixture: the record subsidizes below the peg")
+            );
+            expected.redeemPeggedIncentiveConfig.incentiveRatios[0] = 0;
+            assertEq(
+                abi.encode(afterTheBatch[i].minterConfig()),
+                abi.encode(expected),
+                string.concat(class, ": the record, free below the peg")
+            );
+            assertEq(
+                afterTheBatch[i].rebalanceThreshold(),
+                records[i].rebalanceThreshold(),
+                string.concat(class, ": the record's threshold")
+            );
         }
     }
 

@@ -2,12 +2,8 @@
 pragma solidity >=0.8.28 <0.9.0;
 
 import {Vm} from "forge-std/Vm.sol";
-import {UnsafeUpgrades} from "openzeppelin-foundry-upgrades/Upgrades.sol";
 import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-
-import {IBaoOwnable} from "@bao/interfaces/IBaoOwnable.sol";
-import {IBaoRoles} from "@bao/interfaces/IBaoRoles.sol";
 
 import {IStabilityPool} from "@harbor/interfaces/IStabilityPool.sol";
 import {IStabilityPool_v3} from "@harbor/interfaces/IStabilityPool_v3.sol";
@@ -16,107 +12,25 @@ import {IMultipleRewardAccumulator_v3} from "@harbor/interfaces/IMultipleRewardA
 import {IMultipleRewardDistributor} from "@harbor/interfaces/IMultipleRewardDistributor.sol";
 
 import {DecrementalFloatingPoint} from "@harbor/math/DecrementalFloatingPoint.sol";
-import {StabilityPool_v2} from "@harbor/minter/StabilityPool_v2.sol";
 import {StabilityPool_v3} from "@harbor/minter/StabilityPool_v3.sol";
 import {IStabilityPool_v3_Upgrader} from "@harbor-script/UpgradeStabilityPool_v2_v3/IStabilityPool_v3_Upgrader.sol";
 import {StabilityPool_v3_Upgrader} from "@harbor-script/UpgradeStabilityPool_v2_v3/StabilityPool_v3_Upgrader.sol";
 
-import {TestStabilityPoolSetUp} from "@harbor-test/StabilityPool.t.sol";
-import {StabilityPoolActions} from "@harbor-test/harness/StabilityPoolActions.sol";
+import {TestStabilityPoolV2SetUp} from "@harbor-test/harness/StabilityPoolV2SetUp.sol";
 
 /// @title TestStabilityPoolUpgradeMigration
 /// @notice Tests that upgrading StabilityPool_v2 → StabilityPool_v3 via UUPS proxy preserves
 ///         all state and produces identical results at every lifecycle stage.
 ///         Each scenario is run with 3 liquidation variants: none, partial, complete.
-contract TestStabilityPoolUpgradeMigration is TestStabilityPoolSetUp {
+contract TestStabilityPoolUpgradeMigration is TestStabilityPoolV2SetUp {
     /// @dev What each liquidation here pays the pool, in wrapped collateral. Non-zero, so the collateral claimable
     ///      the tests compare across the upgrade is something; its size is free, every comparison being an equality.
     uint256 internal constant LIQUIDATION_PROCEEDS = 1 ether;
 
-    /// @dev Liquidates the pool as its rebalancer, with the amounts each test states.
-    StabilityPoolActions internal poolActions;
-
-    /// @dev Builds a pool on the PREVIOUS implementation, which is what mainnet proxies run today: v3 is not
-    ///      deployed, so v2 is the thing an upgrade starts from. Deliberately a hand-built fixture rather than
-    ///      a deploy: the deploy stands up v3, and nothing in production produces a v2 pool any more.
-    function _setupStabilityPoolV2(address liquidationToken) internal returns (address stabilityPool) {
-        // Deploy with StabilityPool_v2 implementation — this is what production proxies currently run
-        stabilityPool = UnsafeUpgrades.deployUUPSProxy(
-            address(
-                new StabilityPool_v2(
-                    minter,
-                    liquidationToken,
-                    marketConfig.stabilityPoolWithdrawalDelay(),
-                    marketConfig.stabilityPoolWithdrawalPeriod(),
-                    marketConfig.aboutADollarInPegged()
-                )
-            ),
-            abi.encodeCall(
-                StabilityPool_v2.initialize,
-                (owner(), marketConfig.stabilityPoolEarlyWithdrawalFeeRatio(), treasury())
-            )
-        );
-
-        IBaoRoles(stabilityPool).grantRoles(
-            rewardManager,
-            IMultipleRewardDistributor(stabilityPool).REWARD_MANAGER_ROLE()
-        );
-        IBaoRoles(stabilityPool).grantRoles(
-            rewardDepositor,
-            IMultipleRewardDistributor(stabilityPool).REWARD_DEPOSITOR_ROLE()
-        );
-        IBaoRoles(stabilityPool).grantRoles(rebalancer, IStabilityPool(stabilityPool).REBALANCER_ROLE());
-
-        IMultipleRewardDistributor(stabilityPool).registerRewardToken(liquidationToken);
-        IMultipleRewardDistributor(stabilityPool).registerRewardToken(steam);
-        if (liquidationToken != wrappedCollateralToken) {
-            IMultipleRewardDistributor(stabilityPool).registerRewardToken(wrappedCollateralToken);
-        }
-
-        IBaoOwnable(stabilityPool).transferOwnership(owner());
-    }
-
-    function setUp() public override {
-        super.setUp();
-
-        // The suite upgrades FROM v2, so the pool under test has to BE a v2. The deploy above stands up a v3
-        // one; replace it, and re-point the depositor approvals the base granted against the old address.
-        stabilityPoolCollateral = _setupStabilityPoolV2(wrappedCollateralToken);
-        vm.label(stabilityPoolCollateral, "stabilityPoolCollateral(v2)");
-
-        vm.startPrank(user1);
-        IERC20(peggedToken).approve(stabilityPoolCollateral, type(uint256).max);
-        vm.stopPrank();
-        vm.startPrank(user2);
-        IERC20(peggedToken).approve(stabilityPoolCollateral, type(uint256).max);
-        vm.stopPrank();
-
-        poolActions = new StabilityPoolActions(stabilityPoolCollateral, rebalancer);
-    }
-
     // ═══════════════════════════════════════════════════════════════════════
     // Helpers — the pool's own interfaces, driven with the amounts each test states
     // ═══════════════════════════════════════════════════════════════════════
-
-    /// @dev Liquidate the pool while it is still v2: `assets` of its pegged taken and `returned` of wrapped collateral
-    ///      paid, then v2's two-argument `notifyLiquidation`, which credits the pool's own LIQUIDATION_TOKEN. The sweep
-    ///      and the payment go through the driver, whose calls v2 carries too; once the proxy runs v3 a test calls
-    ///      `poolActions.liquidate` instead.
-    function _liquidateOnV2(uint256 assets, uint256 returned) internal {
-        poolActions.sweepAndFund(wrappedCollateralToken, assets, returned);
-        vm.startPrank(rebalancer);
-        IStabilityPool(stabilityPoolCollateral).notifyLiquidation(assets, returned);
-        vm.stopPrank();
-    }
-
-    /// @dev Deposit `amount` of `token` as a reward, as the pool's reward depositor: deal it, approve, `depositReward`.
-    function _depositReward(address token, uint256 amount) internal {
-        deal(token, rewardDepositor, amount);
-        vm.startPrank(rewardDepositor);
-        IERC20(token).approve(stabilityPoolCollateral, amount);
-        IMultipleRewardDistributor(stabilityPoolCollateral).depositReward(token, amount);
-        vm.stopPrank();
-    }
+    // Once the proxy runs v3 a test liquidates with `poolActions.liquidate`, not `_liquidateOnV2`.
 
     /// @dev What the steam stream now running pays over its whole period: its rate times the period. A stream carries
     ///      the queued remainder of the one before it, so this is read from the pool, not taken from the deposit - and
@@ -124,15 +38,6 @@ contract TestStabilityPoolUpgradeMigration is TestStabilityPoolSetUp {
     function _steamStreamed() internal view returns (uint256) {
         (, , uint256 rate, ) = IMultipleRewardDistributor(stabilityPoolCollateral).rewardData(steam);
         return rate * IMultipleRewardDistributor(stabilityPoolCollateral).REWARD_PERIOD_LENGTH();
-    }
-
-    /// @dev Deposit pegged tokens into the stability pool for a user. The pool is v2 before the upgrade and v3 after,
-    ///      so the deposit goes through the base `IStabilityPool` v2 implements, whose `deposit` v3 carries too.
-    function _deposit(address user, uint256 amount) internal {
-        deal(peggedToken, user, amount);
-        vm.startPrank(user);
-        IStabilityPool(stabilityPoolCollateral).deposit(amount, user, 0);
-        vm.stopPrank();
     }
 
     /// @dev Migrate the proxy to v3 exactly as production will: deploy the throwaway StabilityPool_v3_Upgrader as a

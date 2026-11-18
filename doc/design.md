@@ -320,7 +320,9 @@ initialized with `initialize(deployerOwner, pendingOwner, name, symbol)`. The de
 2. Each Minter's proxy is upgraded to `Minter_v4`, and each manager's proxy to
    `StabilityPoolManager_v3`. Both read their counts from the token, which is why it goes first.
 3. Each market's incentive config is updated, so anchor redemption is neither charged nor subsidized
-   below the peg (spec US-5).
+   below the peg (spec US-5): to its market config's schedule, the deployed one with that band at 0
+   (`ConfigPriceVolatility_*_may_26_noSubsidyBelowPeg`). `Minter_v4`'s config loader, `Config_v3`,
+   refuses a subsidy there, so the deployed schedule itself cannot be loaded again.
 
 Nothing runs between the steps, since the batch is one transaction. The campaign that tests the batch
 checks each count against its Minter, and their sum against the supply, before the batch runs.
@@ -338,7 +340,7 @@ and each market is added with `addMarket` when it opens again on `Minter_v4`.
 |---|---|
 | R1 — the counts sum to the supply | `mint` and `burnFrom`, the only mint and burn paths: only a listed market mints or burns, each moves its own count by the amount, and no burn exceeds a count. `initializeMarkets` checks the starting sum |
 | R2 — the parts | The split's cumulative rounding, and the check that the token's balance is back where it was |
-| R3 — the fair value never falls | The split by count, and each Minter's pricing in `MinterAdjustments_v1.redeemPeggedAdjustments`, which rounds in the protocol's favor (A5) |
+| R3 — the fair value never falls by more than a wei | The split by count, and each Minter's pricing in `MinterAdjustments_v1.redeemPeggedAdjustments`, which rounds in the protocol's favor (A5); the wei is the split's rounding (R2) |
 | R4 — only the token redeems for a fee | `Minter_v4.redeemPeggedToken`'s check of its caller |
 | R5 — no fee-paying mint below the fair value | `Minter_v4`'s anchor mints and their dry run |
 | R6 — all or nothing | One transaction with nothing caught; the minimums in each Minter and in the token; `RedemptionPaysNothing` |

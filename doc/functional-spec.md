@@ -847,12 +847,12 @@ Acceptance criteria:
    depegged (§2.4). That is what a redemption pays, before fees and subsidies.
 3. Redemption remains available, through the anchor token. Every holder is paid the same fair value,
    whatever the order in which holders redeem, so redeeming first gains nothing.
-4. A depegged market's part of a redemption is **neither charged nor subsidized**: every deployed
-   incentive config pays nothing below the peg. That is how the deployed configs are calibrated, not
-   a rule the code enforces: the config loader would accept a fee or a subsidy there. The part is
-   paid the market's pro-rata share, which leaves its ratio unchanged, so a subsidy would buy no
-   health. No holder chooses the market either, so a subsidy would change nobody's choice: it would
-   only pay whoever redeemed first while the reserve lasted.
+4. A depegged market's part of a redemption is **never subsidized**: the config loader refuses a
+   subsidy in the anchor-redemption band below the peg. The part is paid the market's pro-rata
+   share, which leaves its ratio unchanged, so a subsidy would buy no health. No holder chooses the
+   market either, so a subsidy would change nobody's choice: it would only pay whoever redeemed
+   first while the reserve lasted. A fee there would be accepted, since every redeemer pays it
+   alike; every config charges none, so the part is neither charged nor subsidized.
 5. A depegged market's stability pools bear its shortfall first: a rebalance converts them at that
    market's own price, below the fair value (US-10.6).
 
@@ -3009,7 +3009,8 @@ schedule can do to each action is fixed by the code's validation of it:
   below the leverage floor whatever the schedule says.
 - **Anchor redeem and sail mint** raise the ratio. Their schedules charge a fee or pay a subsidy, but
   can never disallow, and the highest band is never a subsidy. So no schedule closes anchor
-  redemption (C1), though a schedule may charge a fee just short of 100%.
+  redemption (C1), though a schedule may charge a fee just short of 100%. The anchor redemption's
+  band below the peg is never a subsidy either (US-5.4).
 - A ratio exactly on a band's bound is priced in the band the action moves toward: below the bound
   for a lowering action, above it for a raising one.
 

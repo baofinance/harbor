@@ -179,11 +179,12 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
 
     /// @dev Redeeming pegged and minting leveraged are subsidised at one flat rate in every band up to the widest bound
     ///      the storage holds, and free above it, where no subsidy may run: a walk that stays below that bound sees a
-    ///      single rate across six close crossings.
+    ///      single rate across six close crossings. Redeeming pegged is free below the peg, where no subsidy may run
+    ///      either.
     function setUp_config_flatSubsidyWide() internal {
         IMinter.IncentiveConfig memory redeemPegged = ic(
             ua(100, 110, 120, 130, 140, 150, 160),
-            ia(-80, -80, -80, -80, -80, -80, -80, 0)
+            ia(0, -80, -80, -80, -80, -80, -80, 0)
         );
         redeemPegged.collateralRatioBandUpperBounds[6] = ConfigIncentiveLib.MAX_COLLATERAL_RATIO_BOUND;
         IMinter.IncentiveConfig memory mintLeveraged = ic(
@@ -202,7 +203,7 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
     function setUp_config_flatDisallowSubsidyWide() internal {
         setUp_config(
             ic(ua(110, 120, 130, 140, 150, 160), ia(disallow, 50, 50, 50, 50, 50, 50)),
-            ic(ua(100, 110, 120, 130, 140, 150, 160), ia(-80, -80, -80, -80, -80, -80, -80, 0)),
+            ic(ua(100, 110, 120, 130, 140, 150, 160), ia(0, -80, -80, -80, -80, -80, -80, 0)),
             ic(ua(100, 110, 120, 130, 140, 150, 160), ia(-70, -70, -70, -70, -70, -70, -70, 0)),
             ic(ua(110, 120, 130, 140, 150, 160), ia(disallow, 120, 120, 120, 120, 120, 120))
         );
@@ -238,7 +239,7 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
     function setUp_config_directionalDisallowSubsidyWide() internal {
         setUp_config(
             ic(ua(110, 120, 130, 140, 150, 160), ia(disallow, 110, 100, 90, 80, 70, 60)),
-            ic(ua(100, 110, 120, 130, 140, 150, 160), ia(-120, -110, -100, -90, -80, -70, -60, 0)),
+            ic(ua(100, 110, 120, 130, 140, 150, 160), ia(0, -110, -100, -90, -80, -70, -60, 0)),
             ic(ua(100, 110, 120, 130, 140, 150, 160), ia(-120, -110, -100, -90, -80, -70, -60, 0)),
             ic(ua(110, 120, 130, 140, 150, 160), ia(disallow, 110, 100, 90, 80, 70, 60))
         );
@@ -247,7 +248,7 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
     function setUp_config_reverseDirectionalDisallowSubsidyWide() internal {
         setUp_config(
             ic(ua(110, 120, 130, 140, 150, 160), ia(disallow, 60, 70, 80, 90, 100, 110)),
-            ic(ua(100, 110, 120, 130, 140, 150, 160), ia(-50, -60, -70, -80, -90, -100, -110, 0)),
+            ic(ua(100, 110, 120, 130, 140, 150, 160), ia(0, -60, -70, -80, -90, -100, -110, 0)),
             ic(ua(100, 110, 120, 130, 140, 150, 160), ia(-50, -60, -70, -80, -90, -100, -110, 0)),
             ic(ua(110, 120, 130, 140, 150, 160), ia(disallow, 60, 70, 80, 90, 100, 110))
         );
@@ -281,7 +282,7 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
     function setUp_config_likely() internal {
         setUp_config(
             ic(ua(130, 140), ia(disallow, 100, 50)), // mint pegged
-            ic(ua(100, 105, 115, 150), ia(-75, -75, -25, 60, 80)), // redeem pegged
+            ic(ua(100, 105, 115, 150), ia(0, -75, -25, 60, 80)), // redeem pegged
             ic(ua(100, 110, 120, 145), ia(-50, -50, 0, 20, 70)), // mint leveraged
             ic(ua(105, 135), ia(disallow, 150, 120)) // redeem leveraged
         );
@@ -291,7 +292,7 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
     function setUp_config_likelyNoDisallow() internal {
         setUp_config(
             ic(ua(100, 140), ia(100, 100, 50)), // mint pegged
-            ic(ua(100, 105, 115, 150), ia(-75, -75, -25, 60, 80)), // redeem pegged
+            ic(ua(100, 105, 115, 150), ia(0, -75, -25, 60, 80)), // redeem pegged
             ic(ua(100, 110, 120, 145), ia(-50, -50, 0, 20, 70)), // mint leveraged
             ic(ua(100, 135), ia(150, 150, 120)) // redeem leveraged
         );
@@ -364,7 +365,7 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
     function setUpConfig() internal virtual {
         setUp_config(
             ic(ua(131, 140), ia(disallow, 100, 50)),
-            ic(ua(100, 110, 120, 140), ia(-50, -50, 0, 60, 80)),
+            ic(ua(100, 110, 120, 140), ia(0, -50, 0, 60, 80)),
             ic(ua(100, 110, 120, 140), ia(-50, -50, 0, 20, 70)),
             ic(ua(110, 140), ia(disallow, 150, 120))
         );
@@ -1016,7 +1017,7 @@ contract TestMinterBasics is TestMinterSetUp {
         // simple config that has a fee and a subsidy
         _checkConfig(
             ic(ua(100), ia(150, 50)), // mint pegged 50 basis points = 0.5 %
-            ic(ua(100, 300), ia(-100, -100, 0)), // redeem pegged
+            ic(ua(100, 300), ia(0, -100, 0)), // redeem pegged
             ic(ua(100, 300), ia(-50, -50, 0)), // mint leveraged
             ic(ua(100), ia(100, 100)) // redeem leveraged
         );
@@ -1073,7 +1074,7 @@ contract TestMinterBasics is TestMinterSetUp {
         // simple config that has a fee and a subsidy
         _checkConfig(
             ic(ua(100), ia(50, 50)), // mint pegged 50 basis points = 0.5 %
-            ic(ua(100, 300), ia(-100, -100, 0)), // redeem pegged: the redeem below stays under 3
+            ic(ua(100, 300), ia(0, -100, 0)), // redeem pegged: the redeem below stays under 3
             ic(ua(100, 300), ia(-50, -50, 0)), // mint leveraged
             ic(ua(100), ia(100, 100)) // redeem leveraged
         );
@@ -1139,9 +1140,10 @@ contract TestMinterBasics is TestMinterSetUp {
         // reserve pool - same as above but with a subsidy, not a fee
         (, uint256 redeemFee, uint256 subsidy, uint256 peggedRedeemed, uint256 collateralReturned, , ) = IMinter(minter)
             .redeemPeggedTokenDryRun(price);
+        // the market is between the peg and 3, in the redeem pegged schedule's second band
         assertEq(
             int256(redeemFee) - int256(subsidy),
-            config.redeemPeggedIncentiveConfig.incentiveRatios[0],
+            config.redeemPeggedIncentiveConfig.incentiveRatios[1],
             "dryRun feeOrSubsidy"
         );
         assertEq(collateralReturned, 1 ether + subsidy - redeemFee, "dryRun collateralReturned");
@@ -1155,7 +1157,7 @@ contract TestMinterBasics is TestMinterSetUp {
         assertEq(peggedRedeemed, price, "Pegged redeemed");
         assertEq(
             int256(redeemFee) - int256(subsidy),
-            config.redeemPeggedIncentiveConfig.incentiveRatios[0],
+            config.redeemPeggedIncentiveConfig.incentiveRatios[1],
             "feeOrSubsidy"
         );
         assertEq(IERC20(wrappedCollateralToken).balanceOf(feeReceiver), (1 ether * 5) / 1000, "feeReceiver as before");

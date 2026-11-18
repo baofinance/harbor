@@ -494,14 +494,29 @@ contract TestMinterFixedFeeRange_ is TestMinterFeeRange {
     }
 
     /// @dev The collateral ratio `schedule` is flat below - its highest band's bound, where that band's incentive
-    ///      differs from the first band's, as a subsidy's must, since it has to end somewhere - or no limit, where the
-    ///      schedule is flat throughout. This contract's expectations are flat ones, so they hold only below it.
+    ///      differs from the second band's, the first above the peg, as a subsidy's must, since it has to end
+    ///      somewhere - or no limit, where the schedule is flat from the peg up. This contract's expectations are flat
+    ///      ones, so they hold only below it.
     function _flatBelow(IMinter.IncentiveConfig memory schedule) internal pure returns (uint256) {
         uint256 highest = schedule.incentiveRatios.length - 1;
-        if (schedule.incentiveRatios[highest] == schedule.incentiveRatios[0]) {
+        if (schedule.incentiveRatios[highest] == schedule.incentiveRatios[highest == 0 ? 0 : 1]) {
             return type(uint256).max;
         }
         return schedule.collateralRatioBandUpperBounds[highest - 1];
+    }
+
+    /// @dev The ratio a pegged redemption from a market at `collateralRatio_` is priced at, in a schedule flat below the
+    ///      peg and flat from the peg up: the first band's below the peg, the second's at and above it. A subsidizing
+    ///      schedule differs either side, as redeeming pegged is free below the peg. A redemption below the peg leaves
+    ///      the ratio where it was, and one above it raises the ratio, so neither crosses the peg.
+    function _redeemPeggedFlatRatio(
+        IMinter.IncentiveConfig memory schedule,
+        uint256 collateralRatio_
+    ) internal pure returns (int256) {
+        return
+            collateralRatio_ < 1 ether || schedule.incentiveRatios.length == 1
+                ? schedule.incentiveRatios[0]
+                : schedule.incentiveRatios[1];
     }
 
     /// @dev Where `schedule` is flat only below a bound, the market starts at no more than a quarter of it, so the
@@ -696,7 +711,7 @@ contract TestMinterFixedFeeRange_ is TestMinterFeeRange {
         uint256 fee;
         uint256 subsidy;
         {
-            int256 incentiveRatio = initial(config.redeemPeggedIncentiveConfig.incentiveRatios); // assume flat
+            int256 incentiveRatio = _redeemPeggedFlatRatio(config.redeemPeggedIncentiveConfig, pre.collateralRatio);
             if (incentiveRatio < 0) {
                 fee = 0;
                 // the whole subsidy, as the minter pays it: on the exact collateral the pegged redeems for, at the
@@ -770,7 +785,8 @@ contract TestMinterFixedFeeRange_ is TestMinterFeeRange {
             assertApprox(
                 pre.incentiveRatio,
                 ((int256(fee) - int256(subsidy)) * 1e18) / int256(wrapped),
-                (2e18 + SignedMath.abs(initial(config.redeemPeggedIncentiveConfig.incentiveRatios))) /
+                (2e18 +
+                    SignedMath.abs(_redeemPeggedFlatRatio(config.redeemPeggedIncentiveConfig, pre.collateralRatio))) /
                     Math.min(pre.incentiveMeasure, wrapped) +
                     1,
                 0,
@@ -800,7 +816,13 @@ contract TestMinterFixedFeeRange_ is TestMinterFeeRange {
                 wrappedReturned + post.reservePoolWrapped - pre.reservePoolWrapped,
                 Math.mulDiv(
                     collateralE36,
-                    1 ether - uint256(SignedMath.max(initial(config.redeemPeggedIncentiveConfig.incentiveRatios), 0)),
+                    1 ether -
+                        uint256(
+                            SignedMath.max(
+                                _redeemPeggedFlatRatio(config.redeemPeggedIncentiveConfig, pre.collateralRatio),
+                                0
+                            )
+                        ),
                     r * 1 ether
                 ),
                 "rp user wrapped"

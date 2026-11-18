@@ -40,7 +40,7 @@ remappings = [
 
 # gas_reports_ignore takes contract names, not paths — use gas_reports whitelist instead
 gas_reports = [
-  "Config_v2",
+  "Config_v3",
   "Genesis_v1",
   "Minter_v4",
   "PeggedToken_v1",

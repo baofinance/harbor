@@ -76,7 +76,7 @@ contract TestMinterConfigValidation is TestMinterSetUp {
 
     /// Setting the config announces the whole config set.
     function test_updateConfig_emitsTheConfigGiven() public {
-        IMinter.Config memory config_ = _configWith(1, ic(ua(100, 130), ia(-50, -20, 10)));
+        IMinter.Config memory config_ = _configWith(1, ic(ua(100, 130), ia(50, -20, 10)));
         vm.startPrank(owner());
         vm.expectEmit(minter);
         emit IMinter.UpdateConfig(config_);
@@ -95,7 +95,7 @@ contract TestMinterConfigValidation is TestMinterSetUp {
         );
         config_.redeemPeggedIncentiveConfig = ic(
             ua(100, 110, 120, 130, 140, 150, 160),
-            ia(-90, -80, -70, -60, -50, 0, 10, 20)
+            ia(90, -80, -70, -60, -50, 0, 10, 20)
         );
         config_.mintLeveragedIncentiveConfig = ic(
             ua(100, 110, 120, 130, 140, 150, 160),
@@ -302,21 +302,22 @@ contract TestMinterConfigValidation is TestMinterSetUp {
                     "must be in (-1, 1)"
                 )
             );
-            // one storage step inside each end
-            schedule = ic(ua(100), ia(0, 0));
-            schedule.incentiveRatios[0] = -1 ether + int256(10 ** (18 - ConfigIncentiveLib.INCENTIVE_RATIO_DECIMALS));
-            schedule.incentiveRatios[1] = 1 ether - int256(10 ** (18 - ConfigIncentiveLib.INCENTIVE_RATIO_DECIMALS));
+            // one storage step inside each end, the subsidy in a band above the peg, where redeem pegged may pay one
+            schedule = ic(ua(100, 130), ia(0, 0, 0));
+            schedule.incentiveRatios[1] = -1 ether + int256(10 ** (18 - ConfigIncentiveLib.INCENTIVE_RATIO_DECIMALS));
+            schedule.incentiveRatios[2] = 1 ether - int256(10 ** (18 - ConfigIncentiveLib.INCENTIVE_RATIO_DECIMALS));
             _expectAccepted(_configWith(slot, schedule));
         }
     }
 
     /// The highest band of redeem pegged and mint leveraged never subsidises - above the last bound a subsidy would have
     /// no end - so a negative ratio there reverts, however many bands; a free highest band is accepted, and so are
-    /// subsidies below it.
+    /// subsidies below it (from the peg up for redeem pegged, which never subsidizes below the peg).
     function test_updateConfig_revertsOnASubsidyInTheHighestBand_ofRedeemPeggedAndMintLeveraged() public {
         int256 step = int256(10 ** (18 - ConfigIncentiveLib.INCENTIVE_RATIO_DECIMALS));
         for (uint256 slot = 1; slot <= 2; slot++) {
-            _expectAccepted(_configWith(slot, ic(ua(100, 130), ia(-50, -20, 0))));
+            int belowThePeg = slot == 1 ? int(0) : int(-50);
+            _expectAccepted(_configWith(slot, ic(ua(100, 130), ia(belowThePeg, -20, 0))));
             IMinter.IncentiveConfig memory schedule = ic(ua(100), ia(0, 0));
             schedule.incentiveRatios[1] = -step;
             _expectUpdateConfigReverts(
@@ -330,7 +331,7 @@ contract TestMinterConfigValidation is TestMinterSetUp {
                 )
             );
             _expectUpdateConfigReverts(
-                _configWith(slot, ic(ua(100, 130), ia(-50, -20, -10))),
+                _configWith(slot, ic(ua(100, 130), ia(belowThePeg, -20, -10))),
                 abi.encodeWithSelector(
                     IMinter.InvalidIncentiveRatioValue.selector,
                     _name(slot),
@@ -340,6 +341,33 @@ contract TestMinterConfigValidation is TestMinterSetUp {
                 )
             );
         }
+    }
+
+    /// Redeeming pegged is never subsidized below the peg: through the pegged token no holder chooses the market, so a
+    /// subsidy there would buy no health and change nobody's choice, only pay whoever redeemed first while the reserve
+    /// lasted. A negative ratio in its first band, the one below the peg, reverts; a fee there is accepted, and so is a
+    /// subsidy from the peg up.
+    function test_updateConfig_neverSubsidizesPeggedRedemptionBelowThePeg() public {
+        int256 step = int256(10 ** (18 - ConfigIncentiveLib.INCENTIVE_RATIO_DECIMALS));
+        IMinter.IncentiveConfig memory schedule = ic(ua(100, 130), ia(0, -20, 0));
+        schedule.incentiveRatios[0] = -step;
+        _expectUpdateConfigReverts(
+            _configWith(1, schedule),
+            abi.encodeWithSelector(
+                IMinter.InvalidIncentiveRatioValue.selector,
+                "redeem pegged",
+                0,
+                -step,
+                "no subsidy below the peg"
+            )
+        );
+        _expectAccepted(_configWith(1, ic(ua(100, 130), ia(50, -20, 0))));
+        _expectAccepted(_configWith(1, ic(ua(100, 130), ia(0, -20, 0))));
+    }
+
+    /// Minting leveraged keeps a subsidy below the peg: the rule is redeeming pegged's alone.
+    function test_updateConfig_acceptsASubsidyBelowThePegForMintingLeveraged() public {
+        _expectAccepted(_configWith(2, ic(ua(100, 130), ia(-50, -20, 0))));
     }
 
     /// Minting pegged and redeeming leveraged can never be subsidised: their ratios live in [0, 1], so a negative ratio

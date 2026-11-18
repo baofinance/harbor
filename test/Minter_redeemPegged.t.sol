@@ -862,8 +862,9 @@ contract TestMinterRedeemPegged is TestMinterMint {
 abstract contract TestMinterRedeemPeggedExact is TestMinterSetUp {
     address user;
 
-    /// @dev The schedule's one ratio, a fee when positive and a subsidy when negative.
-    function _ratio() internal view virtual returns (int256);
+    /// @dev The ratio of the schedule's band a redemption starting `belowThePeg` is priced in, a fee when positive and a
+    ///      subsidy when negative: each schedule here is flat below the peg and flat from it up.
+    function _ratio(bool belowThePeg) internal view virtual returns (int256);
 
     /// @dev A market whose genesis is at a price of one and a ratio of 1.5, `user` holding the pegged, then priced
     ///      at `price`.
@@ -876,8 +877,10 @@ abstract contract TestMinterRedeemPeggedExact is TestMinterSetUp {
         uint256 backing = IMinter(minter).collateralTokenBalance();
         uint256 supply = IPeggedToken_v1(peggedToken).mintedBy(minter);
         pegged = bound(pegged, 1e9, supply / 2);
-        uint256 keptPerUnit = uint256(1 ether - _ratio()); // what is left of each unit after the fee or subsidy
-        exact = backing * price >= supply * 1 ether
+        bool belowThePeg = backing * price < supply * 1 ether;
+        // what is left of each unit after the fee or subsidy
+        uint256 keptPerUnit = uint256(1 ether - _ratio(belowThePeg));
+        exact = !belowThePeg
             ? Math.mulDiv(pegged * keptPerUnit, 1 ether, price * rate)
             : Math.mulDiv(pegged * keptPerUnit, backing, supply * rate);
 
@@ -910,7 +913,7 @@ contract TestMinterRedeemPeggedExactFee is TestMinterRedeemPeggedExact {
         );
     }
 
-    function _ratio() internal view override returns (int256) {
+    function _ratio(bool) internal view override returns (int256) {
         return config.redeemPeggedIncentiveConfig.incentiveRatios[0];
     }
 }
@@ -921,11 +924,11 @@ contract TestMinterRedeemPeggedExactFee is TestMinterRedeemPeggedExact {
 contract TestMinterRedeemPeggedRoundedOnce is TestMinterSetUp {
     address user;
 
-    /// @dev A subsidy up to a ratio of 1.5 and a fee above it.
+    /// @dev A subsidy from the peg up to a ratio of 1.5 and a fee above it; free below the peg.
     function setUpConfig() internal virtual override {
         setUp_config(
             ic(ua(100), ia(0, 0)),
-            ic(ua(100, 150), ia(-50, -50, 70)),
+            ic(ua(100, 150), ia(0, -50, 70)),
             ic(ua(100), ia(0, 0)),
             ic(ua(100), ia(0, 0))
         );
@@ -980,16 +983,17 @@ contract TestMinterRedeemPeggedRoundedOnce is TestMinterSetUp {
     }
 }
 
-/// @notice ... subsidising at one rate up to the widest bound the storage holds, beyond every ratio reached here.
+/// @notice ... free below the peg, and subsidizing at one rate from the peg up to the widest bound the storage holds,
+/// beyond every ratio reached here.
 contract TestMinterRedeemPeggedExactSubsidy is TestMinterRedeemPeggedExact {
     function setUpConfig() internal virtual override {
-        IMinter.IncentiveConfig memory redeemPegged = ic(ua(100, 110), ia(-50, -50, 0));
+        IMinter.IncentiveConfig memory redeemPegged = ic(ua(100, 110), ia(0, -50, 0));
         redeemPegged.collateralRatioBandUpperBounds[1] = ConfigIncentiveLib.MAX_COLLATERAL_RATIO_BOUND;
         setUp_config(ic(ua(100), ia(0, 0)), redeemPegged, ic(ua(100), ia(0, 0)), ic(ua(100), ia(0, 0)));
     }
 
-    function _ratio() internal view override returns (int256) {
-        return config.redeemPeggedIncentiveConfig.incentiveRatios[0];
+    function _ratio(bool belowThePeg) internal view override returns (int256) {
+        return config.redeemPeggedIncentiveConfig.incentiveRatios[belowThePeg ? 0 : 1];
     }
 }
 
@@ -1059,12 +1063,12 @@ contract TestMinterRedeemPeggedAcrossBands is TestMinterSetUp {
         uint256 subsidyE54;
     }
 
-    /// @dev Redeeming pegged is subsidised 0.5% below the peg and 0.3% from the peg to 1.2, and charges 0.3% from 1.2
-    ///      to 1.5 and 0.8% above it.
+    /// @dev Redeeming pegged is free below the peg, subsidized 0.3% from the peg to 1.2, and charges 0.3% from 1.2 to 1.5
+    ///      and 0.8% above it.
     function setUpConfig() internal virtual override {
         setUp_config(
             ic(ua(100), ia(0, 0)),
-            ic(ua(100, 120, 150), ia(-50, -30, 30, 80)),
+            ic(ua(100, 120, 150), ia(0, -30, 30, 80)),
             ic(ua(100), ia(0, 0)),
             ic(ua(100), ia(0, 0))
         );
@@ -1190,32 +1194,24 @@ contract TestMinterRedeemPeggedAcrossBands is TestMinterSetUp {
         assertEq(IERC20(peggedToken).balanceOf(user), 0, "the caller's whole holding is redeemed");
     }
 
-    /// Below the peg a pegged token redeems for its share of the backing, and the band's subsidy is paid on top from
-    /// the reserve - exactly, with the event reporting the subsidised payout.
-    function test_redeemPegged_belowThePeg_paysTheConfiguredSubsidy() public {
+    /// Below the peg a pegged token redeems for its share of the backing and nothing more: no schedule may subsidize
+    /// there, so the reserve sends nothing though it is funded, and the event reports the share.
+    function test_redeemPegged_belowThePeg_paysItsShareOfTheBackingAndNoSubsidy() public {
         uint256 rate = 1 ether;
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(2000 ether, rate);
         setUp_collateral(100 ether, 80 ether, user); // a ratio of 1.8
         MockWrappedPriceOracle(priceOracle).setLatestAnswer(1000 ether, rate); // a ratio of 0.9, below the peg
         uint256 pegged = 10_000 ether;
-        uint256 expectedSubsidy;
-        uint256 expectedPaid;
-        {
-            // the share of the backing the pegged is a claim on, and the band's subsidy on it, exact
-            uint256 shareE36 = Math.mulDiv(
-                pegged * 1 ether,
-                IMinter(minter).collateralTokenBalance() * 1 ether,
-                IPeggedToken_v1(peggedToken).mintedBy(minter)
-            ) / 1 ether;
-            uint256 subsidyE54 = shareE36 * uint256(-config.redeemPeggedIncentiveConfig.incentiveRatios[0]);
-            expectedSubsidy = subsidyE54 / (rate * 1 ether);
-            expectedPaid = Math.min(
-                (shareE36 * 1 ether + subsidyE54) / (rate * 1 ether),
-                shareE36 / rate + expectedSubsidy
-            );
-        }
-        assertGt(expectedSubsidy, 0, "precondition: the band subsidises");
+        assertEq(config.redeemPeggedIncentiveConfig.incentiveRatios[0], 0, "fixture: the band below the peg is free");
+        // the share of the backing the pegged is a claim on, exact, and paid rounded down once
+        uint256 shareE36 = Math.mulDiv(
+            pegged * 1 ether,
+            IMinter(minter).collateralTokenBalance() * 1 ether,
+            IPeggedToken_v1(peggedToken).mintedBy(minter)
+        ) / 1 ether;
+        uint256 expectedPaid = shareE36 / rate;
         uint256 reserveBefore = IERC20(wrappedCollateralToken).balanceOf(reservePool);
+        assertGt(reserveBefore, 0, "fixture: the reserve is funded");
         uint256 heldBefore = IERC20(wrappedCollateralToken).balanceOf(user);
 
         vm.startPrank(user);
@@ -1224,15 +1220,11 @@ contract TestMinterRedeemPeggedAcrossBands is TestMinterSetUp {
         IPeggedToken_v1(peggedToken).redeemForCollateral(pegged, user, _minimums(0));
         vm.stopPrank();
 
-        assertEq(
-            reserveBefore - IERC20(wrappedCollateralToken).balanceOf(reservePool),
-            expectedSubsidy,
-            "the reserve sends exactly the band's subsidy"
-        );
+        assertEq(IERC20(wrappedCollateralToken).balanceOf(reservePool), reserveBefore, "the reserve sends nothing");
         assertEq(
             IERC20(wrappedCollateralToken).balanceOf(user) - heldBefore,
             expectedPaid,
-            "the redeemer is paid the share and the subsidy"
+            "the redeemer is paid the share"
         );
     }
 
