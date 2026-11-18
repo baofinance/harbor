@@ -50,7 +50,7 @@ abstract contract StabilityPoolManager is HarborDeployer {
     /// @dev Takes the market config, not the contract's constructor arguments — this function is the only
     ///      place that splits those values across constructor, `initialize` calldata and setters.
     ///      The terms stay setters on the contract deliberately: they are tuned on live markets by
-    ///      multisig batch (`queueStabilityPoolManagerConfig`, which
+    ///      multisig batch (`writeStabilityPoolManagerTerms`, which
     ///      `script/UpdateHarvestAndRebalanceConfig_AllMarkets.s.sol` queues for every market). Each action's bounty
     ///      ratio, bounty ceiling and cut ratio are set by one call, which is the only way to set any of them - see
     ///      `updateHarvestConfig` and `updateRebalanceConfig`.
@@ -58,7 +58,6 @@ abstract contract StabilityPoolManager is HarborDeployer {
         DeploymentTypes.State memory stateData,
         Config_MinterMarket marketConfig
     ) internal returns (address proxy) {
-        IHarborConfig cfg = IHarborConfig(address(marketConfig));
         string memory key = stabilityPoolManagerKey(marketConfig);
         _reportContract(key);
 
@@ -68,28 +67,42 @@ abstract contract StabilityPoolManager is HarborDeployer {
 
         proxy = _deployProxyAndRecord(stateData, key, impl, initData);
 
-        IStabilityPoolManager_v2(proxy).updateRebalanceThreshold(cfg.rebalanceThreshold());
-        IStabilityPoolManager_v2(proxy).updateRebalanceConfig(
-            cfg.rebalanceBountyRatio(),
-            cfg.rebalanceBountyCeiling(),
-            cfg.rebalanceCutRatio()
-        );
-        IStabilityPoolManager_v2(proxy).updateHarvestConfig(
-            cfg.harvestBountyRatio(),
-            cfg.harvestBountyCeiling(),
-            cfg.harvestCutRatio()
-        );
-        IStabilityPoolManager_v2(proxy).updateFeeReceiver(treasury());
+        writeStabilityPoolManagerSettings(marketConfig, Write.Now);
     }
 
-    /// @notice Queue for the multisig the calls that set a live manager's harvest and rebalance terms to what
-    ///         `marketConfig` gives - each action's bounty ratio, bounty ceiling and cut ratio, in the one call per
-    ///         action that sets them, as `deployStabilityPoolManager` sets them on a new manager. The manager must run
-    ///         StabilityPoolManager_v2 or StabilityPoolManager_v3 when the calls execute.
-    function queueStabilityPoolManagerConfig(Config_MinterMarket marketConfig) internal {
+    /// @notice Write the settings of `marketConfig`'s manager, as `mode` says: its rebalance threshold, its rebalance
+    ///         and harvest terms, and its fee receiver. A deploy writes them now, after the proxy; an upgrade queues
+    ///         them.
+    function writeStabilityPoolManagerSettings(Config_MinterMarket marketConfig, Write mode) internal {
         IHarborConfig cfg = IHarborConfig(address(marketConfig));
         string memory key = stabilityPoolManagerKey(marketConfig);
-        queue(
+        _write(
+            mode,
+            key,
+            abi.encodeCall(IStabilityPoolManager_v2.updateRebalanceThreshold, (cfg.rebalanceThreshold())),
+            string.concat(
+                "set the rebalance threshold to ",
+                _scaled(cfg.rebalanceThreshold()),
+                ", as the market config gives it"
+            )
+        );
+        writeStabilityPoolManagerTerms(marketConfig, mode);
+        _write(
+            mode,
+            key,
+            abi.encodeCall(IStabilityPoolManager_v2.updateFeeReceiver, (treasury())),
+            "pay its fees to the treasury"
+        );
+    }
+
+    /// @notice Write the harvest and rebalance terms of `marketConfig`'s manager, as `mode` says: each action's bounty
+    ///         ratio, bounty ceiling and cut ratio, in the one call per action that sets them. Queued, they retune a
+    ///         live manager, which must run StabilityPoolManager_v2 or StabilityPoolManager_v3 when the calls execute.
+    function writeStabilityPoolManagerTerms(Config_MinterMarket marketConfig, Write mode) internal {
+        IHarborConfig cfg = IHarborConfig(address(marketConfig));
+        string memory key = stabilityPoolManagerKey(marketConfig);
+        _write(
+            mode,
             key,
             abi.encodeCall(
                 IStabilityPoolManager_v2.updateRebalanceConfig,
@@ -105,7 +118,8 @@ abstract contract StabilityPoolManager is HarborDeployer {
                 ", as the market config gives them"
             )
         );
-        queue(
+        _write(
+            mode,
             key,
             abi.encodeCall(
                 IStabilityPoolManager_v2.updateHarvestConfig,

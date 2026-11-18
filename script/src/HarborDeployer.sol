@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
+import {Address} from "@openzeppelin/contracts/utils/Address.sol";
+
 import {HarborReporting} from "@harbor-script/src/HarborReporting.sol";
 import {SaltString} from "@bao-script/deployment/SaltString.sol";
 import {Config_MinterMarket, Market, MinterMarketConfigLib} from "@harbor-script/config/ConfigBase.sol";
@@ -270,22 +272,47 @@ abstract contract HarborDeployer is HarborReporting {
         return SaltString.key(market.peg, market.collateral);
     }
 
-    // ─── Role granting ─────────────────────────────────────────────────────────
+    // ─── Settings ──────────────────────────────────────────────────────────────
 
     // Harbor's share of the deploy's running commentary lives in `HarborReporting`, inherited above,
     // in its own file so that its permanently-uncovered message bodies do not mask the coverage of the
     // deployment code in this one.
 
-    function _grantRoles(
-        string memory granterLabel,
-        address target,
+    /// @notice How a contract's settings are written. `Now`: by calling the contract, as a deploy writes the settings
+    ///         of the contracts it stands up while it owns them. `Queued`: by queuing the same calls for the multisig,
+    ///         as an upgrade writes the settings of live contracts it does not own.
+    enum Write {
+        Now,
+        Queued
+    }
+
+    /// @dev Write a setting of the contract keyed `key`, as `mode` says: the call `data`, which `description` says what
+    ///      it does. A revert of a call made now is passed on unchanged.
+    function _write(Write mode, string memory key, bytes memory data, string memory description) internal {
+        if (mode == Write.Now) {
+            _reportSetting(key, description);
+            Address.functionCall(_predictAddress(key), data);
+        } else {
+            queue(key, data, description);
+        }
+    }
+
+    /// @dev Grant, on the contract keyed `key`, `grantee` - named `granteeLabel` - the `roles` that `roleDescription`
+    ///      names, as `mode` says.
+    function _writeRoleGrant(
+        Write mode,
+        string memory key,
         address grantee,
         string memory granteeLabel,
         uint256 roles,
         string memory roleDescription
     ) internal {
-        _reportRoleGrant(granterLabel, granteeLabel, roleDescription);
-        IHarborRoles(target).grantRoles(grantee, roles);
+        _write(
+            mode,
+            key,
+            abi.encodeCall(IHarborRoles.grantRoles, (grantee, roles)),
+            string.concat("grant the ", granteeLabel, " ", roleDescription)
+        );
     }
 
     // ─── Batch descriptions ────────────────────────────────────────────────────

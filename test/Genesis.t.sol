@@ -8,6 +8,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 import {IERC1967} from "@openzeppelin/contracts/interfaces/IERC1967.sol";
 
+import {HarborPauser_v1} from "@bao/HarborPauser_v1.sol";
 import {IBaoOwnable} from "@bao/interfaces/IBaoOwnable.sol";
 import {IHarborOwnable} from "@bao/interfaces/IHarborOwnable.sol";
 import {IHarborRoles} from "@bao/interfaces/IHarborRoles.sol";
@@ -78,7 +79,7 @@ contract Test_GenesisBase is TestMinterSetUp {
     function test_initEvents() public {
         vm.expectEmit();
         emit Initializable.Initialized(type(uint64).max); // from the logic contract constructor
-        address implementation = address(new Genesis_v2(minter));
+        address implementation = address(new Genesis_v2(minter, wrappedCollateralToken, peggedToken, leveragedToken));
 
         vm.expectEmit();
         emit IERC1967.Upgraded(implementation);
@@ -89,6 +90,21 @@ contract Test_GenesisBase is TestMinterSetUp {
         vm.expectEmit();
         emit Initializable.Initialized(1); // from the proxy delegate call
         UnsafeUpgrades.deployUUPSProxy(implementation, abi.encodeCall(Genesis_v2.initialize, (address(this), owner())));
+    }
+
+    /// A genesis implementation takes the market's addresses as given and reads nothing from the minter, so it is built
+    /// where the minter answers nothing, as a paused one does until the upgrade that unpauses it runs.
+    function test_implementation_isBuiltWhereTheMinterAnswersNothing() public {
+        address pausedMinter = address(new HarborPauser_v1());
+
+        address implementation = address(
+            new Genesis_v2(pausedMinter, wrappedCollateralToken, peggedToken, leveragedToken)
+        );
+
+        assertEq(IGenesis(implementation).MINTER(), pausedMinter, "the minter");
+        assertEq(IGenesis(implementation).WRAPPED_COLLATERAL_TOKEN(), wrappedCollateralToken, "the wrapped collateral");
+        assertEq(IGenesis(implementation).PEGGED_TOKEN(), peggedToken, "the pegged token");
+        assertEq(IGenesis(implementation).LEVERAGED_TOKEN(), leveragedToken, "the leveraged token");
     }
 
     function test_init() public {

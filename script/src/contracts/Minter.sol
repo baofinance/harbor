@@ -54,7 +54,6 @@ abstract contract Minter is HarborDeployer {
         DeploymentTypes.State memory stateData,
         Config_MinterMarket marketConfig
     ) internal returns (address proxy) {
-        IHarborConfig cfg = IHarborConfig(address(marketConfig));
         string memory key = minterKey(marketConfig);
         MarketAddresses memory addresses = marketAddresses(marketConfig);
 
@@ -64,22 +63,52 @@ abstract contract Minter is HarborDeployer {
 
         proxy = _deployProxyAndRecord(stateData, key, impl, initData);
 
-        IMinter(proxy).updateConfig(cfg.minterConfig());
-        IMinter(proxy).updateReservePool(reservePoolAddress(marketConfig));
-        IMinter(proxy).updateFeeReceiver(treasury());
-        IMinter(proxy).updatePriceOracle(addresses.oracle);
+        writeMinterSettings(marketConfig, impl, Write.Now);
+    }
 
-        // The manager harvests and mints fee-free; genesis only mints fee-free. Neither is deployed at
-        // this point — both are predicted addresses, which is what lets a minter deploy on its own.
-        _grantRoles(
+    /// @notice Write the settings of `marketConfig`'s minter, as `mode` says: its incentive config, reserve pool, fee
+    ///         receiver and oracle, then the roles of its manager and its genesis, read from `implementation`. A deploy
+    ///         writes them now, after the proxy; an upgrade queues them.
+    function writeMinterSettings(Config_MinterMarket marketConfig, address implementation, Write mode) internal {
+        IHarborConfig cfg = IHarborConfig(address(marketConfig));
+        string memory key = minterKey(marketConfig);
+        _write(
+            mode,
             key,
-            proxy,
+            abi.encodeCall(IMinter.updateConfig, (cfg.minterConfig())),
+            "load the market config's incentive config"
+        );
+        _write(
+            mode,
+            key,
+            abi.encodeCall(IMinter.updateReservePool, (reservePoolAddress(marketConfig))),
+            "read the reserve pool the deploy predicts"
+        );
+        _write(mode, key, abi.encodeCall(IMinter.updateFeeReceiver, (treasury())), "pay its fees to the treasury");
+        _write(
+            mode,
+            key,
+            abi.encodeCall(IMinter.updatePriceOracle, (marketAddresses(marketConfig).oracle)),
+            "read the price from the oracle proxy the deploy predicts"
+        );
+        // The manager harvests and mints fee-free; genesis only mints fee-free. Neither need be deployed: both are
+        // predicted addresses, which is what lets a minter deploy on its own.
+        _writeRoleGrant(
+            mode,
+            key,
             stabilityPoolManagerAddress(marketConfig),
             "stabilityPoolManager",
-            IMinter(proxy).HARVESTER_ROLE() | IMinter(proxy).ZERO_FEE_ROLE(),
+            IMinter(implementation).HARVESTER_ROLE() | IMinter(implementation).ZERO_FEE_ROLE(),
             "HARVESTER | ZERO_FEE"
         );
-        _grantRoles(key, proxy, genesisAddress(marketConfig), "genesis", IMinter(proxy).ZERO_FEE_ROLE(), "ZERO_FEE");
+        _writeRoleGrant(
+            mode,
+            key,
+            genesisAddress(marketConfig),
+            "genesis",
+            IMinter(implementation).ZERO_FEE_ROLE(),
+            "ZERO_FEE"
+        );
     }
 
     // ========== RESERVE POOL DEPLOYMENT ==========
@@ -109,14 +138,20 @@ abstract contract Minter is HarborDeployer {
 
         proxy = _deployProxyAndRecord(stateData, key, impl, initData);
 
+        writeReservePoolSettings(marketConfig, impl, Write.Now);
+    }
+
+    /// @notice Write the settings of `marketConfig`'s reserve pool, as `mode` says: the minter's role, read from
+    ///         `implementation`. A deploy writes them now, after the proxy; an upgrade queues them.
+    function writeReservePoolSettings(Config_MinterMarket marketConfig, address implementation, Write mode) internal {
         // REQUESTER lets the minter draw on the pool. The minter need not exist yet — this is its
         // predicted address, so a reserve pool can be deployed before, or without, the minter it serves.
-        _grantRoles(
-            key,
-            proxy,
+        _writeRoleGrant(
+            mode,
+            reservePoolKey(marketConfig),
             minterAddress(marketConfig),
             "minter",
-            ReservePool_v2(proxy).REQUESTER_ROLE(),
+            ReservePool_v2(implementation).REQUESTER_ROLE(),
             "REQUESTER"
         );
     }

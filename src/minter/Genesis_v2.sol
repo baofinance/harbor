@@ -94,19 +94,22 @@ contract Genesis_v2 is Initializable, UUPSUpgradeable, ContextUpgradeable, Harbo
 
     /// @notice In UUPS proxies the constructor is used only to stop the implementation being initialized to any version
     /// https://forum.openzeppelin.com/t/what-does-disableinitializers-function-mean/28730
+    /// @dev The market's addresses are taken as given, as the deploy predicts them, and nothing is read from the minter:
+    ///      so a genesis can be built for a market whose minter does not answer yet, as a paused one does until the
+    ///      upgrade that unpauses it runs.
     /// @custom:oz-upgrades-unsafe-allow constructor
-    constructor(address minter_) {
+    constructor(address minter_, address wrappedCollateralToken_, address peggedToken_, address leveragedToken_) {
         _disableInitializers();
 
         Token.ensureContract(minter_);
         // slither-disable-next-line missing-zero-check
         MINTER = minter_;
         // slither-disable-next-line missing-zero-check
-        WRAPPED_COLLATERAL_TOKEN = IMinter(minter_).WRAPPED_COLLATERAL_TOKEN();
+        WRAPPED_COLLATERAL_TOKEN = wrappedCollateralToken_;
         // slither-disable-next-line missing-zero-check
-        PEGGED_TOKEN = IMinter(minter_).PEGGED_TOKEN();
+        PEGGED_TOKEN = peggedToken_;
         // slither-disable-next-line missing-zero-check
-        LEVERAGED_TOKEN = IMinter(minter_).LEVERAGED_TOKEN();
+        LEVERAGED_TOKEN = leveragedToken_;
     }
 
     /// @notice The check that allow this contract to be upgraded:

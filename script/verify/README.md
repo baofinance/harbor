@@ -18,6 +18,12 @@ remediation - are kept, no longer compiled, under `deprecated/script/verify/`.
 
 ## Campaigns
 
+### [empty-markets-to-v4/](empty-markets-to-v4/)
+
+The 1.4 upgrade of the ten markets not live - GOLD's and SILVER's once emptied, MCAP's and USD's - one Safe batch per
+anchor, by `script/src/UpgradeMarketToV4.sol`. What it checks and how to run it:
+[empty-markets-to-v4/README.md](empty-markets-to-v4/README.md).
+
 ### [gold-silver-emptying/](gold-silver-emptying/)
 
 The emptying of GOLD's and SILVER's paused markets for a second genesis, one Safe batch per anchor, by

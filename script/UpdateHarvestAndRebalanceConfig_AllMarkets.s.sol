@@ -18,7 +18,7 @@ contract UpdateHarvestAndRebalanceConfig_AllMarkets is Script, StabilityPoolMana
     function build() internal override {
         Config_MinterMarket[] memory markets = allMintersConfig();
         for (uint256 i = 0; i < markets.length; ++i) {
-            queueStabilityPoolManagerConfig(markets[i]);
+            writeStabilityPoolManagerTerms(markets[i], Write.Queued);
         }
     }
 }

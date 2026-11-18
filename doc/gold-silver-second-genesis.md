@@ -111,16 +111,20 @@ waits on it. SILVER's batch does not.
 
 ## The upgrade and the second genesis (later)
 
-- Deploy the latest Minter, stability pool and manager implementations for the four markets, and upgrade each
-  proxy from the pauser. Emptied, they need no data migration. The v3 upgrade also reloaded each Minter's
-  config and set each manager's terms, and the later upgrade does the same for the versions it installs.
-- Load each market's config through the latest Minter's loader. GOLD's and SILVER's configs
-  (`ConfigPriceVolatility_115`, `_125` and `_130`) have not yet been checked against it, and the loader refuses
-  a config it rejects.
-- Upgrade each genesis contract to `Genesis_v2`. Its records are already those of a genesis before its first
+The 1.4 upgrade is built by `script/src/UpgradeMarketToV4.sol`, one Safe batch per anchor:
+
+- The anchor token upgrades to `PeggedToken_v1`, counting no market, since its supply is zero, and each market is
+  listed on it with `addMarket`. `Minter_v4` reads its market's count from the token, so this comes first.
+- Each market's leveraged token, reserve pool, Minter, pools, manager and genesis upgrade to their 1.4
+  implementations, from the pauser. Emptied, they need no data migration. Each then takes the settings a deploy
+  writes - the Minter's config loaded through the new loader, the manager's terms, every role - through the
+  deploy's own functions, so an upgraded market holds what a fresh deploy's holds.
+- Each genesis contract upgrades to `Genesis_v2`. Its records are already those of a genesis before its first
   deposit.
-- Add each market to its anchor token with `addMarket`. The anchor tokens' fair-value upgrade lists no GOLD or
-  SILVER market, since their supplies are zero by then.
+
+The campaign in [script/verify/empty-markets-to-v4/](../script/verify/empty-markets-to-v4/README.md) runs it on a
+fork of mainnet: each market refuses retail before its genesis ends, opens through its genesis, then mints and
+redeems both its tokens. GOLD's and SILVER's configs pass the new loader.
 
 The same upgrade serves MCAP's two markets and USD's four, which never opened: their storage already reads as a
 fresh deploy's, and none of them goes live on anything earlier than 1.4.

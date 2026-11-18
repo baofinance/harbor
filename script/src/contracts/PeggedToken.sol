@@ -68,15 +68,27 @@ abstract contract PeggedToken is HarborDeployer {
                 string.concat("Market config peg '", configPeg, "' does not match pegged token '", pegKey, "'")
             );
 
-            string memory marketKey = MinterMarketConfigLib.salt(market);
-            address minter = minterAddress(market);
-
             if (alreadyDeployed) {
-                _reportManualMarketAdd(tokenKey, peggedToken, minter, marketKey);
+                _reportManualMarketAdd(
+                    tokenKey,
+                    peggedToken,
+                    minterAddress(market),
+                    MinterMarketConfigLib.salt(market)
+                );
             } else {
-                _reportMarketAdd(tokenKey, marketKey);
-                IPeggedToken_v1(peggedToken).addMarket(minter);
+                writePeggedTokenMarket(market, Write.Now);
             }
         }
+    }
+
+    /// @notice List `marketConfig`'s market on its peg's token, by its predicted minter address, as `mode` says. A
+    ///         deploy lists each market now, after the token's proxy; an upgrade queues the listing.
+    function writePeggedTokenMarket(Config_MinterMarket marketConfig, Write mode) internal {
+        _write(
+            mode,
+            peggedTokenKey(MinterMarketConfigLib.peg(marketConfig)),
+            abi.encodeCall(IPeggedToken_v1.addMarket, (minterAddress(marketConfig))),
+            string.concat("list the market ", MinterMarketConfigLib.salt(marketConfig))
+        );
     }
 }

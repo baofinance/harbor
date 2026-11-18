@@ -399,7 +399,7 @@ abstract contract UpgradeMarketToV3 is Minter, StabilityPool, StabilityPoolManag
                 abi.encodeCall(UUPSUpgradeable.upgradeToAndCall, (managerImplementation, "")),
                 "upgrade to StabilityPoolManager_v2"
             );
-            queueStabilityPoolManagerConfig(config);
+            writeStabilityPoolManagerTerms(config, Write.Queued);
 
             string memory market = MinterMarketConfigLib.salt(config);
             {

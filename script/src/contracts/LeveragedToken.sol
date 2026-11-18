@@ -45,9 +45,23 @@ abstract contract LeveragedToken is HarborDeployer {
 
         leveragedToken = _deployProxyAndRecord(stateData, key, impl, initData);
 
-        // Grant minter roles
-        address minter = minterAddress(marketConfig);
-        uint256 roles = IMintableRole(leveragedToken).MINTER_ROLE() | IBurnableRole(leveragedToken).BURNER_ROLE();
-        _grantRoles(key, leveragedToken, minter, MinterMarketConfigLib.salt(marketConfig), roles, "MINTER | BURNER");
+        writeLeveragedTokenSettings(marketConfig, impl, Write.Now);
+    }
+
+    /// @notice Write the settings of `marketConfig`'s leveraged token, as `mode` says: the minter's roles, read from
+    ///         `implementation`. A deploy writes them now, after the proxy; an upgrade queues them.
+    function writeLeveragedTokenSettings(
+        Config_MinterMarket marketConfig,
+        address implementation,
+        Write mode
+    ) internal {
+        _writeRoleGrant(
+            mode,
+            leveragedTokenKey(marketConfig),
+            minterAddress(marketConfig),
+            MinterMarketConfigLib.salt(marketConfig),
+            IMintableRole(implementation).MINTER_ROLE() | IBurnableRole(implementation).BURNER_ROLE(),
+            "MINTER | BURNER"
+        );
     }
 }

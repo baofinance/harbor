@@ -246,7 +246,7 @@ contract Genesis_v1_EmptierTest is TestMinter_v2SetUp {
         _endAndPause(unclaimed);
         _empty(unclaimed);
 
-        _onto(address(new Genesis_v2(minter)));
+        _onto(address(new Genesis_v2(minter, wrappedCollateral, pegged, leveraged)));
 
         _assertBeforeItsFirstDeposit(unclaimed);
         address newcomer = makeAddr("newcomer");

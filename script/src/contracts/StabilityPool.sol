@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
+import {LibString} from "@solady/utils/LibString.sol";
+
 import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 import {DeploymentTypes} from "@bao-script/deployment/DeploymentTypes.sol";
 
@@ -73,7 +75,6 @@ abstract contract StabilityPool is HarborDeployer {
         string memory spKey = stabilityPoolKey(marketConfig, poolType);
         _reportContract(spKey);
 
-        IHarborConfig cfg = IHarborConfig(address(marketConfig));
         MarketAddresses memory addresses = marketAddresses(marketConfig);
 
         address impl = deployStabilityPoolImplementation(stateData, spKey, poolType, marketConfig, addresses);
@@ -82,29 +83,84 @@ abstract contract StabilityPool is HarborDeployer {
 
         proxy = _deployProxyAndRecord(stateData, spKey, impl, initData);
 
+        writeStabilityPoolSettings(poolType, marketConfig, impl, new address[](0), Write.Now);
+    }
+
+    /// @notice Write the settings of `marketConfig`'s `poolType` pool, as `mode` says: its fee receiver and
+    ///         early-withdrawal fee, each reward token of its type not among `registered`, then the manager's roles,
+    ///         read from `implementation`. A deploy writes them now, after the proxy, with nothing registered; an
+    ///         upgrade queues them with what the live pool has registered, as a pool refuses a token registered twice.
+    function writeStabilityPoolSettings(
+        StabilityPoolType poolType,
+        Config_MinterMarket marketConfig,
+        address implementation,
+        address[] memory registered,
+        Write mode
+    ) internal {
+        IHarborConfig cfg = IHarborConfig(address(marketConfig));
+        string memory key = stabilityPoolKey(marketConfig, poolType);
+        MarketAddresses memory addresses = marketAddresses(marketConfig);
+
         // The receiver first: with a fee set and no receiver, every withdrawal that pays the fee reverts.
-        IStabilityPool_v3(proxy).updateFeeReceiver(treasury());
-        IStabilityPool_v3(proxy).updateEarlyWithdrawalFeeRatio(cfg.stabilityPoolEarlyWithdrawalFeeRatio());
+        _write(
+            mode,
+            key,
+            abi.encodeCall(IStabilityPool_v3.updateFeeReceiver, (treasury())),
+            "pay its early-withdrawal fees to the treasury"
+        );
+        _write(
+            mode,
+            key,
+            abi.encodeCall(
+                IStabilityPool_v3.updateEarlyWithdrawalFeeRatio,
+                (cfg.stabilityPoolEarlyWithdrawalFeeRatio())
+            ),
+            string.concat(
+                "set its early-withdrawal fee to ",
+                _scaled(cfg.stabilityPoolEarlyWithdrawalFeeRatio()),
+                ", as the market config gives it"
+            )
+        );
 
         // A pool's type lives in the reward tokens it distributes, which are the tokens a rebalance may pay it
         // in. Both pools earn harvest rewards in wrapped collateral, and either may be paid collateral by a
         // rebalance where the market sells no leverage; the leveraged pool is additionally paid the leveraged
         // token where it does.
-        IMultipleRewardDistributor(proxy).registerRewardToken(addresses.wrappedCollateral);
+        _writeRewardTokenRegistration(mode, key, addresses.wrappedCollateral, registered);
         if (poolType == StabilityPoolType.Leveraged) {
-            IMultipleRewardDistributor(proxy).registerRewardToken(addresses.leveraged);
+            _writeRewardTokenRegistration(mode, key, addresses.leveraged, registered);
         }
 
-        // The manager rebalances into the pool and deposits its rewards. It is not deployed yet — this is
-        // its predicted address — but the ROLES are read off this pool, which is why the grant lives here:
-        // the pool exists by this line, and nothing above it needs to.
-        _grantRoles(
-            spKey,
-            proxy,
+        // The manager rebalances into the pool and deposits its rewards. It need not be deployed - this is its
+        // predicted address - and the roles are read from the pool's implementation.
+        _writeRoleGrant(
+            mode,
+            key,
             addresses.manager,
             "stabilityPoolManager",
-            IStabilityPool_v3(proxy).REBALANCER_ROLE() | IMultipleRewardDistributor(proxy).REWARD_DEPOSITOR_ROLE(),
+            IStabilityPool_v3(implementation).REBALANCER_ROLE() |
+                IMultipleRewardDistributor(implementation).REWARD_DEPOSITOR_ROLE(),
             "REBALANCER | REWARD_DEPOSITOR"
+        );
+    }
+
+    /// @dev Register `token` as a reward token of the pool keyed `key`, as `mode` says, unless `registered` holds it.
+    function _writeRewardTokenRegistration(
+        Write mode,
+        string memory key,
+        address token,
+        address[] memory registered
+    ) private {
+        for (uint256 i = 0; i < registered.length; ++i) {
+            if (registered[i] == token) {
+                return;
+            }
+        }
+        _write(
+            mode,
+            key,
+            abi.encodeCall(IMultipleRewardDistributor.registerRewardToken, (token)),
+            string.concat("register the reward token ", LibString.toHexString(token))
         );
     }
 }

@@ -1,5 +1,20 @@
 # regression: better=lower abs=500 rel=0.001 display={:.3e} ratchet=on
 
+src/minter/Genesis_v1.sol:Genesis_v1
+| function name            |    max |   display |
+|--------------------------|--------|-----------|
+| LEVERAGED_TOKEN          |    282 | 2.820e+02 |
+| PEGGED_TOKEN             |    283 | 2.830e+02 |
+| WRAPPED_COLLATERAL_TOKEN |    282 | 2.820e+02 |
+| balanceOf                |   2591 | 2.591e+03 |
+| claim                    |  92234 | 9.223e+04 |
+| deposit                  |  65386 | 6.539e+04 |
+| endGenesis               | 352530 | 3.525e+05 |
+| genesisIsEnded           |   2349 | 2.349e+03 |
+| initialize               |  71243 | 7.124e+04 |
+| proxiableUUID            |    352 | 3.520e+02 |
+| upgradeToAndCall         |  10767 | 1.077e+04 |
+
 src/minter/Minter_v4.sol:Minter_v4
 | function name                                    |    max |   display |
 |--------------------------------------------------|--------|-----------|
@@ -47,7 +62,7 @@ src/minter/Minter_v4.sol:Minter_v4
 | redeemLeveragedToken                             | 165785 | 1.658e+05 |
 | redeemLeveragedTokenDryRun                       |  83472 | 8.347e+04 |
 | redeemLeveragedTokenIncentiveRatio               |  37540 | 3.754e+04 |
-| redeemPeggedForCollateralRatio                   |  35058 | 3.506e+04 |
+| redeemPeggedForCollateralRatio                   |  35052 | 3.505e+04 |
 | redeemPeggedToken                                | 161218 | 1.612e+05 |
 | redeemPeggedTokenDryRun                          |  74778 | 7.478e+04 |
 | redeemPeggedTokenIncentiveRatio                  |  38561 | 3.856e+04 |

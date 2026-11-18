@@ -4,6 +4,7 @@ pragma solidity >=0.8.28 <0.9.0;
 import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 import {DeploymentTypes} from "@bao-script/deployment/DeploymentTypes.sol";
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
+import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 
 import {Genesis_v2} from "@harbor/minter/Genesis_v2.sol";
 
@@ -19,12 +20,16 @@ abstract contract Genesis is HarborDeployer {
     // ========== GENESIS DEPLOYMENT ==========
 
     /// @notice Deploy Genesis_v2 impl only, record in state.
+    /// @dev Receives the market's resolved addresses only, and takes its minter and tokens from them by name, as the
+    ///      minter's implementation does: built from predicted addresses, it reads nothing from the market.
     function deployGenesisImplementation(
         DeploymentTypes.State memory stateData,
         string memory key,
-        address minter
+        MarketAddresses memory addresses
     ) internal virtual returns (address impl) {
-        impl = address(new Genesis_v2(minter));
+        impl = address(
+            new Genesis_v2(addresses.minter, addresses.wrappedCollateral, addresses.pegged, addresses.leveraged)
+        );
         _reportImplementation(impl);
 
         _recordImplementation(stateData, key, "@harbor/minter/Genesis_v2.sol", "Genesis_v2", impl);
@@ -38,7 +43,7 @@ abstract contract Genesis is HarborDeployer {
         string memory key = genesisKey(marketConfig);
         _reportContract(key);
 
-        address impl = deployGenesisImplementation(stateData, key, minterAddress(marketConfig));
+        address impl = deployGenesisImplementation(stateData, key, marketAddresses(marketConfig));
 
         bytes memory initData = abi.encodeCall(Genesis_v2.initialize, (deployerOwner(), owner()));
 

@@ -48,16 +48,12 @@ abstract contract HarborReporting is Deployer {
         console.log("    [%s complete]", marketKey);
     }
 
-    /// @notice A role grant the deployer performed itself.
-    function _reportRoleGrant(
-        string memory granterLabel,
-        string memory granteeLabel,
-        string memory roleDescription
-    ) internal view virtual {
+    /// @notice A setting the deployer wrote itself, to the contract keyed `key`.
+    function _reportSetting(string memory key, string memory description) internal view virtual {
         if (!_shouldReport()) {
             return;
         }
-        console.log("      %s: %s role -> %s", granterLabel, roleDescription, granteeLabel);
+        console.log("      %s: %s", key, description);
     }
 
     /// @notice A role grant the deployer cannot perform, for the multisig to execute.
@@ -79,14 +75,6 @@ abstract contract HarborReporting is Deployer {
         console.log("      %s: %s role -> %s (MANUAL TX REQUIRED)", granterLabel, roleDescription, granteeLabel);
         console.log("          To:    %s", target);
         console.log("          Call:  grantRoles(%s, %s)", grantee, roles);
-    }
-
-    /// @notice A market the deployer added to a pegged token's list itself.
-    function _reportMarketAdd(string memory tokenLabel, string memory marketLabel) internal view virtual {
-        if (!_shouldReport()) {
-            return;
-        }
-        console.log("      %s: market -> %s", tokenLabel, marketLabel);
     }
 
     /// @notice A market the deployer cannot add to a pegged token's list, for the multisig to add.
