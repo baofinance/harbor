@@ -14,7 +14,8 @@ builds into `out/_campaign` and `cache/_campaign` so the main build's artifacts 
 unless at least one test ran.
 
 Campaigns whose operation has been carried out - the Minter v1→v2 and StabilityPool v1→v2 upgrades, the ETH::fxUSD SPL
-remediation - are kept, no longer compiled, under `deprecated/script/verify/`.
+remediation, the live markets' upgrade to Minter_v3, StabilityPool_v3 and StabilityPoolManager_v2 - are kept, no longer
+compiled, under `deprecated/script/verify/`. The v3 upgrade's rehearsal tests are kept under `deprecated/tests/toolchain/`.
 
 ## Campaigns
 
@@ -29,13 +30,6 @@ anchor, by `script/src/UpgradeMarketToV4.sol`. What it checks and how to run it:
 The emptying of GOLD's and SILVER's paused markets for a second genesis, one Safe batch per anchor, by
 `script/EmptyMarkets_SILVER_mainnet.s.sol` and `script/EmptyMarkets_GOLD_mainnet.s.sol`. What it checks and how to run
 it: [gold-silver-emptying/README.md](gold-silver-emptying/README.md).
-
-### [v3-upgrade/](v3-upgrade/)
-
-The upgrade of the markets a run names to Minter_v3, StabilityPool_v3 and StabilityPoolManager_v2, by `script/upgrade`
-and `script/Upgrade_MarketsToV3_mainnet.s.sol`, its rehearsal on anvil (`run-upgrade-rehearsal`), and the check of a
-mainnet batch on a fork (`check-upgraded-markets`). The runbook, what the upgrade changes and how the rehearsal checks it:
-[v3-upgrade/README.md](v3-upgrade/README.md).
 
 ### [sp-v3-reward-divisor-migration/](sp-v3-reward-divisor-migration/)
 

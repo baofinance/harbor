@@ -247,7 +247,7 @@ made"); the figures per wallet are the two compensation files, written by the re
   leveraged tokens into every wallet that lost, for the fund's fraction of its debt. Every amount is priced at the
   capture block's reading, held still for the batch, so it is fixed when the batch is built. The upgrade's build
   writes the payout as queued to [phase1.md](phase1.md). The runbook's compensation section is in
-  [script/verify/v3-upgrade/README.md](../../../script/verify/v3-upgrade/README.md).
+  [deprecated/script/verify/v3-upgrade/README.md](../../../deprecated/script/verify/v3-upgrade/README.md).
 - **Phase 2** is the remainder of each debt, what the exploits paid out; its form is to be settled.
 - **The tests:** `script/verify/incidents/CompensateRebalanceDilution.t.sol`, run by
   `script/verify/incidents/run-compensation-test`, size the payout as the minter prices it and run both markets'

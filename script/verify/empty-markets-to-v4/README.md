@@ -33,11 +33,10 @@ emptying campaign's tests, whose harness it uses.
   does.
 - `EmptyMarketsOpenOnV4.t.sol` — each upgraded market refuses retail before its genesis ends, opens through its
   genesis, then mints and redeems both its tokens, and harvests at its config's terms in the three cases it can meet
-  (no pool deposit, pools holding deposits, a bounty at its ceiling), by the v3 campaign's `MarketHarvestCheck`.
+  (no pool deposit, pools holding deposits, a bounty at its ceiling), by `MarketHarvestCheck.sol`.
 - `UpgradedMarketsMatchANativeDeploy.t.sol` — each upgraded market holds the settings a native 1.4 deploy of the same
   markets holds, deployed beside it under a salt of its own: those of its anchor token, minter, reserve pool, tokens,
-  pools, manager and genesis. `MarketSettingsV4.sol` reads the minter, the anchor token and the genesis; the v3
-  campaign's `MarketSettings` the pools and the manager.
+  pools, manager and genesis, each read by `MarketSettings.sol`.
 
 The comparison reads the roles a deploy grants - the manager's and the genesis's on the minter, the minter's on its
 tokens and reserve pool, the manager's on the pools - not every account holding a role, so a role an earlier version

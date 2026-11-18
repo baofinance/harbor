@@ -7,11 +7,10 @@ import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
 import {pegNamed} from "@harbor-script/src/AllMintersConfig.sol";
 import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
-import {MarketSettings} from "@harbor-script/verify/v3-upgrade/MarketSettings.sol";
 import {OracleSaltDeployRun} from "@harbor-test/HarborDeployRun.sol";
 
 import {EmptyAnchorsUpgradeSetUp} from "@harbor-script/verify/empty-markets-to-v4/EmptyAnchorsUpgradeSetUp.sol";
-import {MarketSettingsV4} from "@harbor-script/verify/empty-markets-to-v4/MarketSettingsV4.sol";
+import {MarketSettings} from "@harbor-script/verify/empty-markets-to-v4/MarketSettings.sol";
 
 /// @title UpgradedMarketsMatchANativeDeploy
 /// @notice Each of the ten markets not live, upgraded to release 1.4 (`EmptyAnchorsUpgradeSetUp`), holds the settings a
@@ -19,9 +18,9 @@ import {MarketSettingsV4} from "@harbor-script/verify/empty-markets-to-v4/Market
 ///         tokens, both its pools, its manager and its genesis - config, owners, roles, the addresses each names, limits,
 ///         windows, reward tokens and listings. A market that passes behaves as a native market would.
 /// @dev The production deploy deploys each anchor's markets beside the upgraded ones, under a salt of its own, wired to
-///      the live oracles and owned and paid as production's. `MarketSettingsV4` (the minter, anchor token and genesis)
-///      and `MarketSettings` (the pools and the manager) read both alike, and each address the native deploy placed is
-///      read as the upgraded market's at the same deploy key. Every difference is logged before the test fails.
+///      the live oracles and owned and paid as production's. `MarketSettings` reads both alike, and each address the
+///      native deploy placed is read as the upgraded market's at the same deploy key. Every difference is logged before
+///      the test fails.
 contract UpgradedMarketsMatchANativeDeploy is EmptyAnchorsUpgradeSetUp {
     /// @dev The salt prefix the native deploy runs under, beside the live one.
     string private constant NATIVE_SALT_PREFIX = "native_v4";
@@ -32,7 +31,6 @@ contract UpgradedMarketsMatchANativeDeploy is EmptyAnchorsUpgradeSetUp {
         HarborDeployer upgraded;
         HarborDeployer native;
         MarketSettings settings;
-        MarketSettingsV4 settingsV4;
         address[] nativeAddresses;
         address[] upgradedAddresses;
     }
@@ -55,7 +53,6 @@ contract UpgradedMarketsMatchANativeDeploy is EmptyAnchorsUpgradeSetUp {
             c.native = native;
         }
         c.settings = new MarketSettings();
-        c.settingsV4 = new MarketSettingsV4();
 
         // Every contract each deployment placed, by deploy key: the peg's anchor token, then each market's seven.
         c.nativeAddresses = new address[](1 + 7 * markets.length);
@@ -75,8 +72,8 @@ contract UpgradedMarketsMatchANativeDeploy is EmptyAnchorsUpgradeSetUp {
         uint256 differences = _differences(
             c,
             anchorKey,
-            c.settingsV4.serializeAnchorToken(string.concat("upgraded ", anchorKey), c.upgraded, markets[0]),
-            c.settingsV4.serializeAnchorToken(string.concat("native ", anchorKey), c.native, markets[0])
+            c.settings.serializeAnchorToken(string.concat("upgraded ", anchorKey), c.upgraded, markets[0]),
+            c.settings.serializeAnchorToken(string.concat("native ", anchorKey), c.native, markets[0])
         );
         for (uint256 i = 0; i < markets.length; ++i) {
             differences += _marketDifferences(c, markets[i]);
@@ -90,36 +87,32 @@ contract UpgradedMarketsMatchANativeDeploy is EmptyAnchorsUpgradeSetUp {
         count += _differences(
             c,
             key,
-            c.settingsV4.serializeMinter(string.concat("upgraded ", key), c.upgraded, market),
-            c.settingsV4.serializeMinter(string.concat("native ", key), c.native, market)
+            c.settings.serializeMinter(string.concat("upgraded ", key), c.upgraded, market),
+            c.settings.serializeMinter(string.concat("native ", key), c.native, market)
         );
         for (uint256 p = 0; p < 2; ++p) {
             HarborDeployer.StabilityPoolType poolType = HarborDeployer.StabilityPoolType(p);
             key = c.upgraded.stabilityPoolKey(market, poolType);
-            c.settings.serializePool(string.concat("upgraded ", key), c.upgraded, market, poolType);
-            c.settings.serializePool(string.concat("native ", key), c.native, market, poolType);
             count += _differences(
                 c,
                 key,
-                c.settings.serializePoolV3(string.concat("upgraded ", key), c.upgraded, market, poolType),
-                c.settings.serializePoolV3(string.concat("native ", key), c.native, market, poolType)
+                c.settings.serializePool(string.concat("upgraded ", key), c.upgraded, market, poolType),
+                c.settings.serializePool(string.concat("native ", key), c.native, market, poolType)
             );
         }
         key = c.upgraded.stabilityPoolManagerKey(market);
-        c.settings.serializeManager(string.concat("upgraded ", key), c.upgraded, market);
-        c.settings.serializeManager(string.concat("native ", key), c.native, market);
         count += _differences(
             c,
             key,
-            c.settings.serializeManagerV2(string.concat("upgraded ", key), c.upgraded, market),
-            c.settings.serializeManagerV2(string.concat("native ", key), c.native, market)
+            c.settings.serializeManager(string.concat("upgraded ", key), c.upgraded, market),
+            c.settings.serializeManager(string.concat("native ", key), c.native, market)
         );
         key = c.upgraded.genesisKey(market);
         count += _differences(
             c,
             key,
-            c.settingsV4.serializeGenesis(string.concat("upgraded ", key), c.upgraded, market),
-            c.settingsV4.serializeGenesis(string.concat("native ", key), c.native, market)
+            c.settings.serializeGenesis(string.concat("upgraded ", key), c.upgraded, market),
+            c.settings.serializeGenesis(string.concat("native ", key), c.native, market)
         );
     }
 

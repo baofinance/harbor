@@ -409,7 +409,7 @@ counts did not change, and the pegged price did not move.
 
 Decided 2026-10-28. The code is `script/src/CompensateRebalanceDilution.sol`, mixed into the v3 upgrade script; its
 tests are under `script/verify/incidents/`, and the runbook's compensation section is in
-[script/verify/v3-upgrade/README.md](../../../script/verify/v3-upgrade/README.md).
+[deprecated/script/verify/v3-upgrade/README.md](../../../deprecated/script/verify/v3-upgrade/README.md).
 
 - **The balance.** The holders' net loss, 0.4242 BTC and 8,230 EUR of value, equals the fees (0.1856 BTC and 4,275 EUR)
   plus what the exploits paid out (0.2386 BTC and 3,955 EUR). The wallets that lost are owed 14.58 wstETH in all, the

@@ -25,7 +25,7 @@ string constant PAYOUT_REPORT = "doc/incidents/2026-10-16-rebalance-dilution/pha
 /// @dev Rehearse on anvil, executing each batch as the multisig would, then run on mainnet:
 ///        script/upgrade --network mainnet --salt harbor_v1 --peg <peg> --collateral <name or *> --local
 ///        script/upgrade --network mainnet --salt harbor_v1 --peg <peg> --collateral <name or *> --account <name>
-///      `script/verify/v3-upgrade/run-upgrade-rehearsal` runs the rehearsal and checks it.
+///      The rehearsal's runner and its checks are kept, no longer run, under `deprecated/script/verify/v3-upgrade/`.
 contract Upgrade_MarketsToV3_mainnet is Script, CompensateRebalanceDilution {
     function build() internal override {
         // The config objects are script-side inputs, created outside the broadcast so they are not deployed.

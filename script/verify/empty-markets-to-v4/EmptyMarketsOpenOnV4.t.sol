@@ -14,9 +14,9 @@ import {IStabilityPoolManager_v2} from "@harbor/interfaces/IStabilityPoolManager
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {IHarborConfig} from "@harbor-script/config/IHarborConfig.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
-import {MarketHarvestCheck} from "@harbor-script/verify/v3-upgrade/MarketHarvestCheck.sol";
 
 import {EmptyAnchorsUpgradeSetUp} from "@harbor-script/verify/empty-markets-to-v4/EmptyAnchorsUpgradeSetUp.sol";
+import {MarketHarvestCheck} from "@harbor-script/verify/empty-markets-to-v4/MarketHarvestCheck.sol";
 
 /// @title EmptyMarketsOpenOnV4Test
 /// @notice The ten markets not live, upgraded to release 1.4 (`EmptyAnchorsUpgradeSetUp`): each refuses retail before
