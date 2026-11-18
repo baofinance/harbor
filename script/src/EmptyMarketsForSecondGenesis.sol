@@ -64,6 +64,11 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
 
     string private constant _WHAT = "empty for a second genesis";
 
+    /// @dev The account the read's valuation acts as, by impersonation, in a snapshot reverted after: an address with
+    ///      no code and no key. Not this deployer's own address, which a forge script refuses to let a run use.
+    address private constant _VALUER =
+        address(uint160(uint256(keccak256("harbor.EmptyMarketsForSecondGenesis.valuer"))));
+
     /// @notice What a genesis may hold beyond what its listed depositors may claim: the rounding its claims left, each
     ///         rounding its share of each token down by under a wei. A hundred covers a hundred claims; an unlisted
     ///         depositor's allocation is orders of magnitude more.
@@ -301,7 +306,7 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
     }
 
     /// @dev Fill each market's payments with what its minter pays for each beneficiary's tokens: every token the
-    ///      genesis contracts and pools hold is brought to this deployer, which the owner grants each minter's zero-fee
+    ///      genesis contracts and pools hold is brought to `_VALUER`, which the owner grants each minter's zero-fee
     ///      role; it redeems each beneficiary's anchors on the redeeming minter, then each depositor's leveraged on its
     ///      market's minter, paying the beneficiary. All in a snapshot, reverted after.
     function _redeemAtTheCapture(AnchorEmptyingInput memory input, address[][] memory depositors) private {
@@ -316,13 +321,17 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
             _takeAll(redeeming.pegged, addresses.leveragedPool);
             uint256 zeroFeeRole = IMinter(addresses.minter).ZERO_FEE_ROLE();
             _vm.startPrank(owner());
-            IBaoRoles(addresses.minter).grantRoles(address(this), zeroFeeRole);
+            IBaoRoles(addresses.minter).grantRoles(_VALUER, zeroFeeRole);
             _vm.stopPrank();
+        }
+        (address[] memory beneficiaries, uint256[] memory anchors) = _anchorsOwed(input, depositors);
+
+        _vm.startPrank(_VALUER);
+        for (uint256 i = 0; i < input.markets.length; ++i) {
+            MarketAddresses memory addresses = marketAddresses(input.markets[i].market);
             IERC20(addresses.leveraged).forceApprove(addresses.minter, type(uint256).max);
         }
         IERC20(redeeming.pegged).forceApprove(redeeming.minter, type(uint256).max);
-
-        (address[] memory beneficiaries, uint256[] memory anchors) = _anchorsOwed(input, depositors);
         for (uint256 i = 0; i < input.markets.length; ++i) {
             MarketAddresses memory addresses = marketAddresses(input.markets[i].market);
             address genesis = genesisAddress(input.markets[i].market);
@@ -345,15 +354,16 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
             }
             input.markets[i].payments = _firstPayments(payments, count);
         }
+        _vm.stopPrank();
         _vm.revertToState(snapshot);
     }
 
-    /// @dev Bring all `holder` holds of `token` to this deployer.
+    /// @dev Bring all `holder` holds of `token` to `_VALUER`.
     function _takeAll(address token, address holder) private {
         uint256 amount = IERC20(token).balanceOf(holder);
         if (amount != 0) {
             _vm.startPrank(holder);
-            IERC20(token).safeTransfer(address(this), amount);
+            IERC20(token).safeTransfer(_VALUER, amount);
             _vm.stopPrank();
         }
     }

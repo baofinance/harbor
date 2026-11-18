@@ -51,7 +51,7 @@
 | script/src/Deploy_MCAP_Minter.sol                                               | X  71% (5/7)       | X  67% (4/6)       | -  N/A (0/0)     | X  50% (1/2)     |
 | script/src/Deploy_SILVER_Minter.sol                                             | X  71% (5/7)       | X  67% (4/6)       | -  N/A (0/0)     | X  50% (1/2)     |
 | script/src/Deploy_USD_Minter.sol                                                | X  78% (7/9)       | X  75% (6/8)       | -  N/A (0/0)     | X  50% (1/2)     |
-| script/src/EmptyMarketsForSecondGenesis.sol                                     | X  96% (253/263)   | X  97% (342/353)   | X  58% (18/31)   | ✓ 100% (24/24)   |
+| script/src/EmptyMarketsForSecondGenesis.sol                                     | X  96% (257/267)   | X  97% (349/360)   | X  58% (18/31)   | ✓ 100% (24/24)   |
 | script/src/GoldSilverMarkets.sol                                                | ✓ 100% (24/24)     | ✓ 100% (21/21)     | -  N/A (0/0)     | ✓ 100% (3/3)     |
 | script/src/HarborDeployStack.sol                                                | ✓ 100% (31/31)     | ✓ 100% (29/29)     | X  67% (2/3)     | ✓ 100% (5/5)     |
 | script/src/HarborDeployer.sol                                                   | X  87% (92/106)    | X  97% (99/102)    | X  86% (6/7)     | X  71% (30/42)   |
@@ -101,4 +101,4 @@
 | src/util/ERC20MetadataLib_v1.sol                                                | ✓ 100% (24/24)     | ✓ 100% (22/22)     | ✓ 100% (4/4)     | ✓ 100% (4/4)     |
 | src/util/FmtLib.sol                                                             | X  89% (17/19)     | X  92% (24/26)     | X  75% (3/4)     | ✓ 100% (1/1)     |
 | src/util/WordCodec.sol                                                          | ✓ 100% (15/15)     | ✓ 100% (14/14)     | -  N/A (0/0)     | ✓ 100% (4/4)     |
-| Total                                                                           | X  78% (5237/6754) | X  78% (5826/7482) | X  60% (594/982) | X  79% (727/918) |
+| Total                                                                           | X  78% (5241/6758) | X  78% (5833/7489) | X  60% (594/982) | X  79% (727/918) |

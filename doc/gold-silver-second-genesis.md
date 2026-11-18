@@ -115,7 +115,12 @@ Decided (2026-11-18): GOLD's batch takes the sail and refunds the collateral the
 
 ## The upgrade and the second genesis (later)
 
-The 1.4 upgrade is built by `script/src/UpgradeMarketToV4.sol`, one Safe batch per anchor:
+The 1.4 upgrade is built by `script/src/UpgradeMarketToV4.sol`, one Safe batch per anchor, saved by the anchor's script:
+`script/UpgradeMarketsToV4_<PEG>_mainnet.s.sol`, for GOLD, SILVER, MCAP and USD. GOLD's and SILVER's run once their
+emptying has executed; their read refuses a market that holds anything. Each runs with
+`script/run-script UpgradeMarketsToV4_<PEG>_mainnet --salt harbor_v1 --network mainnet`. All six scripts, the two
+emptyings and the four upgrades, were rehearsed on a local fork of mainnet on 2026-11-18, each batch executed as the
+multisig.
 
 - The anchor token upgrades to `PeggedToken_v1`, counting no market, since its supply is zero, and each market is
   listed on it with `addMarket`. `Minter_v4` reads its market's count from the token, so this comes first.

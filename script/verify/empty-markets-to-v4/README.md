@@ -7,7 +7,7 @@ anything earlier than 1.4. What the work is for: [doc/gold-silver-second-genesis
 
 ## What the upgrade does
 
-One Safe batch per anchor:
+One Safe batch per anchor, saved by `script/UpgradeMarketsToV4_<PEG>_mainnet.s.sol`:
 
 1. The anchor token upgrades to `PeggedToken_v1`, counting no market, and each market is listed on it. `Minter_v4`
    reads its market's minted count from it, so it goes first.
