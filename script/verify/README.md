@@ -18,6 +18,12 @@ remediation - are kept, no longer compiled, under `deprecated/script/verify/`.
 
 ## Campaigns
 
+### [gold-silver-emptying/](gold-silver-emptying/)
+
+The emptying of GOLD's and SILVER's paused markets for a second genesis, one Safe batch per anchor, by
+`script/EmptyMarkets_SILVER_mainnet.s.sol` and `script/EmptyMarkets_GOLD_mainnet.s.sol`. What it checks and how to run
+it: [gold-silver-emptying/README.md](gold-silver-emptying/README.md).
+
 ### [v3-upgrade/](v3-upgrade/)
 
 The upgrade of the markets a run names to Minter_v3, StabilityPool_v3 and StabilityPoolManager_v2, by `script/upgrade`

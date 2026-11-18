@@ -6,7 +6,6 @@ import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/U
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {LibString} from "@solady/utils/LibString.sol";
 
-import {HarborPauser_v1} from "@bao/HarborPauser_v1.sol";
 import {DeploymentState} from "@bao-script/deployment/DeploymentState.sol";
 import {DeploymentTypes} from "@bao-script/deployment/DeploymentTypes.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
@@ -19,6 +18,7 @@ import {IHarborConfig} from "@harbor-script/config/IHarborConfig.sol";
 import {HolderCaptureLib} from "@harbor-script/holders/HolderCaptureLib.sol";
 import {isFrozen} from "@harbor-script/src/AllMintersConfig.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
+import {pausedAnswer} from "@harbor-script/src/Pausers.sol";
 import {Minter} from "@harbor-script/src/contracts/Minter.sol";
 import {StabilityPool} from "@harbor-script/src/contracts/StabilityPool.sol";
 import {StabilityPoolManager} from "@harbor-script/src/contracts/StabilityPoolManager.sol";
@@ -655,12 +655,11 @@ abstract contract UpgradeMarketToV3 is Minter, StabilityPool, StabilityPoolManag
         }
     }
 
-    /// @dev Requires the proxy named `key` at `proxy` to revert `call` with the pausers' `Paused` - BaoPauser_v1, which
-    ///      froze the live markets, and its successor HarborPauser_v1 revert every call with it.
+    /// @dev Requires the proxy named `key` at `proxy` to revert `call` with the pausers' `Paused`.
     function _requirePaused(string memory key, address proxy, bytes memory call) private view {
-        (bool answered, bytes memory reason) = proxy.staticcall(call);
+        (bool answered, bool paused) = pausedAnswer(proxy, call);
         require(
-            !answered && reason.length >= 4 && bytes4(reason) == HarborPauser_v1.Paused.selector,
+            paused,
             string.concat(
                 key,
                 answered ? " answers" : " reverts other than Paused",

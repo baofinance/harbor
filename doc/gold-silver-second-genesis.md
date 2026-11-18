@@ -53,7 +53,9 @@ At that block's prices, the holders are owed $5.34 in wstETH, and the multisig $
 - **Each pool empty:** no supply, no holder record, and every reward stream record zero. This is the state the
   v3 upgrade tool upgrades directly, with no migration (`UpgradeMarketToV3._readPoolUpgradeInput`).
 - **The latest implementations**, deployed for these markets.
-- **A new genesis contract per market**, holding the Minter's zero-fee role.
+- **Each genesis contract as one before its first deposit**: not ended, no shares, no totals. `Genesis_v2` reads
+  `Genesis_v1`'s storage, so the same contract, upgraded, runs the second genesis, and the Minter's zero-fee grant to
+  its address stands.
 - **Each market listed on its anchor token**, with `addMarket`, once the token runs the fair-value
   implementation.
 
@@ -61,7 +63,8 @@ At that block's prices, the holders are owed $5.34 in wstETH, and the multisig $
 
 One multisig batch per anchor. In order:
 
-1. Each genesis sends its unclaimed tokens to the Minters (`sweep`), and is then upgraded to the pauser.
+1. Each genesis is upgraded to `Genesis_v1_Emptier` with a call that sends its unclaimed tokens to the Minters,
+   deletes its unclaimed depositor's shares, its totals and its ended flag, and upgrades it to the pauser.
 2. Each pool is upgraded to `StabilityPool_v2_Emptier` with a call that empties it. The call sends the pool's
    anchors to the anchor's stETH Minter and its other tokens to the multisig. It sets the pool's supply, its
    holders' records and its reward stream records to zero, and upgrades the pool back to the pauser.
@@ -71,8 +74,9 @@ One multisig batch per anchor. In order:
    unless both the Minter's tokens then have a supply of zero, and upgrades the Minter back to the pauser. The
    stETH Minter goes first: it burns the anchors both markets' contracts held.
 
-The two one-off contracts are in `script/EmptyMarket_v2/`. A fork campaign in `script/verify/` tests the batch
-against mainnet state before it is proposed.
+The two one-off contracts are in `script/EmptyMarket_v2/`. The batches are built by
+`script/EmptyMarkets_SILVER_mainnet.s.sol` and `script/EmptyMarkets_GOLD_mainnet.s.sol`, and tested against mainnet
+state by the campaign in [script/verify/gold-silver-emptying/](../script/verify/gold-silver-emptying/README.md).
 
 Decided (2026-11-18):
 
@@ -81,7 +85,8 @@ Decided (2026-11-18):
 - GOLD is paid at 0.990, its share of the backing. Paying par would subsidize a redemption below the peg, which
   the Minter's own config rules refuse.
 - The pool floors are bought out: their holders are paid, and the pools are emptied.
-- The old genesis contracts are paused. Their recorded shares are paid in the batch.
+- Each genesis contract's records are reset in the batch, and it is paused. Its depositor's shares are paid in the
+  batch, so nothing is lost by deleting them. The same contract runs the second genesis.
 - Each proxy goes back to the pauser in the same call. Going back costs no more gas than leaving the one-off
   contract in place, and the upgrade tools recognize a paused proxy by the pauser's `Paused` revert.
 
@@ -112,7 +117,10 @@ waits on it. SILVER's batch does not.
 - Load each market's config through the latest Minter's loader. GOLD's and SILVER's configs
   (`ConfigPriceVolatility_115`, `_125` and `_130`) have not yet been checked against it, and the loader refuses
   a config it rejects.
-- Deploy a new genesis contract per market, and grant it the Minter's zero-fee role.
+- Upgrade each genesis contract to `Genesis_v2`. Its records are already those of a genesis before its first
+  deposit.
 - Add each market to its anchor token with `addMarket`. The anchor tokens' fair-value upgrade lists no GOLD or
   SILVER market, since their supplies are zero by then.
-- The old genesis contracts stay paused.
+
+The same upgrade serves MCAP's two markets and USD's four, which never opened: their storage already reads as a
+fresh deploy's, and none of them goes live on anything earlier than 1.4.

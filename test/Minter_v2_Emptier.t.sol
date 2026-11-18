@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {Test} from "forge-std/Test.sol";
-import {UnsafeUpgrades, Upgrades} from "openzeppelin-foundry-upgrades/Upgrades.sol";
+import {Upgrades} from "openzeppelin-foundry-upgrades/Upgrades.sol";
 import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {IERC5313} from "@openzeppelin/contracts/interfaces/IERC5313.sol";
 
 import {HarborPauser_v1} from "@bao/HarborPauser_v1.sol";
 import {MintableBurnableERC20_v1} from "@bao/MintableBurnableERC20_v1.sol";
@@ -16,55 +14,35 @@ import {MockERC20} from "@bao-test/mocks/MockERC20.sol";
 
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {Minter_v2} from "@harbor/minter/Minter_v2.sol";
-import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 
 import {IMinter_v2_Emptier} from "@harbor-script/EmptyMarket_v2/IMinter_v2_Emptier.sol";
 import {Minter_v2_Emptier} from "@harbor-script/EmptyMarket_v2/Minter_v2_Emptier.sol";
+
+import {TestMinter_v2SetUp} from "@harbor-test/harness/Minter_v2SetUp.sol";
 
 /// @title Minter_v2_EmptierTest
 /// @notice A paused Minter_v2 emptied for a second genesis: what `Minter_v2_Emptier.emptyAndPause` burns, pays and
 ///         records, and that it leaves the minter paused. The minter is a hand-built Minter_v2 fixture, the version the
 ///         mainnet minters ran before their pause, its state minted through v2's own free mints.
-contract Minter_v2_EmptierTest is Test {
+contract Minter_v2_EmptierTest is TestMinter_v2SetUp {
     /// @dev The wrapped collateral each of the fixture's two free mints takes.
     uint256 internal constant MINTED = 10 ether;
 
     /// @dev What the pauser reverts every call with.
     string internal constant PAUSED_MESSAGE = "Contract is paused and all functions are disabled";
 
-    address internal pauser;
-    address internal multisig;
     address internal emptier;
-    address internal wrappedCollateral;
-    address internal pegged;
-    address internal leveraged;
-    /// @dev The Minter_v2 implementation the minter ran before its pause.
-    address internal minterV2;
-    address internal minter;
     address internal holder;
 
     uint256 internal countBefore;
     uint256 internal recordBefore;
     uint256 internal heldBefore;
 
-    function setUp() public {
-        pauser = address(new HarborPauser_v1());
-        multisig = IERC5313(pauser).owner();
+    function setUp() public override {
+        super.setUp();
         emptier = address(new Minter_v2_Emptier(multisig));
         holder = makeAddr("holder");
-
-        wrappedCollateral = address(new MockERC20("Wrapped collateral", "WCOL", 18));
-        pegged = _newToken("Pegged", "PEG");
-        leveraged = _newToken("Leveraged", "LEV");
-
-        minterV2 = address(new Minter_v2(wrappedCollateral, pegged, leveraged, "burnFrom(address,uint256)"));
-        minter = UnsafeUpgrades.deployUUPSProxy(minterV2, abi.encodeCall(Minter_v2.initialize, (address(this))));
-        address oracle = address(new MockWrappedPriceOracle());
-        MockWrappedPriceOracle(oracle).setLatestAnswer(1 ether, 1 ether);
-        Minter_v2(minter).updatePriceOracle(oracle);
         IBaoRoles(minter).grantRoles(address(this), Minter_v2(minter).ZERO_FEE_ROLE());
-        _grantMinterAndBurner(pegged, minter);
-        _grantMinterAndBurner(leveraged, minter);
 
         MockERC20(wrappedCollateral).mint(address(this), 2 * MINTED);
         IERC20(wrappedCollateral).approve(minter, 2 * MINTED);
@@ -87,20 +65,6 @@ contract Minter_v2_EmptierTest is Test {
     // ═══════════════════════════════════════════════════════════════════════
     // Helpers
     // ═══════════════════════════════════════════════════════════════════════
-
-    function _newToken(string memory name, string memory symbol) internal returns (address token) {
-        token = UnsafeUpgrades.deployUUPSProxy(
-            address(new MintableBurnableERC20_v1()),
-            abi.encodeCall(MintableBurnableERC20_v1.initialize, (address(this), name, symbol))
-        );
-    }
-
-    function _grantMinterAndBurner(address token, address account) internal {
-        IBaoRoles(token).grantRoles(
-            account,
-            MintableBurnableERC20_v1(token).MINTER_ROLE() | MintableBurnableERC20_v1(token).BURNER_ROLE()
-        );
-    }
 
     /// @dev `amount` of `token` minted to a wallet outside the minter, by another minter of the token, as GOLD's two
     ///      markets both mint GOLD.

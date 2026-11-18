@@ -5,6 +5,16 @@ import {Vm} from "forge-std/Vm.sol";
 import {stdJson} from "forge-std/StdJson.sol";
 import {LibString} from "@solady/utils/LibString.sol";
 
+import {HarborPauser_v1} from "@bao/HarborPauser_v1.sol";
+
+/// @notice How `proxy` answers `call`: whether it answered, and whether it refused it with the pausers' `Paused` -
+///         BaoPauser_v1, which froze the live markets, and its successor HarborPauser_v1 refuse every call with it.
+function pausedAnswer(address proxy, bytes memory call) view returns (bool answered, bool paused) {
+    bytes memory reason;
+    (answered, reason) = proxy.staticcall(call);
+    paused = !answered && reason.length >= 4 && bytes4(reason) == HarborPauser_v1.Paused.selector;
+}
+
 /// @notice A pauser implementation bao-base has deployed: its contract type - `BaoPauser_v1`, `HarborPauser_v1` - and its
 ///         address. A proxy upgraded to a pauser is paused: every call to it reverts `Paused` until it is upgraded again.
 struct Pauser {
