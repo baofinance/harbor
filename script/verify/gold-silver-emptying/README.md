@@ -32,12 +32,16 @@ script/verify/run-campaign-test script/verify/gold-silver-emptying tmp/gold-silv
 ```
 
 It forks mainnet at the chain's head, and at the capture's block, so it needs archival access. `-vv` shows each
-payment the read finds and the gas each batch's execution takes in the test.
+payment the read finds and the gas each batch's execution takes in the test. Run it before the batches are built and
+executed.
 
-- `EmptyMarketsForSecondGenesis.t.sol` — each anchor's batch as the script builds it, executed as the multisig: every
-  supply, count and record at zero, every pool empty by the v3 upgrade's test, every genesis as one before its first
-  deposit, each beneficiary paid, the excess with the multisig, every contract paused. GOLD's build refused without
-  the take while the wallet holds its leveraged token. GOLD's batch taking that holding and refunding it, and the
-  refund checked against the collateral the GOLD::fxUSD genesis put behind the holding, read at the capture's block.
+- `EmptyMarketsForSecondGenesisAtHead.t.sol` — the checks in `test/harness/EmptyMarketsForSecondGenesisChecks.sol`, at
+  the chain's head: each anchor's batch as the script builds it, executed as the multisig, leaves every supply, count
+  and record at zero, every pool empty by the v3 upgrade's test, every genesis as one before its first deposit, each
+  beneficiary paid, the excess with the multisig, and every contract paused. GOLD's build is refused without the take
+  while the wallet holds its leveraged token. GOLD's batch takes that holding and refunds it, and the refund is checked
+  against the collateral the GOLD::fxUSD genesis put behind the holding.
 
-The burner's unit tests are in harbor's permanent suite, `test/MintableBurnableERC20_v1_Burner.t.sol`.
+harbor's permanent suite runs the same checks on every change, forked at a pinned block before the emptying
+(`test/upgrade/EmptyMarketsForSecondGenesis.t.sol`), and the burner's unit tests
+(`test/MintableBurnableERC20_v1_Burner.t.sol`).

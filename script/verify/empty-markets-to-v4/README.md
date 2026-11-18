@@ -25,18 +25,21 @@ before its pause.
 script/verify/run-campaign-test script/verify/empty-markets-to-v4 tmp/empty-markets-to-v4/campaign.log -vv
 ```
 
-It forks mainnet at the chain's head, and at the capture's block, so it needs archival access. It also runs the
-emptying campaign's tests, whose harness it uses.
+It forks mainnet at the chain's head, and at the capture's block, so it needs archival access. Run it before the
+batches are built and executed. It runs, at the chain's head, the checks in `test/harness/`, whose setup
+(`EmptyAnchorsUpgradeSetUp.sol`) empties each anchor's markets first where they hold anything, then upgrades them.
+GOLD's emptying takes its wallet's leveraged token against a refund, as the batch does.
 
-- `EmptyAnchorsUpgradeSetUp.sol` — the setup both tests share: for each anchor, its markets emptied first where they
-  hold anything, then upgraded. GOLD's emptying takes its wallet's leveraged token against a refund, as the batch
-  does.
-- `EmptyMarketsOpenOnV4.t.sol` — each upgraded market refuses retail before its genesis ends, opens through its
-  genesis, then mints and redeems both its tokens, and harvests at its config's terms in the three cases it can meet
-  (no pool deposit, pools holding deposits, a bounty at its ceiling), by `MarketHarvestCheck.sol`.
-- `UpgradedMarketsMatchANativeDeploy.t.sol` — each upgraded market holds the settings a native 1.4 deploy of the same
-  markets holds, deployed beside it under a salt of its own: those of its anchor token, minter, reserve pool, tokens,
-  pools, manager and genesis, each read by `MarketSettings.sol`.
+- `EmptyMarketsOpenOnV4AtHead.t.sol` — `EmptyMarketsOpenOnV4Checks`: each upgraded market refuses retail before its
+  genesis ends, opens through its genesis, then mints and redeems both its tokens, and harvests at its config's terms
+  in the three cases it can meet (no pool deposit, pools holding deposits, a bounty at its ceiling), by
+  `MarketHarvestCheck.sol`.
+- `UpgradedMarketsMatchANativeDeployAtHead.t.sol` — `UpgradedMarketsMatchANativeDeployChecks`: each upgraded market
+  holds the settings a native 1.4 deploy of the same markets holds, deployed beside it under a salt of its own: those
+  of its anchor token, minter, reserve pool, tokens, pools, manager and genesis, each read by `MarketSettings.sol`.
+
+harbor's permanent suite runs the same checks on every change, forked at a pinned block before the emptying
+(`test/upgrade/EmptyMarketsOpenOnV4.t.sol`, `test/upgrade/UpgradedMarketsMatchANativeDeploy.t.sol`).
 
 The comparison reads the roles a deploy grants - the manager's and the genesis's on the minter, the minter's on its
 tokens and reserve pool, the manager's on the pools - not every account holding a role, so a role an earlier version

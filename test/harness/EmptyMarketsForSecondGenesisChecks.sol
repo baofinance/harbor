@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {Test, console} from "forge-std/Test.sol";
+import {console} from "forge-std/Test.sol";
 import {Upgrades} from "openzeppelin-foundry-upgrades/Upgrades.sol";
 import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
-import {LibString} from "@solady/utils/LibString.sol";
 
 import {HarborPauser_v1} from "@bao/HarborPauser_v1.sol";
+import {BaoTest} from "@bao-test/BaoTest.sol";
 
 import {IGenesis} from "@harbor/interfaces/IGenesis.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
@@ -24,47 +24,20 @@ import {
     SAIL_WALLET_REFUND,
     UNCLAIMED_GENESIS_DEPOSITOR
 } from "@harbor-script/src/GoldSilverMarkets.sol";
-import {HolderCaptureLib} from "@harbor-script/holders/HolderCaptureLib.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {pauserNamed} from "@harbor-script/src/Pausers.sol";
-import {FROZEN_MARKETS_CAPTURE} from "@harbor-script/Upgrade_MarketsToV3_mainnet.s.sol";
 
-/// @notice The emptying as the scripts run it, held by a test: its two steps, the batch then executed as the multisig
-///         executes it.
-contract AnchorEmptyingRun is EmptyMarketsForSecondGenesis {
-    constructor() {
-        _setSaltPrefix("harbor_v1");
-    }
+import {AnchorEmptyingRun, BEFORE_THE_EMPTYING} from "@harbor-test/harness/AnchorEmptyingRun.sol";
 
-    function read(
-        string memory anchor,
-        Config_MinterMarket[] memory markets,
-        address[][] memory genesisDepositors,
-        TakenSail[][] memory takenSails
-    ) public returns (AnchorEmptyingInput memory) {
-        return readAnchorEmptying(anchor, markets, genesisDepositors, takenSails, FROZEN_MARKETS_CAPTURE, "mainnet");
-    }
-
-    /// @dev Queue the batch, then execute it as the multisig, logging the gas the execution takes. The figure is a
-    ///      guide, not the mainnet cost: it is measured inside one test transaction, where storage the read touched is
-    ///      already warm.
-    function empty(AnchorEmptyingInput memory input) public {
-        emptyAnchor(input, "mainnet");
-        uint256 gasBefore = gasleft();
-        _executeQueued();
-        console.log(string.concat(input.anchor, " batch execution gas ", LibString.toString(gasBefore - gasleft())));
-    }
-}
-
-/// @title EmptyMarketsForSecondGenesisTest
-/// @notice GOLD's and SILVER's paused markets emptied by the batch the scripts build, on a fork of mainnet at the chain's
-///         head: every supply, count and record at zero, every pool empty by the v3 upgrade's test, each beneficiary
-///         paid what its market's own Minter_v2 redeems for its tokens, the rest with the multisig, and every contract
-///         paused. GOLD's batch cannot be built while GOLD::fxUSD leveraged is held outside the market; it is tested as
-///         it runs once that holding is with the multisig.
-/// @dev Run with `script/verify/run-campaign-test script/verify/gold-silver-emptying <log>`, with archival access to
-///      mainnet at the capture's block.
-contract EmptyMarketsForSecondGenesisTest is Test {
+/// @title EmptyMarketsForSecondGenesisChecks
+/// @notice GOLD's and SILVER's paused markets emptied by the batch the scripts build: every supply, count and record at
+///         zero, every pool empty by the v3 upgrade's test, each beneficiary paid what its market's own Minter_v2
+///         redeems for its tokens, the rest with the multisig, and every contract paused. GOLD's batch takes the
+///         GOLD::fxUSD leveraged token held in a wallet against a refund, and its build refuses without the take.
+/// @dev Forked at `BEFORE_THE_EMPTYING` (`EmptyMarketsForSecondGenesisTest`), or at the chain's head by the emptying's
+///      campaign (`script/verify/gold-silver-emptying/`). Either needs archival access to mainnet at the capture's
+///      block, which the emptying reads.
+abstract contract EmptyMarketsForSecondGenesisChecks is BaoTest {
     /// @dev What the pauser reverts every call with.
     string internal constant PAUSED_MESSAGE = "Contract is paused and all functions are disabled";
 
@@ -81,10 +54,15 @@ contract EmptyMarketsForSecondGenesisTest is Test {
     address internal pauser;
 
     function setUp() public {
-        vm.createSelectFork("mainnet");
+        _fork();
         run = new AnchorEmptyingRun();
         vm.makePersistent(address(run));
         pauser = pauserNamed("mainnet", "BaoPauser_v1");
+    }
+
+    /// @dev Select the fork of mainnet the checks run on.
+    function _fork() internal virtual {
+        createSelectFork("mainnet", BEFORE_THE_EMPTYING);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -379,14 +357,14 @@ contract EmptyMarketsForSecondGenesisTest is Test {
     }
 
     // The refund is the collateral the GOLD::fxUSD genesis put behind the leveraged the wallet holds: the holding times
-    // the genesis's leveraged half over the leveraged it minted, read from its records at the capture's block. The
-    // genesis records its collateral at the end as its total shares, and mints the leveraged with what is left after
-    // halving it. It keeps these totals with no view, so they are read from its namespace.
+    // the genesis's leveraged half over the leveraged it minted, read from its records. The genesis records its
+    // collateral at the end as its total shares, and mints the leveraged with what is left after halving it. It keeps
+    // these totals with no view, so they are read from its namespace. The totals are fixed since the genesis ended, and
+    // the holding since the wallet claimed it, so any block after both reads the same.
     function test_theRefund_isTheCollateralTheGenesisPutBehindTheSail() public {
         (Config_MinterMarket[] memory markets, , ) = goldMarkets();
         address genesis = run.genesisAddress(markets[1]);
         address sail = run.marketAddresses(markets[1]).leveraged;
-        vm.createSelectFork("mainnet", HolderCaptureLib.captureBlock(FROZEN_MARKETS_CAPTURE));
         uint256 collateralIn = uint256(vm.load(genesis, bytes32(GENESIS_NAMESPACE + 1)));
         uint256 leveragedMinted = uint256(vm.load(genesis, bytes32(GENESIS_NAMESPACE + 3)));
 

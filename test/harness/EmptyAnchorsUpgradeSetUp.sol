@@ -20,7 +20,8 @@ import {goldMarkets, silverMarkets} from "@harbor-script/src/GoldSilverMarkets.s
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {UpgradeMarketToV4} from "@harbor-script/src/UpgradeMarketToV4.sol";
 import {FROZEN_MARKETS_CAPTURE} from "@harbor-script/Upgrade_MarketsToV3_mainnet.s.sol";
-import {AnchorEmptyingRun} from "@harbor-script/verify/gold-silver-emptying/EmptyMarketsForSecondGenesis.t.sol";
+
+import {AnchorEmptyingRun, BEFORE_THE_EMPTYING} from "@harbor-test/harness/AnchorEmptyingRun.sol";
 
 /// @notice The 1.4 upgrade of an anchor whose markets hold nothing, held by a test: its two steps, the batch then
 ///         executed as the multisig executes it.
@@ -44,9 +45,10 @@ contract EmptyAnchorUpgradeRun is UpgradeMarketToV4 {
 
 /// @title EmptyAnchorsUpgradeSetUp
 /// @notice The ten markets not live - GOLD's and SILVER's, emptied first, and MCAP's and USD's, which never opened -
-///         upgraded to release 1.4 by the upgrade's own builder, on a fork of mainnet at the chain's head, for the
-///         campaign's tests to check. GOLD's emptying takes its wallet's leveraged token against a refund, as its batch
-///         does.
+///         upgraded to release 1.4 by the upgrade's own builder, on a fork of mainnet, for the tests to check. GOLD's
+///         emptying takes its wallet's leveraged token against a refund, as its batch does.
+/// @dev Forked at `BEFORE_THE_EMPTYING` by the tests in `test/upgrade/`, or at the chain's head by the 1.4 campaign
+///      (`script/verify/empty-markets-to-v4/`).
 abstract contract EmptyAnchorsUpgradeSetUp is BaoTest {
     /// @dev What a genesis depositor puts in, and what a retail user trades with, in dollars of wrapped collateral.
     uint256 internal constant DOLLARS_IN_GENESIS = 100_000;
@@ -56,11 +58,16 @@ abstract contract EmptyAnchorsUpgradeSetUp is BaoTest {
     EmptyAnchorUpgradeRun internal upgrade;
 
     function setUp() public virtual {
-        vm.createSelectFork("mainnet");
+        _fork();
         emptying = new AnchorEmptyingRun();
         vm.makePersistent(address(emptying));
         upgrade = new EmptyAnchorUpgradeRun();
         vm.makePersistent(address(upgrade));
+    }
+
+    /// @dev Select the fork of mainnet the markets are upgraded on.
+    function _fork() internal virtual {
+        createSelectFork("mainnet", BEFORE_THE_EMPTYING);
     }
 
     /// @dev `peg`'s markets, each a config object made here.

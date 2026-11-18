@@ -8,11 +8,10 @@ import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
 import {pegNamed} from "@harbor-script/src/AllMintersConfig.sol";
 import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 import {OracleSaltDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {EmptyAnchorsUpgradeSetUp} from "@harbor-test/harness/EmptyAnchorsUpgradeSetUp.sol";
+import {MarketSettings} from "@harbor-test/harness/MarketSettings.sol";
 
-import {EmptyAnchorsUpgradeSetUp} from "@harbor-script/verify/empty-markets-to-v4/EmptyAnchorsUpgradeSetUp.sol";
-import {MarketSettings} from "@harbor-script/verify/empty-markets-to-v4/MarketSettings.sol";
-
-/// @title UpgradedMarketsMatchANativeDeploy
+/// @title UpgradedMarketsMatchANativeDeployChecks
 /// @notice Each of the ten markets not live, upgraded to release 1.4 (`EmptyAnchorsUpgradeSetUp`), holds the settings a
 ///         native 1.4 deploy of the same markets holds: those of its anchor token, its minter with its reserve pool and
 ///         tokens, both its pools, its manager and its genesis - config, owners, roles, the addresses each names, limits,
@@ -20,8 +19,8 @@ import {MarketSettings} from "@harbor-script/verify/empty-markets-to-v4/MarketSe
 /// @dev The production deploy deploys each anchor's markets beside the upgraded ones, under a salt of its own, wired to
 ///      the live oracles and owned and paid as production's. `MarketSettings` reads both alike, and each address the
 ///      native deploy placed is read as the upgraded market's at the same deploy key. Every difference is logged before
-///      the test fails.
-contract UpgradedMarketsMatchANativeDeploy is EmptyAnchorsUpgradeSetUp {
+///      the test fails. Run by `UpgradedMarketsMatchANativeDeployTest`, and at the chain's head by the 1.4 campaign.
+abstract contract UpgradedMarketsMatchANativeDeployChecks is EmptyAnchorsUpgradeSetUp {
     /// @dev The salt prefix the native deploy runs under, beside the live one.
     string private constant NATIVE_SALT_PREFIX = "native_v4";
 

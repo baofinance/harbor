@@ -15,16 +15,16 @@ import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {IHarborConfig} from "@harbor-script/config/IHarborConfig.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 
-import {EmptyAnchorsUpgradeSetUp} from "@harbor-script/verify/empty-markets-to-v4/EmptyAnchorsUpgradeSetUp.sol";
-import {MarketHarvestCheck} from "@harbor-script/verify/empty-markets-to-v4/MarketHarvestCheck.sol";
+import {EmptyAnchorsUpgradeSetUp} from "@harbor-test/harness/EmptyAnchorsUpgradeSetUp.sol";
+import {MarketHarvestCheck} from "@harbor-test/harness/MarketHarvestCheck.sol";
 
-/// @title EmptyMarketsOpenOnV4Test
+/// @title EmptyMarketsOpenOnV4Checks
 /// @notice The ten markets not live, upgraded to release 1.4 (`EmptyAnchorsUpgradeSetUp`): each refuses retail before
 ///         its genesis ends, opens through its genesis, then mints and redeems each of its tokens and harvests at its
 ///         config's terms.
-/// @dev Run with `script/verify/run-campaign-test script/verify/empty-markets-to-v4 <log>`, with archival access to
+/// @dev Run by `EmptyMarketsOpenOnV4Test`, and at the chain's head by the 1.4 campaign. Either needs archival access to
 ///      mainnet at the capture's block.
-contract EmptyMarketsOpenOnV4Test is EmptyAnchorsUpgradeSetUp, MarketHarvestCheck {
+abstract contract EmptyMarketsOpenOnV4Checks is EmptyAnchorsUpgradeSetUp, MarketHarvestCheck {
     address internal keeper;
 
     function setUp() public override {

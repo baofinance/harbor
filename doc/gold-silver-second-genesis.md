@@ -78,8 +78,10 @@ One multisig batch per anchor. In order:
    stETH Minter goes first: it burns the anchors both markets' contracts held.
 
 The one-off contracts are in `script/EmptyMarket_v2/`. The batches are built by
-`script/EmptyMarkets_SILVER_mainnet.s.sol` and `script/EmptyMarkets_GOLD_mainnet.s.sol`, and tested against mainnet
-state by the campaign in [script/verify/gold-silver-emptying/](../script/verify/gold-silver-emptying/README.md).
+`script/EmptyMarkets_SILVER_mainnet.s.sol` and `script/EmptyMarkets_GOLD_mainnet.s.sol`. They are tested against mainnet
+state on every change, forked at a block before the emptying (`test/upgrade/EmptyMarketsForSecondGenesis.t.sol`),
+and at the chain's head before they are built, by the campaign in
+[script/verify/gold-silver-emptying/](../script/verify/gold-silver-emptying/README.md).
 
 Decided (2026-11-18):
 
@@ -124,9 +126,12 @@ The 1.4 upgrade is built by `script/src/UpgradeMarketToV4.sol`, one Safe batch p
 - Each genesis contract upgrades to `Genesis_v2`. Its records are already those of a genesis before its first
   deposit.
 
-The campaign in [script/verify/empty-markets-to-v4/](../script/verify/empty-markets-to-v4/README.md) runs it on a
-fork of mainnet: each market refuses retail before its genesis ends, opens through its genesis, then mints and
-redeems both its tokens. GOLD's and SILVER's configs pass the new loader.
+harbor's permanent suite runs it on every change, on a fork of mainnet at a block before the emptying
+(`test/upgrade/`): each market refuses retail before its genesis ends, opens through its genesis, mints and redeems
+both its tokens, harvests at its config's terms, and holds the settings a native 1.4 deploy holds. GOLD's and
+SILVER's configs pass the new loader. The campaign in
+[script/verify/empty-markets-to-v4/](../script/verify/empty-markets-to-v4/README.md) runs the same checks at the
+chain's head, before the batches are built.
 
 The same upgrade serves MCAP's two markets and USD's four, which never opened: their storage already reads as a
 fresh deploy's, and none of them goes live on anything earlier than 1.4.

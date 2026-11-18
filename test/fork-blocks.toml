@@ -15,7 +15,9 @@ v3-holder-capture = 25272609
 # the block after the frozen-markets capture, script/UpgradeStabilityPool_v2_v3/holders-26248723, where the pause took
 # effect: the tests take the capture's block from its manifest, plus one, and this entry admits it
 frozen-markets-paused = 26248724
-# after the USD markets' oracles were deployed, which the default predates: `latest`, until a later block is listed
+# after the USD markets' oracles were deployed, which the default predates: `latest`, until a later block is listed.
+# Also the block before GOLD's and SILVER's emptying, which the emptying's and the 1.4 upgrade's tests fork at by name
+# (test/harness/AnchorEmptyingRun.sol); they retire, or move to a block after it, once the emptying has executed
 usd-oracles-live = 26308489
 
 # a fork at a transaction holds the state before it ran, the block's earlier transactions replayed on every run
