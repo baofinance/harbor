@@ -18,6 +18,7 @@ import {IStabilityPool} from "@harbor/interfaces/IStabilityPool.sol";
 
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {HolderCaptureLib} from "@harbor-script/holders/HolderCaptureLib.sol";
+import {pegNamed} from "@harbor-script/src/AllMintersConfig.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {pausedAnswer} from "@harbor-script/src/Pausers.sol";
 import {Genesis} from "@harbor-script/src/contracts/Genesis.sol";
@@ -70,11 +71,16 @@ abstract contract UpgradeMarketToV4 is
     /// @notice The genesis named `key` has ended, so it cannot open its market.
     error GenesisHasEnded(string key);
 
+    /// @notice The `given` markets for `peg` are not the peg's `ofThePeg` markets, one for one.
+    error MarketsGivenAreNotThePegs(string peg, uint256 given, uint256 ofThePeg);
+
     // ─── Read: an anchor whose markets hold nothing ────────────────────────────
 
     /// @notice Read what upgrading the anchor `peg`, whose markets are `markets`, needs, at the fork selected, and
-    ///         refuse unless the anchor and each market hold nothing and each genesis has not ended. A paused contract
-    ///         is read on the implementation it ran at the capture's block of `capture`, on `network`.
+    ///         refuse unless `markets` are the peg's markets, one for one, the anchor and each market hold nothing, and
+    ///         each genesis has not ended. The markets are read in the peg's own order, which the upgrade lists them
+    ///         in. A paused contract is read on the implementation it ran at the capture's block of `capture`, on
+    ///         `network`.
     /// @dev This deployer must be persistent across forks. A script is; a test that holds a deployer makes it so.
     function readEmptyAnchorUpgrade(
         string memory peg,
@@ -94,11 +100,31 @@ abstract contract UpgradeMarketToV4 is
 
         _requireZero(peggedTokenKey(peg), "supply", IERC20(peggedTokenAddress(peg)).totalSupply());
         input.peg = peg;
+        // In the peg's own order, the order a deploy lists its markets on the anchor token in: a redemption takes one
+        // minimum per market, in that order.
+        (, Config_MinterMarket[] memory ofThePeg) = pegNamed(peg);
+        if (ofThePeg.length != markets.length) {
+            revert MarketsGivenAreNotThePegs(peg, markets.length, ofThePeg.length);
+        }
         input.markets = new EmptyMarketUpgradeInput[](markets.length);
-        for (uint256 i = 0; i < markets.length; ++i) {
-            input.markets[i] = _readEmptyMarket(markets[i]);
+        for (uint256 i = 0; i < ofThePeg.length; ++i) {
+            input.markets[i] = _readEmptyMarket(markets[_indexOf(markets, minterAddress(ofThePeg[i]), peg)]);
         }
         _vm.revertToState(snapshot);
+    }
+
+    /// @dev The index in `markets` of the one whose minter is `minter`, refusing when none is.
+    function _indexOf(
+        Config_MinterMarket[] memory markets,
+        address minter,
+        string memory peg
+    ) private returns (uint256) {
+        for (uint256 i = 0; i < markets.length; ++i) {
+            if (minterAddress(markets[i]) == minter) {
+                return i;
+            }
+        }
+        revert MarketsGivenAreNotThePegs(peg, markets.length, markets.length);
     }
 
     /// @dev The minters, pools and genesis contracts of `markets` that the pausers refuse calls to, at the fork
