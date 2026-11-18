@@ -4,7 +4,7 @@ pragma solidity >=0.8.28 <0.9.0;
 import {Script} from "forge-std/Script.sol";
 
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
-import {EmptyMarketsForSecondGenesis} from "@harbor-script/src/EmptyMarketsForSecondGenesis.sol";
+import {EmptyMarketsForSecondGenesis, TakenSail} from "@harbor-script/src/EmptyMarketsForSecondGenesis.sol";
 import {silverMarkets} from "@harbor-script/src/GoldSilverMarkets.sol";
 import {FROZEN_MARKETS_CAPTURE} from "@harbor-script/Upgrade_MarketsToV3_mainnet.s.sol";
 
@@ -15,11 +15,16 @@ import {FROZEN_MARKETS_CAPTURE} from "@harbor-script/Upgrade_MarketsToV3_mainnet
 contract EmptyMarkets_SILVER_mainnet is Script, EmptyMarketsForSecondGenesis {
     function build() internal override {
         // The config objects are script-side inputs, created outside the broadcast so they are not deployed.
-        (Config_MinterMarket[] memory markets, address[][] memory genesisDepositors) = silverMarkets();
+        (
+            Config_MinterMarket[] memory markets,
+            address[][] memory genesisDepositors,
+            TakenSail[][] memory takenSails
+        ) = silverMarkets();
         AnchorEmptyingInput memory input = readAnchorEmptying(
             "SILVER",
             markets,
             genesisDepositors,
+            takenSails,
             FROZEN_MARKETS_CAPTURE,
             "mainnet"
         );

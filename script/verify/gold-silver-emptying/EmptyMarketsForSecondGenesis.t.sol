@@ -5,6 +5,7 @@ import {Test, console} from "forge-std/Test.sol";
 import {Upgrades} from "openzeppelin-foundry-upgrades/Upgrades.sol";
 import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {LibString} from "@solady/utils/LibString.sol";
 
 import {HarborPauser_v1} from "@bao/HarborPauser_v1.sol";
@@ -15,8 +16,15 @@ import {IMultipleRewardDistributor} from "@harbor/interfaces/IMultipleRewardDist
 import {IStabilityPool} from "@harbor/interfaces/IStabilityPool.sol";
 
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
-import {EmptyMarketsForSecondGenesis} from "@harbor-script/src/EmptyMarketsForSecondGenesis.sol";
-import {goldMarkets, silverMarkets, UNCLAIMED_GENESIS_DEPOSITOR} from "@harbor-script/src/GoldSilverMarkets.sol";
+import {EmptyMarketsForSecondGenesis, TakenSail} from "@harbor-script/src/EmptyMarketsForSecondGenesis.sol";
+import {
+    goldMarkets,
+    silverMarkets,
+    SAIL_WALLET,
+    SAIL_WALLET_REFUND,
+    UNCLAIMED_GENESIS_DEPOSITOR
+} from "@harbor-script/src/GoldSilverMarkets.sol";
+import {HolderCaptureLib} from "@harbor-script/holders/HolderCaptureLib.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {pauserNamed} from "@harbor-script/src/Pausers.sol";
 import {FROZEN_MARKETS_CAPTURE} from "@harbor-script/Upgrade_MarketsToV3_mainnet.s.sol";
@@ -31,9 +39,10 @@ contract AnchorEmptyingRun is EmptyMarketsForSecondGenesis {
     function read(
         string memory anchor,
         Config_MinterMarket[] memory markets,
-        address[][] memory genesisDepositors
+        address[][] memory genesisDepositors,
+        TakenSail[][] memory takenSails
     ) public returns (AnchorEmptyingInput memory) {
-        return readAnchorEmptying(anchor, markets, genesisDepositors, FROZEN_MARKETS_CAPTURE, "mainnet");
+        return readAnchorEmptying(anchor, markets, genesisDepositors, takenSails, FROZEN_MARKETS_CAPTURE, "mainnet");
     }
 
     /// @dev Queue the batch, then execute it as the multisig, logging the gas the execution takes. The figure is a
@@ -59,9 +68,13 @@ contract EmptyMarketsForSecondGenesisTest is Test {
     /// @dev What the pauser reverts every call with.
     string internal constant PAUSED_MESSAGE = "Contract is paused and all functions are disabled";
 
-    /// @dev The holders of the pool floors, from the capture.
+    /// @dev The genesis contracts' ERC-7201 namespace: the shares' mapping, then the totals recorded at the end - the
+    ///      shares, the pegged and the leveraged.
+    uint256 internal constant GENESIS_NAMESPACE =
+        uint256(keccak256(abi.encode(uint256(keccak256("bao.storage.Genesis")) - 1)) & ~bytes32(uint256(0xff)));
+
+    /// @dev The holders of the pool floors, from the capture. The third holder of GOLD's floors is `SAIL_WALLET`.
     address internal constant FLOOR_HOLDER_1A91 = 0x1a9152528AEFbcD9E5df4E0770f4F510e7056913;
-    address internal constant FLOOR_HOLDER_F1E7 = 0xF1e73F7d7656b9b00d970b58aaB3Bb19b5518060;
     address internal constant FLOOR_HOLDER_B9AB = 0xb9ab9578a34a05c86124c399735fdE44dEc80E7F;
 
     AnchorEmptyingRun internal run;
@@ -88,11 +101,12 @@ contract EmptyMarketsForSecondGenesisTest is Test {
     function _read(
         string memory anchor
     ) internal returns (EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input) {
-        (Config_MinterMarket[] memory markets, address[][] memory depositors) = keccak256(bytes(anchor)) ==
-            keccak256("GOLD")
+        (Config_MinterMarket[] memory markets, address[][] memory depositors, TakenSail[][] memory taken) = keccak256(
+            bytes(anchor)
+        ) == keccak256("GOLD")
             ? goldMarkets()
             : silverMarkets();
-        input = run.read(anchor, markets, depositors);
+        input = run.read(anchor, markets, depositors, taken);
         for (uint256 i = 0; i < input.markets.length; ++i) {
             for (uint256 p = 0; p < input.markets[i].payments.length; ++p) {
                 console.log(
@@ -168,16 +182,17 @@ contract EmptyMarketsForSecondGenesisTest is Test {
     function _assertEveryGenesisBeforeItsFirstDeposit(
         EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input
     ) internal {
-        uint256 namespace = uint256(
-            keccak256(abi.encode(uint256(keccak256("bao.storage.Genesis")) - 1)) & ~bytes32(uint256(0xff))
-        );
         for (uint256 i = 0; i < input.markets.length; ++i) {
             address genesis = run.genesisAddress(input.markets[i].market);
             _backOn(genesis, input.markets[i].genesisImplementation);
             assertFalse(IGenesis(genesis).genesisIsEnded(), "the genesis has not ended");
             assertEq(IGenesis(genesis).balanceOf(UNCLAIMED_GENESIS_DEPOSITOR), 0, "the depositor's share");
             for (uint256 field = 1; field <= 3; ++field) {
-                assertEq(vm.load(genesis, bytes32(namespace + field)), bytes32(0), "a total recorded at the end");
+                assertEq(
+                    vm.load(genesis, bytes32(GENESIS_NAMESPACE + field)),
+                    bytes32(0),
+                    "a total recorded at the end"
+                );
             }
         }
     }
@@ -313,13 +328,14 @@ contract EmptyMarketsForSecondGenesisTest is Test {
     // GOLD
     // ═══════════════════════════════════════════════════════════════════════
 
-    // GOLD's batch is not built while GOLD::fxUSD leveraged is held in a wallet: its minter could not burn it, and
-    // would refuse to finish emptying.
-    function test_goldBuild_refusesWhileASailIsHeldOutside() public {
-        (Config_MinterMarket[] memory markets, address[][] memory depositors) = goldMarkets();
+    // Without the take, GOLD's batch is not built while GOLD::fxUSD leveraged is held in a wallet: its minter could not
+    // burn it, and would refuse to finish emptying.
+    function test_goldBuild_withoutTheTake_refusesWhileASailIsHeldOutside() public {
+        (Config_MinterMarket[] memory markets, address[][] memory depositors, ) = goldMarkets();
+        TakenSail[][] memory noTake = new TakenSail[][](markets.length);
         address sail = run.marketAddresses(markets[1]).leveraged;
         uint256 supply = IERC20(sail).totalSupply();
-        uint256 inWallet = IERC20(sail).balanceOf(FLOOR_HOLDER_F1E7);
+        uint256 inWallet = IERC20(sail).balanceOf(SAIL_WALLET);
         assertGt(inWallet, 0, "the wallet holds GOLD::fxUSD leveraged");
 
         vm.expectRevert(
@@ -330,27 +346,56 @@ contract EmptyMarketsForSecondGenesisTest is Test {
                 supply - inWallet
             )
         );
-        run.read("GOLD", markets, depositors);
+        run.read("GOLD", markets, depositors, noTake);
     }
 
-    // With the wallet's GOLD::fxUSD leveraged sent to the multisig, GOLD's batch empties both markets: no GOLD or GOLD
-    // leveraged outstanding, the genesis depositor and the two floor holders paid on GOLD::stETH's minter.
-    function test_goldBatch_withTheWalletsSailSentToTheMultisig_emptiesTheMarkets() public {
-        (Config_MinterMarket[] memory markets, ) = goldMarkets();
-        address sail = run.marketAddresses(markets[1]).leveraged;
-        uint256 inWallet = IERC20(sail).balanceOf(FLOOR_HOLDER_F1E7);
-        vm.startPrank(FLOOR_HOLDER_F1E7);
-        IERC20(sail).transfer(run.owner(), inWallet);
-        vm.stopPrank();
+    // GOLD's batch takes the wallet's GOLD::fxUSD leveraged without its approval and refunds it, and empties both
+    // markets: no GOLD or GOLD leveraged outstanding, every genesis as one before its first deposit, the genesis
+    // depositor and the two floor holders paid on GOLD::stETH's minter.
+    function test_goldBatch_takesTheWalletsSailAndRefundsIt() public {
         EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input = _read("GOLD");
-        assertEq(input.markets[1].ownerLeveraged, inWallet, "the multisig's GOLD::fxUSD leveraged is read");
+        MarketAddresses memory fxUSD = run.marketAddresses(input.markets[1].market);
+        uint256 refundedBefore = IERC20(fxUSD.wrappedCollateral).balanceOf(SAIL_WALLET);
+        assertGt(IERC20(fxUSD.leveraged).balanceOf(SAIL_WALLET), 0, "the wallet holds GOLD::fxUSD leveraged");
 
         run.empty(input);
 
+        assertEq(IERC20(fxUSD.leveraged).balanceOf(SAIL_WALLET), 0, "the wallet's leveraged is taken");
+        assertEq(
+            IERC20(fxUSD.wrappedCollateral).balanceOf(SAIL_WALLET) - refundedBefore,
+            SAIL_WALLET_REFUND,
+            "the wallet's refund"
+        );
+        assertEq(
+            Upgrades.getImplementationAddress(fxUSD.leveraged),
+            input.markets[1].leveragedTokenImplementation,
+            "the leveraged token is back on its implementation"
+        );
         _assertSuppliesZero(input);
         _assertEveryGenesisBeforeItsFirstDeposit(input);
         assertGt(_paidTo(input.markets[0], UNCLAIMED_GENESIS_DEPOSITOR), 0, "the genesis depositor is paid");
         assertGt(_paidTo(input.markets[0], FLOOR_HOLDER_1A91), 0, "a floor holder is paid");
-        assertGt(_paidTo(input.markets[0], FLOOR_HOLDER_F1E7), 0, "a floor holder is paid");
+        assertGt(_paidTo(input.markets[0], SAIL_WALLET), 0, "a floor holder is paid");
+    }
+
+    // The refund is the collateral the GOLD::fxUSD genesis put behind the leveraged the wallet holds: the holding times
+    // the genesis's leveraged half over the leveraged it minted, read from its records at the capture's block. The
+    // genesis records its collateral at the end as its total shares, and mints the leveraged with what is left after
+    // halving it. It keeps these totals with no view, so they are read from its namespace.
+    function test_theRefund_isTheCollateralTheGenesisPutBehindTheSail() public {
+        (Config_MinterMarket[] memory markets, , ) = goldMarkets();
+        address genesis = run.genesisAddress(markets[1]);
+        address sail = run.marketAddresses(markets[1]).leveraged;
+        vm.createSelectFork("mainnet", HolderCaptureLib.captureBlock(FROZEN_MARKETS_CAPTURE));
+        uint256 collateralIn = uint256(vm.load(genesis, bytes32(GENESIS_NAMESPACE + 1)));
+        uint256 leveragedMinted = uint256(vm.load(genesis, bytes32(GENESIS_NAMESPACE + 3)));
+
+        uint256 behindTheHolding = Math.mulDiv(
+            IERC20(sail).balanceOf(SAIL_WALLET),
+            collateralIn - collateralIn / 2,
+            leveragedMinted
+        );
+
+        assertEq(SAIL_WALLET_REFUND, behindTheHolding, "the refund");
     }
 }

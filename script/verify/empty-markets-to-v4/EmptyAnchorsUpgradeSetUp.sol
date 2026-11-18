@@ -15,6 +15,7 @@ import {ConfigMarket_USD_PAXG_mainnet} from "@harbor-script/config/markets/Confi
 import {ConfigMarket_USD_stETH_mainnet} from "@harbor-script/config/markets/ConfigMarket_USD_stETH_mainnet.sol";
 import {ConfigMarket_USD_tBTC_mainnet} from "@harbor-script/config/markets/ConfigMarket_USD_tBTC_mainnet.sol";
 import {ConfigMarket_USD_wBTC_mainnet} from "@harbor-script/config/markets/ConfigMarket_USD_wBTC_mainnet.sol";
+import {TakenSail} from "@harbor-script/src/EmptyMarketsForSecondGenesis.sol";
 import {goldMarkets, silverMarkets} from "@harbor-script/src/GoldSilverMarkets.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {UpgradeMarketToV4} from "@harbor-script/src/UpgradeMarketToV4.sol";
@@ -51,9 +52,6 @@ abstract contract EmptyAnchorsUpgradeSetUp is BaoTest {
     uint256 internal constant DOLLARS_IN_GENESIS = 100_000;
     uint256 internal constant DOLLARS_RETAIL = 1_000;
 
-    /// @dev The wallet that holds GOLD::fxUSD's leveraged token.
-    address internal constant SAIL_WALLET = 0xF1e73F7d7656b9b00d970b58aaB3Bb19b5518060;
-
     AnchorEmptyingRun internal emptying;
     EmptyAnchorUpgradeRun internal upgrade;
 
@@ -69,9 +67,9 @@ abstract contract EmptyAnchorsUpgradeSetUp is BaoTest {
     function _markets(string memory peg) internal returns (Config_MinterMarket[] memory markets) {
         bytes32 name = keccak256(bytes(peg));
         if (name == keccak256("GOLD")) {
-            (markets, ) = goldMarkets();
+            (markets, , ) = goldMarkets();
         } else if (name == keccak256("SILVER")) {
-            (markets, ) = silverMarkets();
+            (markets, , ) = silverMarkets();
         } else if (name == keccak256("MCAP")) {
             markets = new Config_MinterMarket[](2);
             markets[0] = new ConfigMarket_MCAP_stETH_mainnet();
@@ -90,15 +88,9 @@ abstract contract EmptyAnchorsUpgradeSetUp is BaoTest {
         bytes32 name = keccak256(bytes(peg));
         if (name == keccak256("GOLD") || name == keccak256("SILVER")) {
             address[][] memory depositors;
-            (markets, depositors) = name == keccak256("GOLD") ? goldMarkets() : silverMarkets();
-            if (name == keccak256("GOLD")) {
-                address sail = upgrade.marketAddresses(markets[1]).leveraged;
-                uint256 inWallet = IERC20(sail).balanceOf(SAIL_WALLET);
-                vm.startPrank(SAIL_WALLET);
-                IERC20(sail).transfer(upgrade.owner(), inWallet);
-                vm.stopPrank();
-            }
-            emptying.empty(emptying.read(peg, markets, depositors));
+            TakenSail[][] memory taken;
+            (markets, depositors, taken) = name == keccak256("GOLD") ? goldMarkets() : silverMarkets();
+            emptying.empty(emptying.read(peg, markets, depositors, taken));
         } else {
             markets = _markets(peg);
         }

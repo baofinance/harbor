@@ -20,6 +20,8 @@ import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {Genesis_v1_Emptier} from "@harbor-script/EmptyMarket_v2/Genesis_v1_Emptier.sol";
 import {IGenesis_v1_Emptier} from "@harbor-script/EmptyMarket_v2/IGenesis_v1_Emptier.sol";
 import {IMinter_v2_Emptier} from "@harbor-script/EmptyMarket_v2/IMinter_v2_Emptier.sol";
+import {IMintableBurnableERC20_v1_Burner} from "@harbor-script/EmptyMarket_v2/IMintableBurnableERC20_v1_Burner.sol";
+import {MintableBurnableERC20_v1_Burner} from "@harbor-script/EmptyMarket_v2/MintableBurnableERC20_v1_Burner.sol";
 import {Minter_v2_Emptier} from "@harbor-script/EmptyMarket_v2/Minter_v2_Emptier.sol";
 import {IStabilityPool_v2_Emptier} from "@harbor-script/EmptyMarket_v2/IStabilityPool_v2_Emptier.sol";
 import {StabilityPool_v2_Emptier} from "@harbor-script/EmptyMarket_v2/StabilityPool_v2_Emptier.sol";
@@ -27,6 +29,14 @@ import {HolderCaptureLib} from "@harbor-script/holders/HolderCaptureLib.sol";
 import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {pausedAnswer, pauserNamed} from "@harbor-script/src/Pausers.sol";
+
+/// @notice A holding of a market's leveraged token that its holder cannot be asked to give up, taken by the emptying
+///         without the holder's approval against a refund: the holder, and the refund in the market's wrapped
+///         collateral, paid by the multisig.
+struct TakenSail {
+    address holder;
+    uint256 refund;
+}
 
 /// @notice The emptying of a paused anchor's markets for a second genesis - GOLD's or SILVER's - in two steps that the
 ///         scripts and the tests both run: read what the emptying needs (`readAnchorEmptying`), then queue it as one Safe
@@ -43,7 +53,8 @@ import {pausedAnswer, pauserNamed} from "@harbor-script/src/Pausers.sol";
 ///      One minter of an anchor counts the anchor's whole supply - the market that minted it, the stETH one for GOLD
 ///      and SILVER - and redeems every anchor; each market's minter burns its own leveraged token. The batch, in
 ///      order: each genesis emptied, its holdings to the minters and its records those of a genesis before its first
-///      deposit; the multisig's own holdings of the market's tokens sent to the minters; each pool emptied; each
+///      deposit; the multisig's own holdings of the market's tokens sent to the minters; each leveraged holding listed
+///      to be taken, taken without its holder's approval against the multisig's refund; each pool emptied; each
 ///      minter emptied, the redeeming one first, as the other refuses while any anchor is outstanding. Every contract
 ///      emptied is left on the pauser.
 abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
@@ -81,6 +92,11 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
         uint256 ownerLeveraged;
         /// @dev What its minter pays each beneficiary: their tokens redeemed by it at the capture.
         IMinter_v2_Emptier.Payment[] payments;
+        /// @dev Its leveraged token's holdings taken against a refund, what each holder holds at the head, and the
+        ///      implementation the token runs there, which the taking restores.
+        TakenSail[] takenSails;
+        uint256[] takenAmounts;
+        address leveragedTokenImplementation;
     }
 
     /// @notice What one anchor's emptying needs: each of its markets', the redeeming market first.
@@ -89,8 +105,12 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
         MarketEmptyingInput[] markets;
     }
 
-    /// @notice The markets given and the genesis depositor lists given are of different numbers.
-    error MarketsAndDepositorListsOfDifferentLengths(uint256 markets, uint256 depositorLists);
+    /// @notice The markets given and the lists given for each - genesis depositors, taken sails - are of different
+    ///         numbers.
+    error MarketsAndTheirListsOfDifferentLengths(uint256 markets, uint256 depositorLists, uint256 takenSailLists);
+
+    /// @notice `holder`, whose holding of `token` is listed to be taken, holds none of it.
+    error NothingToTake(address token, address holder);
 
     /// @notice No one of the anchor's minters counts its whole supply of `supply`, with every other counting none.
     error AnchorNotCountedByOneMinter(string anchor, uint256 supply);
@@ -109,17 +129,19 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
     /// @notice Read what emptying the anchor `anchor`'s `markets` needs: at the capture's block on `network`, which
     ///         must be the last before the pause, what each holds and what each beneficiary is owed; then, at the
     ///         fork selected before, which is selected again, that nothing changed and that nothing is held outside.
-    ///         `genesisDepositors[i]` lists the depositors who have not claimed from `markets[i]`'s genesis.
+    ///         `genesisDepositors[i]` lists the depositors who have not claimed from `markets[i]`'s genesis, and
+    ///         `takenSails[i]` the holdings of its leveraged token the emptying takes against a refund.
     /// @dev This deployer must be persistent across forks. A script is; a test that holds a deployer makes it so.
     function readAnchorEmptying(
         string memory anchor,
         Config_MinterMarket[] memory markets,
         address[][] memory genesisDepositors,
+        TakenSail[][] memory takenSails,
         string memory capture,
         string memory network
     ) internal returns (AnchorEmptyingInput memory input) {
-        if (markets.length != genesisDepositors.length) {
-            revert MarketsAndDepositorListsOfDifferentLengths(markets.length, genesisDepositors.length);
+        if (markets.length != genesisDepositors.length || markets.length != takenSails.length) {
+            revert MarketsAndTheirListsOfDifferentLengths(markets.length, genesisDepositors.length, takenSails.length);
         }
         uint256 head = _vm.activeFork();
         // A contract made on one fork is absent from another unless persistent: the market configs.
@@ -143,6 +165,7 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
             input.markets[i] = _readMarket(markets[from], capture);
             depositors[i] = genesisDepositors[from];
             input.markets[i].genesisDepositors = depositors[i];
+            input.markets[i].takenSails = takenSails[from];
             _requireGenesisHoldsItsDepositorsClaims(input.markets[i], depositors[i]);
         }
         _redeemAtTheCapture(input, depositors);
@@ -460,15 +483,32 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
                 IERC20(pegged).balanceOf(addresses.minter);
 
             market.ownerLeveraged = IERC20(addresses.leveraged).balanceOf(owner());
+            uint256 taken = _readTakenSails(market, addresses.leveraged);
             _requireHeldInside(
                 addresses.leveraged,
                 market.genesisLeveraged +
                     IERC20(addresses.leveraged).balanceOf(addresses.minter) +
-                    market.ownerLeveraged
+                    market.ownerLeveraged +
+                    taken
             );
         }
         input.markets[0].ownerPegged = IERC20(pegged).balanceOf(owner());
         _requireHeldInside(pegged, peggedInside + input.markets[0].ownerPegged);
+    }
+
+    /// @dev Record what each holder `market` takes from holds of `leveraged` at the head, refusing a holder that holds
+    ///      none, and the implementation the token runs there; return the sum taken.
+    function _readTakenSails(MarketEmptyingInput memory market, address leveraged) private view returns (uint256 sum) {
+        market.takenAmounts = new uint256[](market.takenSails.length);
+        for (uint256 t = 0; t < market.takenSails.length; ++t) {
+            uint256 amount = IERC20(leveraged).balanceOf(market.takenSails[t].holder);
+            if (amount == 0) {
+                revert NothingToTake(leveraged, market.takenSails[t].holder);
+            }
+            market.takenAmounts[t] = amount;
+            sum += amount;
+        }
+        market.leveragedTokenImplementation = _implementation(leveraged);
     }
 
     function _requireUnchanged(string memory key, address token, address holder, uint256 atCapture) private view {
@@ -490,8 +530,9 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
     /// @notice Queue the emptying `input` describes as one Safe batch for the multisig, named after its anchor: deploy
     ///         the three one-shot emptiers, recorded under `*` in the state saved; then each genesis emptied, its anchors
     ///         to the redeeming minter and its leveraged to its own, its listed depositors' shares deleted; the
-    ///         multisig's own holdings of the market's tokens sent to the minters; each pool emptied, its anchors to the
-    ///         redeeming minter; each minter emptied, the redeeming one first, paying the payments read.
+    ///         multisig's own holdings of the market's tokens sent to the minters; each sail taken against its refund;
+    ///         each pool emptied, its anchors to the redeeming minter; each minter emptied, the redeeming one first,
+    ///         paying the payments read.
     /// @dev The deployment state is made as every deploy run makes it: the state file when the run persists, a fresh
     ///      state when it does not.
     function emptyAnchor(
@@ -553,6 +594,7 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
                 );
             }
         }
+        _queueTakenSails(state, input);
         for (uint256 i = 0; i < input.markets.length; ++i) {
             MarketEmptyingInput memory market = input.markets[i];
             _queuePool(
@@ -605,6 +647,62 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
 
         _saveState(state);
         _reportRunComplete(_WHAT);
+    }
+
+    /// @dev Queue each sail `input` takes: the multisig's refund to its holder, in the market's wrapped collateral, then
+    ///      the holding burned without the holder's approval by the leveraged token upgraded to the one-shot burner,
+    ///      which restores the token's own implementation. The burner is deployed only where a market takes a sail,
+    ///      and recorded under `*`.
+    function _queueTakenSails(DeploymentTypes.State memory state, AnchorEmptyingInput memory input) private {
+        address burner;
+        for (uint256 i = 0; i < input.markets.length; ++i) {
+            MarketEmptyingInput memory market = input.markets[i];
+            if (market.takenSails.length != 0 && burner == address(0)) {
+                burner = address(new MintableBurnableERC20_v1_Burner(owner()));
+                _recordImplementation(
+                    state,
+                    "*",
+                    "@harbor-script/EmptyMarket_v2/MintableBurnableERC20_v1_Burner.sol",
+                    "MintableBurnableERC20_v1_Burner",
+                    burner
+                );
+            }
+            MarketAddresses memory addresses = marketAddresses(market.market);
+            for (uint256 t = 0; t < market.takenSails.length; ++t) {
+                TakenSail memory taken = market.takenSails[t];
+                queue(
+                    addresses.wrappedCollateral,
+                    abi.encodeCall(IERC20.transfer, (taken.holder, taken.refund)),
+                    string.concat(
+                        "refund ",
+                        LibString.toHexStringChecksummed(taken.holder),
+                        " ",
+                        _amount(taken.refund),
+                        " wrapped collateral for the leveraged taken from it"
+                    )
+                );
+                queue(
+                    leveragedTokenKey(market.market),
+                    abi.encodeCall(
+                        UUPSUpgradeable.upgradeToAndCall,
+                        (
+                            burner,
+                            abi.encodeCall(
+                                IMintableBurnableERC20_v1_Burner.burnAndRestore,
+                                (taken.holder, market.takenAmounts[t], market.leveragedTokenImplementation)
+                            )
+                        )
+                    ),
+                    string.concat(
+                        "take ",
+                        LibString.toHexStringChecksummed(taken.holder),
+                        "'s ",
+                        _amount(market.takenAmounts[t]),
+                        " without its approval, then restore the token's implementation"
+                    )
+                );
+            }
+        }
     }
 
     /// @dev Queue `input`'s genesis emptied and paused: its anchors to the redeeming minter, its leveraged to its own,

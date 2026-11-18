@@ -14,12 +14,16 @@ head:
    (the stETH market's) and its leveraged token to its own minter, and its records become those of a genesis before
    its first deposit.
 2. The multisig's own holdings of the market's tokens go to the minters.
-3. Each pool is emptied by `StabilityPool_v2_Emptier` and paused again.
-4. Each minter is emptied by `Minter_v2_Emptier` and paused again, the redeeming one first. It pays each beneficiary
+3. Each leveraged token holding the batch takes is refunded by the multisig, in the market's wrapped collateral. The
+   token is then upgraded to `MintableBurnableERC20_v1_Burner`, which burns the holding without the holder's approval
+   and restores the token's own implementation. GOLD's batch takes `0xf1e7…8060`'s GOLD::fxUSD leveraged token
+   (`script/src/GoldSilverMarkets.sol`). SILVER's takes nothing.
+4. Each pool is emptied by `StabilityPool_v2_Emptier` and paused again.
+5. Each minter is emptied by `Minter_v2_Emptier` and paused again, the redeeming one first. It pays each beneficiary
    what its own Minter_v2 redeemed for their tokens at the capture's block, and the rest to the multisig.
 
-The build refuses while a token of the market is held outside the market's contracts and the multisig. GOLD::fxUSD's
-leveraged token in `0xf1e7…8060`'s wallet holds GOLD's batch until that holding is settled.
+The build refuses while a token of the market is held outside the market's contracts, the multisig and the holdings
+it takes.
 
 ## Running it
 
@@ -32,5 +36,8 @@ payment the read finds and the gas each batch's execution takes in the test.
 
 - `EmptyMarketsForSecondGenesis.t.sol` — each anchor's batch as the script builds it, executed as the multisig: every
   supply, count and record at zero, every pool empty by the v3 upgrade's test, every genesis as one before its first
-  deposit, each beneficiary paid, the excess with the multisig, every contract paused; GOLD's build refused while the wallet holds its leveraged token, and GOLD's
-  batch once that holding is with the multisig.
+  deposit, each beneficiary paid, the excess with the multisig, every contract paused. GOLD's build refused without
+  the take while the wallet holds its leveraged token. GOLD's batch taking that holding and refunding it, and the
+  refund checked against the collateral the GOLD::fxUSD genesis put behind the holding, read at the capture's block.
+
+The burner's unit tests are in harbor's permanent suite, `test/MintableBurnableERC20_v1_Burner.t.sol`.

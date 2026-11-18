@@ -10,7 +10,7 @@ genesis cannot start on. Two pieces of work open them again:
 2. **The upgrade and the second genesis, later.** The markets move to the latest implementations, and a new
    genesis contract opens each one.
 
-One question is open, and holds up GOLD's batch only: what to do about one wallet's GOLD::fxUSD sail (below).
+No question is open. The last one, about one wallet's GOLD::fxUSD sail, was decided on 2026-11-18 (below).
 
 ## Where the markets stand
 
@@ -65,16 +65,19 @@ One multisig batch per anchor. In order:
 
 1. Each genesis is upgraded to `Genesis_v1_Emptier` with a call that sends its unclaimed tokens to the Minters,
    deletes its unclaimed depositor's shares, its totals and its ended flag, and upgrades it to the pauser.
-2. Each pool is upgraded to `StabilityPool_v2_Emptier` with a call that empties it. The call sends the pool's
+2. In GOLD's batch only, the multisig refunds `0xf1e7…8060` in fxSAVE for its GOLD::fxUSD sail. The sail token is
+   then upgraded to `MintableBurnableERC20_v1_Burner` with a call that burns the wallet's sail without its
+   approval, and upgrades the token back to its own implementation.
+3. Each pool is upgraded to `StabilityPool_v2_Emptier` with a call that empties it. The call sends the pool's
    anchors to the anchor's stETH Minter and its other tokens to the multisig. It sets the pool's supply, its
    holders' records and its reward stream records to zero, and upgrades the pool back to the pauser.
-3. Each Minter is upgraded to `Minter_v2_Emptier` with a call that empties it. The call burns every token the
+4. Each Minter is upgraded to `Minter_v2_Emptier` with a call that empties it. The call burns every token the
    Minter holds, and pays each holder what that market's own `Minter_v2` gives them at the block the batch is
    read from. It sends the rest to the multisig and sets the Minter's count and record to zero. It refuses
    unless both the Minter's tokens then have a supply of zero, and upgrades the Minter back to the pauser. The
    stETH Minter goes first: it burns the anchors both markets' contracts held.
 
-The two one-off contracts are in `script/EmptyMarket_v2/`. The batches are built by
+The one-off contracts are in `script/EmptyMarket_v2/`. The batches are built by
 `script/EmptyMarkets_SILVER_mainnet.s.sol` and `script/EmptyMarkets_GOLD_mainnet.s.sol`, and tested against mainnet
 state by the campaign in [script/verify/gold-silver-emptying/](../script/verify/gold-silver-emptying/README.md).
 
@@ -90,24 +93,23 @@ Decided (2026-11-18):
 - Each proxy goes back to the pauser in the same call. Going back costs no more gas than leaving the one-off
   contract in place, and the upgrade tools recognize a paused proxy by the pauser's `Paused` revert.
 
-## Open question: `0xf1e7`'s GOLD::fxUSD sail
+## Decided: `0xf1e7`'s GOLD::fxUSD sail is taken against a refund
 
-`0xf1e7…8060` holds 8.45e10 wei of GOLD::fxUSD sail in its wallet. It is worth nothing measurable: the market
-holds no collateral, and its records show 1 wei of fxUSD behind the whole sail supply. While any of it exists,
-GOLD::fxUSD cannot reopen through a genesis that mints anchors first. The protocol cannot burn it alone: burning
-a token in a wallet needs the holder's approval.
+`0xf1e7…8060` holds 84,515,474,161 wei of GOLD::fxUSD sail in its wallet. While any of it exists, GOLD::fxUSD
+cannot reopen through a genesis that mints anchors first. The protocol cannot burn it through the token's own
+code: burning a token in a wallet needs the holder's approval.
 
-| Option | What happens | Extra work | GOLD::fxUSD afterwards |
-| --- | --- | --- | --- |
-| A. Take it and compensate (proposed) | A one-off upgrade of the sail token removes the balance in the batch, then restores the token's own code | One more one-off contract, with its tests | Can reopen through a genesis |
-| B. Ask the holder | The holder sends it to the multisig before the batch, and the batch burns it | None in code; the holder must be reached, and act | Can reopen, once they do |
-| C. Leave it | It stays in the wallet | None | Cannot reopen through a genesis that mints anchors first |
+Decided (2026-11-18): GOLD's batch takes the sail and refunds the collateral the wallet paid for it.
 
-The holder is paid 0.0003317 wstETH (about $0.75) in the same batch, for its pool floor. A compensation can be
-added to that payment, with no extra transfer.
+- **The refund** is the fxSAVE the GOLD::fxUSD genesis put behind the wallet's sail. The genesis minted its sail
+  with the half of its 872.85 fxSAVE left after minting the anchors, and minted 90,325,368,488,827,673 wei of sail.
+  The wallet's share of that half is 408,355,390,700,371 wei of fxSAVE: 0.000457 fxUSD, about $0.0005.
+- **The multisig pays the refund** from its own fxSAVE, in the batch.
+- **The take** is a one-off upgrade of the sail token to `MintableBurnableERC20_v1_Burner`. It burns the wallet's
+  balance, lowers the supply by it, and upgrades the token back to its own implementation, in one call.
+- **The wallet is still paid for its pool floor**, 0.0003317 wstETH (about $0.75), like the other floor holders.
 
-This waits on the team's agreement. `Minter_v2_Emptier` refuses while the sail is outstanding, so GOLD's batch
-waits on it. SILVER's batch does not.
+`Minter_v2_Emptier` refuses while any sail is outstanding. With the take, GOLD's batch empties both GOLD markets.
 
 ## The upgrade and the second genesis (later)
 

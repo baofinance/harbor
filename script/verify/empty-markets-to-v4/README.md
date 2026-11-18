@@ -29,7 +29,8 @@ It forks mainnet at the chain's head, and at the capture's block, so it needs ar
 emptying campaign's tests, whose harness it uses.
 
 - `EmptyAnchorsUpgradeSetUp.sol` — the setup both tests share: for each anchor, its markets emptied first where they
-  hold anything, then upgraded. GOLD's emptying runs once its wallet's leveraged token is with the multisig.
+  hold anything, then upgraded. GOLD's emptying takes its wallet's leveraged token against a refund, as the batch
+  does.
 - `EmptyMarketsOpenOnV4.t.sol` — each upgraded market refuses retail before its genesis ends, opens through its
   genesis, then mints and redeems both its tokens, and harvests at its config's terms in the three cases it can meet
   (no pool deposit, pools holding deposits, a bounty at its ceiling), by the v3 campaign's `MarketHarvestCheck`.
