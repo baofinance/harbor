@@ -10,23 +10,21 @@ import {IBaoRoles} from "@bao/interfaces/IBaoRoles.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IStabilityPool} from "@harbor/interfaces/IStabilityPool.sol";
 import {IStabilityPoolManager} from "@harbor/interfaces/IStabilityPoolManager.sol";
-import {IStabilityPoolManager_v2} from "@harbor/interfaces/IStabilityPoolManager_v2.sol";
 
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {ConfigTokenNames} from "@harbor-script/config/ConfigTokenNames.sol";
 import {HolderCaptureLib} from "@harbor-script/holders/HolderCaptureLib.sol";
 
-import {MarketReaderV2Lineage, MarketReaderV3Lineage} from "@harbor-test/harness/MarketReader.sol";
+import {MarketReaderV2Lineage} from "@harbor-test/harness/MarketReader.sol";
 import {mcapMintersConfig} from "@harbor-script/src/Deploy_MCAP_Minter.sol";
 import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
 
 import {MarketActions} from "@harbor-test/harness/MarketActions.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {MarketUnderTest} from "@harbor-test/harness/MarketUnderTest.sol";
-import {RuleMarketUpgradeRun} from "@harbor-test/harness/RuleMarketUpgradeRun.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 
-/// @dev The holder capture the v3 upgrade reads: the deployed market is forked at the block it was taken at.
+/// @dev The holder capture the v3 upgrade read: the deployed market is forked at the block it was taken at.
 string constant V3_HOLDER_CAPTURE = "test/fixtures/holders-25272609/";
 
 /// @notice The market that is DEPLOYED, driven through its own proxies on a pinned fork.
@@ -86,6 +84,8 @@ abstract contract DeployedMarket is BaoTest, MarketUnderTest {
         uint256 leveragedPoolShare,
         string memory runName
     ) internal virtual override returns (MarketAddresses memory) {
+        // The market runs the code deployed behind its proxies, so a rule installed here would be measured nowhere.
+        assertEq(overrideLabel(), "", "the deployed market runs no rule but its own");
         _requireHoldersOutsidePools(collateralPoolShare, leveragedPoolShare);
         createSelectFork("mainnet", HolderCaptureLib.captureBlock(V3_HOLDER_CAPTURE));
         // After the fork is selected, which would otherwise discard it.
@@ -94,7 +94,7 @@ abstract contract DeployedMarket is BaoTest, MarketUnderTest {
         (, Config_MinterMarket[] memory markets) = mcapMintersConfig();
         Config_MinterMarket config = markets[0]; // MCAP::fxUSD
 
-        // What is behind these proxies TODAY, until and unless the upgrade below moves them.
+        // What is behind these proxies at the pinned block.
         reader = new MarketReaderV2Lineage(ConfigTokenNames(address(config)));
 
         market = productionRun.deployedMarketAddresses(config);
@@ -106,30 +106,15 @@ abstract contract DeployedMarket is BaoTest, MarketUnderTest {
         productionRun.installMockPriceOracle(config);
         MockWrappedPriceOracle(market.oracle).setLatestAnswer(GENESIS_PRICE, WRAP_RATE);
 
-        // EITHER the market as deployed, OR the whole v3 upgrade. There is no third option and none can be
-        // written here, which is the point: a candidate behind the minter proxy is a v3-family minter, and
-        // the rest of the market has to move with it.
-        //
-        // Either way the manager's keeper bounty and harvest ratios are zeroed: the deployed manager carries the
-        // production ones, where the local market's config zeroes them, so that a column read against a local run
-        // compares the RULE and not the fee schedule - a deployed conversion paid its pool exactly 0.99 of fair value
-        // before this, and the 0.01 was the bounty, not the rule.
-        if (bytes(overrideLabel()).length > 0) {
-            _upgradeMarketToV3(config, V3_HOLDER_CAPTURE);
-            // The upgraded manager is v2, which sets each action's bounty ratio, bounty ceiling and cut ratio in one
-            // call.
-            vm.startPrank(IBaoOwnable(market.manager).owner());
-            IStabilityPoolManager_v2(market.manager).updateRebalanceConfig(0, 0, 0);
-            IStabilityPoolManager_v2(market.manager).updateHarvestConfig(0, 0, 0);
-            vm.stopPrank();
-        } else {
-            // The deployed manager is v1, whose interface this is.
-            vm.startPrank(IBaoOwnable(market.manager).owner());
-            IStabilityPoolManager(market.manager).updateRebalanceBountyRatio(0);
-            IStabilityPoolManager(market.manager).updateHarvestBountyRatio(0);
-            IStabilityPoolManager(market.manager).updateHarvestCutRatio(0);
-            vm.stopPrank();
-        }
+        // The manager's keeper bounty and harvest ratios are zeroed: the deployed manager carries the production ones,
+        // where the local market's config zeroes them, so that a column read against a local run compares the RULE and
+        // not the fee schedule - a deployed conversion paid its pool exactly 0.99 of fair value before this, and the
+        // 0.01 was the bounty, not the rule. The deployed manager is v1, whose interface this is.
+        vm.startPrank(IBaoOwnable(market.manager).owner());
+        IStabilityPoolManager(market.manager).updateRebalanceBountyRatio(0);
+        IStabilityPoolManager(market.manager).updateHarvestBountyRatio(0);
+        IStabilityPoolManager(market.manager).updateHarvestCutRatio(0);
+        vm.stopPrank();
 
         vm.startPrank(deployedOwner);
         IBaoRoles(market.minter).grantRoles(market.manager, IMinter(market.minter).ZERO_FEE_ROLE());
@@ -142,24 +127,6 @@ abstract contract DeployedMarket is BaoTest, MarketUnderTest {
         return market;
     }
 
-    /// @dev THE WHOLE v3 UPGRADE of the live market, as production will make it: `UpgradeMarketToV3`'s
-    /// `upgradeMarketsToV3`, the function the upgrade script runs, with the holders the capture in `capture` lists.
-    /// Minter, manager and BOTH pools move together - why none can move alone is written on the upgrade - and a
-    /// caller cannot ask for part of it. Only the minter and the manager come from the rule under test
-    /// (`RuleMarketUpgradeRun`), so a run measures the rule and nothing else.
-    ///
-    /// Upgrading in place leaves every address, role, balance and immutable exactly where it was, so what
-    /// changes between this run and the un-upgraded one is the code and nothing else. The reader, and the actions
-    /// that ask it, are replaced as part of the same step, so the market's dialect and its bytecode move together and
-    /// cannot disagree.
-    function _upgradeMarketToV3(Config_MinterMarket config, string memory capture) internal {
-        Config_MinterMarket[] memory markets = new Config_MinterMarket[](1);
-        markets[0] = config;
-        new RuleMarketUpgradeRun(ruleUnderTest, markets, capture).run(SALT_PREFIX);
-        reader = new MarketReaderV3Lineage();
-        actions = new MarketActions(market.minter, reader);
-    }
-
     function _mintGenesis() internal virtual {
         deal(market.wrappedCollateral, address(this), 2 * GENESIS_TRANCHE);
         IERC20(market.wrappedCollateral).approve(market.minter, type(uint256).max);
@@ -168,8 +135,8 @@ abstract contract DeployedMarket is BaoTest, MarketUnderTest {
     }
 
     /// @dev The genesis pegged, split between the pools as the run asked for. Whatever the two shares leave
-    /// over stays here, an ordinary pegged holder beside the pools. The pools are the deployed ones or their v3
-    /// upgrade, so the deposits go through the base `IStabilityPool`, whose `deposit` both versions carry.
+    /// over stays here, an ordinary pegged holder beside the pools. The pools are the deployed ones, so the deposits
+    /// go through the base `IStabilityPool`, their interface.
     function _fundInitialConditions(uint256 collateralPoolShare, uint256 leveragedPoolShare) internal virtual {
         uint256 held = IERC20(market.pegged).balanceOf(address(this));
         IERC20(market.pegged).approve(market.collateralPool, type(uint256).max);

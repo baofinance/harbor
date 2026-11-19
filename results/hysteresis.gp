@@ -1,6 +1,5 @@
 deployed = "hysteresis_main.csv"
 tree     = "hysteresis_local.csv"
-v3       = "hysteresis_main_v3.csv"
 set datafile separator comma
 load "style.gp"
 # Renders to stdout. To write a file in another format instead, override the terminal on the command
@@ -13,11 +12,9 @@ load "style.gp"
 # is gitignored.
 if (!exists("terminal")) { set terminal svg enhanced size 1100 800 background rgb "gray90" }
 
-# Does a rebalance offer the same terms as the one before it? Three files: the DEPLOYED contracts (`Minter_v2`
-# on a pinned fork), the TREE (this tree's chain on a local deploy), and the V3 UPGRADE (this tree's minter,
-# manager and both pools behind the deployed proxies - the pending upgrade, measured on production state). Colour
-# is the rule, solid is the depositor's whole position, dashed is the conversion's own increment, marker is the
-# market (`style.gp`): the tree and the upgrade share a colour because they are the same rule.
+# Does a rebalance offer the same terms as the one before it? Two files: the DEPLOYED contracts (`Minter_v2` on
+# a pinned fork) and the TREE (this tree's chain on a local deploy). Colour is the rule, solid is the depositor's
+# whole position, dashed is the conversion's own increment, marker is the market (`style.gp`).
 #
 # A market does not fall once. It falls, is rebalanced, and falls again, and what a stability pool depositor
 # is actually asking is whether being liquidated in the fourth round is worse than being liquidated in the
@@ -38,14 +35,13 @@ if (!exists("terminal")) { set terminal svg enhanced size 1100 800 background rg
 # round either: reaching the 1.3 threshold from 0.6 burns 1 - 0.6/1.3 = 53.85% of the supply. So the share
 # sits above that and is topped back up each round from the 40% held outside the pool.
 #
-# THE TREE AND THE UPGRADE HOLD THEIR TERMS EVERY ROUND, AND REPAIR NOTHING. At or below the peg a pegged token
+# THE TREE HOLDS ITS TERMS EVERY ROUND, AND REPAIRS NOTHING. At or below the peg a pegged token
 # redeemed for collateral takes its share of the backing with it, so no amount redeemed moves the ratio: every
 # round starts at 0.6 and ends there. Each round takes the pool's pegged down to its floor and pays it that
 # pegged's share of the backing in collateral - no leveraged token - which is exactly what the pegged was worth
 # at the market's own price: the payment line sits on 1.0 in round one and in round sixteen, and so does the
 # position, the collateral the pool has been paid counted with the pegged it keeps. What the rounds take is the
-# market: its collateral, column 12, falls by the pool's 0.6 share every round, 1000 to 400 to 160. The answer
-# is the same on production state as on the local deploy.
+# market: its collateral, column 12, falls by the pool's 0.6 share every round, 1000 to 400 to 160.
 #
 # THE DEPLOYED RULE DOES REBALANCE, AND ITS PAYMENT DECAYS TO NOTHING. Read the POSITION, in collateral units,
 # both legs, before and after - not the conversion increment. The increment is real but answers a different
@@ -83,7 +79,7 @@ nz(v) = (v == 0 ? NaN : v)
 set lmargin at screen 0.10
 set rmargin at screen 0.97
 
-set multiplot layout 2,1 title "hysteresis.gp - sixteen rebalances from a collateral ratio of 0.6: deployed, the tree, and the upgrade on the deployed market" font ",11"
+set multiplot layout 2,1 title "hysteresis.gp - sixteen rebalances from a collateral ratio of 0.6: deployed and the tree" font ",11"
 
 # ─── what the depositor is paid, round by round ───
 set ylabel "kept per rebalance"
@@ -92,9 +88,7 @@ plot \
      deployed using 1:($14/$13) with linespoints @deployed_main_every @q_first  title n_deployed.", position", \
      deployed using 1:9         with linespoints @deployed_main_every @q_second title n_deployed.", increment", \
      tree     using 1:($14/$13) with linespoints @tree_local_every    @q_first  title n_tree.", position", \
-     tree     using 1:9         with linespoints @tree_local_every    @q_second title n_tree.", payment", \
-     v3       using 1:($14/$13) with linespoints @tree_main_every     @q_first  title n_v3.", position", \
-     v3       using 1:9         with linespoints @tree_main_every     @q_second title n_v3.", payment"
+     tree     using 1:9         with linespoints @tree_local_every    @q_second title n_tree.", payment"
 
 # ─── price and count on ONE axis: only their product is a payment ───
 set ylabel "tokens returned (solid)\nprice after (dashed)"

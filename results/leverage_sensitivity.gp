@@ -1,6 +1,5 @@
 deployed = "leverage_sensitivity_main.csv"
 tree     = "leverage_sensitivity_local.csv"
-v3       = "leverage_sensitivity_main_v3.csv"
 set datafile separator comma
 load "style.gp"
 # Renders to stdout. To write a file in another format instead, override the terminal on the command
@@ -13,18 +12,16 @@ load "style.gp"
 # is gitignored.
 if (!exists("terminal")) { set terminal svg enhanced size 1100 1100 background rgb "gray90" }
 
-# Does `leverageRatio()` describe the instrument? Measured, not derived - on the DEPLOYED contracts, the TREE on
-# a local deploy, and the V3 UPGRADE (this tree's minter, manager and pools behind the deployed proxies). Colour
-# is the rule, solid is what the token DOES, dashed is what the contract SAYS, marker is the market (`style.gp`);
-# the tree and the upgrade share a colour because they are the same rule.
+# Does `leverageRatio()` describe the instrument? Measured, not derived - on the DEPLOYED contracts and the TREE
+# on a local deploy. Colour is the rule, solid is what the token DOES, dashed is what the contract SAYS, marker is
+# the market (`style.gp`).
 #
 # The figure is reported to users and is `CR / (CR - 1)`. What it is FOR is the leveraged token's sensitivity
 # to the collateral price - how many percent the token moves for one percent of collateral. So the collateral
 # price is moved one percent at each ratio and the token's response is read off. Nothing traded, so `dCR/CR` IS
 # `dprice/price` and the perturbation needs no oracle arithmetic.
 #
-# THE TREE'S REPORT IS TRUE EVERYWHERE IT HAS A VALUE, on the local deploy and on the deployed proxies alike.
-# Measured over reported is `1.000000` at every ratio above the peg. The claim is the residual alone, its
+# THE TREE'S REPORT IS TRUE EVERYWHERE IT HAS A VALUE. Measured over reported is `1.000000` at every ratio above the peg. The claim is the residual alone, its
 # sensitivity is `CR/(CR-1)` exactly, and that is what the formula prints. The report includes figures ABOVE
 # `MAX_LEVERAGE_RATIO` (100) between the peg and `MINIMUM_COLLATERAL_RATIO` (about 1.0101): 101 at 1.01. Those
 # are true too: they are the leverage a token ALREADY SOLD carries after the collateral has fallen, which is
@@ -45,10 +42,9 @@ if (!exists("terminal")) { set terminal svg enhanced size 1100 1100 background r
 # masked here rather than drawn as zero, because a zero would read as "unlevered" when the truth is "no price".
 #
 # THE MIDDLE PANEL IS THE ERROR ITSELF and the one to read if only one is read. A correct report sits on 1:
-# the deployed rule understates up to 5x in its cap band; the tree and the upgrade read 1.000000 everywhere
-# they have a value. The bottom panel is the price each sensitivity is a sensitivity OF, and it is ONE line
-# drawn three times: no rule here carries an escrow, so all three price the same residual, and the price is
-# exactly zero below the peg on all of them.
+# the deployed rule understates up to 5x in its cap band; the tree reads 1.000000 everywhere it has a value.
+# The bottom panel is the price each sensitivity is a sensitivity OF, and it is ONE line drawn twice: no rule
+# here carries an escrow, so both price the same residual, and the price is exactly zero below the peg on both.
 
 set colorsequence default
 set xrange [0:1.6]
@@ -64,7 +60,7 @@ err(m, r) = (m == 0 || r == 0 || r > 1e6 ? NaN : m / r)
 set lmargin at screen 0.10
 set rmargin at screen 0.97
 
-set multiplot layout 3,1 title "leverage\\_sensitivity.gp - what leverageRatio() promises against what the token does: deployed, the tree, and the upgrade" font ",11"
+set multiplot layout 3,1 title "leverage\\_sensitivity.gp - what leverageRatio() promises against what the token does: deployed and the tree" font ",11"
 
 # ─── measured against reported ───
 set ylabel "percent per percent"
@@ -76,9 +72,7 @@ plot \
      deployed using 1:(nz($4))  with linespoints @deployed_main @q_first  title n_deployed.", measured", \
      deployed using 1:(rep($5)) with linespoints @deployed_main @q_second title n_deployed.", reported", \
      tree     using 1:(nz($4))  with linespoints @tree_local    @q_first  title n_tree.", measured", \
-     tree     using 1:(rep($5)) with linespoints @tree_local    @q_second title n_tree.", reported", \
-     v3       using 1:(nz($4))  with linespoints @tree_main     @q_first  title n_v3.", measured", \
-     v3       using 1:(rep($5)) with linespoints @tree_main     @q_second title n_v3.", reported"
+     tree     using 1:(rep($5)) with linespoints @tree_local    @q_second title n_tree.", reported"
 unset arrow 1
 unset logscale y
 
@@ -90,8 +84,7 @@ set label 1 "a correct report" at 0.06, 1.25 textcolor "black" font ",9"
 set arrow 3 from 1, graph 0 to 1, graph 1 @peg_line
 plot \
      deployed using 1:(err($4, $5)) with linespoints @deployed_main @q_first title n_deployed, \
-     tree     using 1:(err($4, $5)) with linespoints @tree_local    @q_first title n_tree, \
-     v3       using 1:(err($4, $5)) with linespoints @tree_main     @q_first title n_v3
+     tree     using 1:(err($4, $5)) with linespoints @tree_local    @q_first title n_tree
 unset arrow 2
 unset arrow 3
 unset label 1
@@ -105,8 +98,7 @@ set xlabel "collateral ratio"
 set arrow 4 from 1, graph 0 to 1, graph 1 @peg_line
 plot \
      deployed using 1:(nz($2)) with linespoints @deployed_main @q_first title n_deployed, \
-     tree     using 1:(nz($2)) with linespoints @tree_local    @q_first title n_tree, \
-     v3       using 1:(nz($2)) with linespoints @tree_main     @q_first title n_v3
+     tree     using 1:(nz($2)) with linespoints @tree_local    @q_first title n_tree
 unset arrow 4
 unset logscale y
 

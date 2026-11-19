@@ -9,8 +9,9 @@
 [blocks]
 # any block after the last deployment the suites read; which block does not matter
 default = 24699497
-# the holder capture the v3 upgrade tests read, test/fixtures/holders-25272609: those tests take the block from
-# its manifest, and this entry admits it
+# the block of the holder capture the v3 upgrade read, test/fixtures/holders-25272609, where the deployed MCAP::fxUSD
+# is measured (test/harness/DeployedMarket.sol): the measurements take the block from its manifest, and this entry
+# admits it
 v3-holder-capture = 25272609
 # the block after the frozen-markets capture, script/UpgradeStabilityPool_v2_v3/holders-26248723, where the pause took
 # effect: the tests take the capture's block from its manifest, plus one, and this entry admits it

@@ -19,8 +19,10 @@ import {ConfigTokenNames} from "@harbor-script/config/ConfigTokenNames.sol";
 
 import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
 import {DeployedMarket} from "@harbor-test/harness/DeployedMarket.sol";
+import {MarketActions} from "@harbor-test/harness/MarketActions.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
-import {MarketReaderV2Lineage} from "@harbor-test/harness/MarketReader.sol";
+import {MarketReaderV2Lineage, MarketReaderV3Lineage} from "@harbor-test/harness/MarketReader.sol";
+import {RuleMarketUpgradeRun} from "@harbor-test/harness/RuleMarketUpgradeRun.sol";
 
 /// @dev The exploit of BTC::stETH on 2026-10-16.
 bytes32 constant BTC_STETH_EXPLOIT = 0xb8701591c0fa3ee44a9f42379d167261f70e0532f7c0cea6fcda26ef999df3db;
@@ -231,15 +233,21 @@ abstract contract RebalanceDilutionFork is DeployedMarket {
         deployedOwner = IBaoOwnable(market.minter).owner();
     }
 
-    /// @dev The pending upgrade, as production will make it: the minter to Minter_v3, and with it the manager to
-    ///      StabilityPoolManager_v2 and both pools to StabilityPool_v3 - a rebalance needs all four, so
-    ///      `_upgradeMarketToV3` moves them together, in place, with the holder capture at the exploit's block. The
-    ///      manager keeps its rebalance threshold, so an attacker meets the same threshold as on chain, and is paid the
-    ///      rebalance bounty the market config gives: its ratio of each payment, within its ceiling. The `V3Rule` must
-    ///      be installed.
+    /// @dev The v3 upgrade of the exploited market: `UpgradeMarketToV3`'s `upgradeMarketsToV3`, the function the v3
+    ///      upgrade script runs, with the holder capture at the exploit's block. The minter moves to Minter_v3, and
+    ///      with it the manager to StabilityPoolManager_v2 and both pools to StabilityPool_v3: a rebalance needs all
+    ///      four, so they move together, in place. Only the minter and the manager come from the rule under test
+    ///      (`RuleMarketUpgradeRun`), and the `V3Rule` must be installed. The manager keeps its rebalance threshold,
+    ///      so an attacker meets the same threshold as on chain, and is paid the rebalance bounty the market config
+    ///      gives: its ratio of each payment, within its ceiling. The reader, and the actions that ask it, are
+    ///      replaced in the same step, so the market's dialect and its bytecode move together.
     function _upgradeToMinterV3() internal {
         assertEq(overrideLabel(), "_v3", "the V3 rule is installed");
-        _upgradeMarketToV3(exploitedMarket, _captureDirectory());
+        Config_MinterMarket[] memory markets = new Config_MinterMarket[](1);
+        markets[0] = exploitedMarket;
+        new RuleMarketUpgradeRun(ruleUnderTest, markets, _captureDirectory()).run(SALT_PREFIX);
+        reader = new MarketReaderV3Lineage();
+        actions = new MarketActions(market.minter, reader);
 
         (uint256 recorded, uint256 held) = IMinter_v3(market.minter).impairment();
         assertLe(recorded, held, "the upgraded market is not halted by an impairment");

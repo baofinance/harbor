@@ -1,6 +1,5 @@
 deployed = "conversion_routes_main.csv"
 tree     = "conversion_routes_local.csv"
-v3       = "conversion_routes_main_v3.csv"
 set datafile separator comma
 load "style.gp"
 # Renders to stdout. To write a file in another format instead, override the terminal on the command
@@ -14,16 +13,13 @@ load "style.gp"
 if (!exists("terminal")) { set terminal svg enhanced size 1100 1100 background rgb "gray90" }
 
 # What a stability pool is PAID when its pegged is converted, against what the same move is worth by hand - on
-# the DEPLOYED contracts, the TREE on a local deploy, and the V3 UPGRADE. Colour is the rule, dash is the
-# route, marker is the market (`style.gp`); the tree and the upgrade share a colour because they are the same
-# rule.
+# the DEPLOYED contracts and the TREE on a local deploy. Colour is the rule, dash is the route, marker is the
+# market (`style.gp`).
 #
-# TWO OF THE THREE FILES ARE THE DEPLOYED MARKET. Same proxies, same pools, same funding, same block - the ONLY
-# difference is the rule behind them: `Minter_v2` as deployed, and this tree's minter, manager and both pools
-# upgraded in place (the whole v3 upgrade, which is the only upgrade that exists). Those two carry the market's
-# own fee configuration. The tree's own run is a local deploy of this tree's chain, founded with the same
-# collateral and FEE-FREE, and wears the triangle marker to say so. `results/provenance_*.csv` records the
-# implementation behind every proxy in each run.
+# The deployed run is `Minter_v2` behind the deployed proxies on a pinned block, and carries the market's own
+# fee configuration. The tree's run is a local deploy of this tree's chain, founded with the same collateral and
+# FEE-FREE, and wears the triangle marker to say so. `results/provenance_*.csv` records the implementation behind
+# every proxy in each run.
 #
 # THREE ROUTES: the CONVERSION a rebalance performs; the same move BY HAND (redeem pegged for collateral, mint
 # leveraged with it); and what a REAL REBALANCE returns per pegged it burned, which is the only one that passes
@@ -36,11 +32,11 @@ if (!exists("terminal")) { set terminal svg enhanced size 1100 1100 background r
 # THE TOP PANEL IS THE FINDING AND IT IS NOT A MATTER OF DEGREE. A fair route returns value equal to the value
 # given up, so a correct line sits on 1.
 #
-#   - The TREE and the UPGRADE sit on 1.0000 on both routes at every ratio above the floor of 1.0101, and are
-#     ABSENT - not zero - below it: nothing is minted there on any route, so nothing is paid and nothing is
-#     taken. A gap in a line is a refusal; a line at zero would be a payment of nothing, which is the deployed
-#     rule's failure and a different thing. Above 1.0526, where the deployed cap lets go, the two draw the
-#     deployed rule's own figures.
+#   - The TREE sits on 1.0000 on both routes at every ratio above the floor of 1.0101, and is ABSENT - not
+#     zero - below it: nothing is minted there on any route, so nothing is paid and nothing is taken. A gap in a
+#     line is a refusal; a line at zero would be a payment of nothing, which is the deployed rule's failure and
+#     a different thing. Above 1.0526, where the deployed cap lets go, the tree draws the deployed rule's own
+#     figures.
 #   - The DEPLOYED rule pays ZERO below the peg. Not a little, not most of it - the leveraged price there is
 #     exactly zero, so twenty tokens are handed over and they are worth nothing at all. The retail route is
 #     not merely worse there, it CANNOT BE TAKEN: minting leveraged divides by that zero price and reverts.
@@ -66,7 +62,7 @@ if (!exists("terminal")) { set terminal svg enhanced size 1100 1100 background r
 # then converts from there, in the same call.
 #
 # THE BOTTOM PANEL IS WHY: the leveraged price each route is quoted at. It is one line: no rule here carries an
-# escrow, so all three price the same residual. The deployed line simply stops at the peg, because below it
+# escrow, so both price the same residual. The deployed line simply stops at the peg, because below it
 # there is no price to quote; the tree's runs down to the peg too, though below its floor it sells nothing.
 
 set colorsequence default
@@ -85,7 +81,7 @@ nz(v) = (v == 0 ? NaN : v)
 set lmargin at screen 0.10
 set rmargin at screen 0.97
 
-set multiplot layout 3,1 title "conversion\\_routes.gp - what a conversion pays against the same move by hand: deployed, the tree, and the upgrade" font ",11"
+set multiplot layout 3,1 title "conversion\\_routes.gp - what a conversion pays against the same move by hand: deployed and the tree" font ",11"
 
 # ─── the answer: value returned per value given up ───
 set ylabel "value back per value given"
@@ -97,9 +93,7 @@ plot \
      deployed using 1:(fair($7, $9)) with linespoints @deployed_main @q_first  title n_deployed.", conversion", \
      deployed using 1:(fair($8, $9)) with linespoints @deployed_main @q_second title n_deployed.", by hand", \
      tree     using 1:(fair($7, $9)) with linespoints @tree_local    @q_first  title n_tree.", conversion", \
-     tree     using 1:(fair($8, $9)) with linespoints @tree_local    @q_second title n_tree.", by hand", \
-     v3       using 1:(fair($7, $9)) with linespoints @tree_main     @q_first  title n_v3.", conversion", \
-     v3       using 1:(fair($8, $9)) with linespoints @tree_main     @q_second title n_v3.", by hand"
+     tree     using 1:(fair($8, $9)) with linespoints @tree_local    @q_second title n_tree.", by hand"
 unset arrow 1
 unset arrow 2
 unset label 1
@@ -115,9 +109,7 @@ plot \
      deployed using 1:(nz($3)) with linespoints @deployed_main @q_second title n_deployed.", by hand", \
      deployed using 1:(nz($2)) with linespoints @deployed_main @q_first  title n_deployed.", conversion", \
      tree     using 1:(nz($2)) with linespoints @tree_local    @q_first  title n_tree.", conversion", \
-     tree     using 1:(nz($4)) with linespoints @tree_local    @q_third  title n_tree.", real rebalance", \
-     v3       using 1:(nz($2)) with linespoints @tree_main     @q_first  title n_v3.", conversion", \
-     v3       using 1:(nz($4)) with linespoints @tree_main     @q_third  title n_v3.", real rebalance"
+     tree     using 1:(nz($4)) with linespoints @tree_local    @q_third  title n_tree.", real rebalance"
 unset arrow 5
 unset label 2
 unset logscale y
@@ -131,8 +123,7 @@ set xlabel "collateral ratio"
 set arrow 4 from 1, graph 0 to 1, graph 1 @peg_line
 plot \
      deployed using 1:(nz($6)) with linespoints @deployed_main @q_first title n_deployed, \
-     tree     using 1:(nz($6)) with linespoints @tree_local    @q_first title n_tree, \
-     v3       using 1:(nz($6)) with linespoints @tree_main     @q_first title n_v3
+     tree     using 1:(nz($6)) with linespoints @tree_local    @q_first title n_tree
 unset arrow 4
 unset logscale y
 

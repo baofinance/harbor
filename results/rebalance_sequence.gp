@@ -1,6 +1,5 @@
 deployed = "rebalance_sequence_main.csv"
 tree     = "rebalance_sequence_local.csv"
-v3       = "rebalance_sequence_main_v3.csv"
 set datafile separator comma
 load "style.gp"
 # Renders to stdout. To write a file in another format instead, override the terminal on the command
@@ -14,16 +13,10 @@ load "style.gp"
 # is gitignored.
 if (!exists("terminal")) { set terminal svg enhanced size 1100 1300 background rgb "gray90" }
 
-# A REAL rebalance from every starting ratio, on the DEPLOYED contracts, the TREE on a local deploy, and the
-# V3 UPGRADE. Colour is the rule; the marker is the market - two of the three are the DEPLOYED market, same
-# proxies, same pools, same funding, same pinned block, and only the rule behind them differs; the tree's own
-# run is a local deploy of this tree's chain, founded with the same collateral (`style.gp`). The tree and the
-# upgrade share a colour because they are the same rule. Nothing is normalised.
-#
-# WHAT VARIES BETWEEN THE DEPLOYED RUN AND THE UPGRADE IS THE WHOLE v3 UPGRADE, NOT ONE CONTRACT ALONE. The
-# minter, the manager and BOTH pools move together, because that is the only upgrade that exists:
-# `StabilityPoolManager_v2` calls `maxAssetLoss()` on each pool and that function arrived with
-# `StabilityPool_v3`. `results/provenance_*.csv` records the implementation behind every proxy in each run.
+# A REAL rebalance from every starting ratio, on the DEPLOYED contracts and the TREE on a local deploy. Colour
+# is the rule; the marker is the market - the deployed run is the deployed proxies on a pinned block, and the
+# tree's run is a local deploy of this tree's chain, founded with the same collateral (`style.gp`). Nothing is
+# normalised. `results/provenance_*.csv` records the implementation behind every proxy in each run.
 #
 # THIS MARKET HAS A LEVERAGED POOL ONLY, holding 0.4 of the pegged supply, and no collateral pool. That shapes
 # what the tree can do below its floor, and is why the pool it pays there is paid in collateral.
@@ -31,13 +24,12 @@ if (!exists("terminal")) { set terminal svg enhanced size 1100 1300 background r
 # THE TOP PANEL IS REACH. The deployed rule restores the market to the 1.3 threshold from a starting ratio of
 # 0.780 and no lower, sub-peg starts included: reaching 1.3 from a ratio `r` burns `1 - r/1.3` of the pegged
 # supply, the pool holds 0.4 of it, and `1.3 x (1 - 0.4)` is 0.78 exactly. REACH IS BOUNDED BY POOL SIZE. At or
-# below the peg the tree and the upgrade sit on the unrebalanced line `y = x`: a pegged token redeemed there
-# takes its share of the backing with it, so the rebalance takes the pool's pegged down to its floor and moves
-# the ratio nowhere. From the floor of 1.0101 upward they land on 1.3, where the deployed rule lands. Between
-# the peg and the floor they take the COLLATERAL ROUTE towards the floor, paying the leveraged pool in
-# collateral, and reach only as far as the pool goes: from 1.005 the pool's whole 0.4 lifts the ratio to
-# 1.0083, where the floor would have needed 50.5% of the supply. The two files agree at every ratio: the
-# upgrade behaves on production state as the tree does locally.
+# below the peg the tree sits on the unrebalanced line `y = x`: a pegged token redeemed there takes its share of
+# the backing with it, so the rebalance takes the pool's pegged down to its floor and moves the ratio nowhere.
+# From the floor of 1.0101 upward it lands on 1.3, where the deployed rule lands. Between the peg and the floor
+# it takes the COLLATERAL ROUTE towards the floor, paying the leveraged pool in collateral, and reaches only as
+# far as the pool goes: from 1.005 the pool's whole 0.4 lifts the ratio to 1.0083, where the floor would have
+# needed 50.5% of the supply.
 #
 # THE SECOND PANEL IS THE LEVERAGE RATIO EACH RULE REPORTS BEFORE IT REBALANCES. Below a collateral ratio of
 # one the deployed figure pins at exactly 20 - a CAP, engaged because the leveraged claim has gone to zero and
@@ -91,7 +83,7 @@ floor_ratio = 100.0 / 99
 set lmargin at screen 0.11
 set rmargin at screen 0.97
 
-set multiplot layout 4,1 title "rebalance\\_sequence.gp - one rebalance at every collateral ratio: deployed, the tree, and the upgrade" font ",11"
+set multiplot layout 4,1 title "rebalance\\_sequence.gp - one rebalance at every collateral ratio: deployed and the tree" font ",11"
 
 # ─── where a rebalance leaves the market ───
 set ylabel "collateral ratio after"
@@ -103,14 +95,13 @@ set label 1 "the 1.3 threshold" at 0.05, 1.37 textcolor "gray20" font ",9"
 plot \
      deployed using 1:(after(3)) with points @deployed_main_points title n_deployed, \
      tree     using 1:(after(3)) with points @tree_local_points    title n_tree, \
-     v3       using 1:(after(3)) with points @tree_main_points     title n_v3, \
      deployed using 1:1          with lines linewidth 1 dashtype 4 linecolor rgb "gray40" title "unrebalanced (y = x)"
 unset arrow 1
 unset arrow 2
 unset arrow 3
 unset label 1
 
-# ─── the leverage ratio before: a cap on one, the truth on the other two ───
+# ─── the leverage ratio before: a cap on one, the truth on the other ───
 set ylabel "leverage ratio before"
 set logscale y
 set yrange [1:200]
@@ -120,8 +111,7 @@ set label 2 "the deployed cap, K = 20" at 0.05, 25 textcolor "gray20" font ",9"
 set arrow 4 from 1, graph 0 to 1, graph 1 @peg_line
 plot \
      deployed using 1:(rep(before(4))) with points @deployed_main_points title n_deployed, \
-     tree     using 1:(rep(before(4))) with points @tree_local_points    title n_tree, \
-     v3       using 1:(rep(before(4))) with points @tree_main_points     title n_v3
+     tree     using 1:(rep(before(4))) with points @tree_local_points    title n_tree
 unset arrow 3
 unset arrow 4
 unset label 2
@@ -136,8 +126,7 @@ set arrow 6 from 1, graph 0 to 1, graph 1 @peg_line
 set arrow 7 from floor_ratio, graph 0 to floor_ratio, graph 1 @floor_line
 plot \
      deployed using 1:($2 == 1 && $11 > 0 ? ($10 + $13) / $11 : NaN) with points @deployed_main_points title n_deployed, \
-     tree     using 1:($2 == 1 && $11 > 0 ? ($10 + $13) / $11 : NaN) with points @tree_local_points    title n_tree, \
-     v3       using 1:($2 == 1 && $11 > 0 ? ($10 + $13) / $11 : NaN) with points @tree_main_points     title n_v3
+     tree     using 1:($2 == 1 && $11 > 0 ? ($10 + $13) / $11 : NaN) with points @tree_local_points    title n_tree
 unset arrow 5
 unset arrow 6
 unset arrow 7
@@ -152,10 +141,8 @@ set arrow 8 from 1, graph 0 to 1, graph 1 @peg_line
 plot \
      deployed using 1:($2 == 0 ? rep($5) : NaN) with lines  linecolor rgb c_deployed linewidth 1 title n_deployed.", price", \
      tree     using 1:($2 == 0 && $1 >= floor_ratio ? rep($5) : NaN) with lines linecolor rgb c_tree linewidth 1 title n_tree.", price", \
-     v3       using 1:($2 == 0 && $1 >= floor_ratio ? rep($5) : NaN) with lines linecolor rgb c_tree linewidth 1 dashtype 3 title n_v3.", price", \
      deployed using 1:($2 == 1 ? rep($9) : NaN) with points @deployed_main_points title n_deployed.", tokens", \
-     tree     using 1:($2 == 1 ? rep($9) : NaN) with points @tree_local_points    title n_tree.", tokens", \
-     v3       using 1:($2 == 1 ? rep($9) : NaN) with points @tree_main_points     title n_v3.", tokens"
+     tree     using 1:($2 == 1 ? rep($9) : NaN) with points @tree_local_points    title n_tree.", tokens"
 unset arrow 8
 unset logscale y
 

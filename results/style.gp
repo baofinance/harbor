@@ -6,16 +6,13 @@
 # and the mapping is the same in every graph, so a reader who has learned one legend has learned them all:
 #
 #   COLOUR       = WHICH RULE.       black: the DEPLOYED contracts (Minter_v2, on chain).
-#                                    blue:  the TREE - Minter_v3 as it stands in this repository, whether measured
-#                                           on a local deploy or behind the deployed proxies (the v3 upgrade); the
-#                                           marker says which.
+#                                    blue:  the TREE - the minter as it stands in this repository.
 #   DASH PATTERN = WHICH QUANTITY    within a panel: the headline quantity solid, the second dashed, the third
 #                                    dotted, a fourth dash-dot. A panel says in its key which is which.
 #   POINT SHAPE  = WHICH MARKET      the line was measured on: a circle for the deployed proxies on a pinned
-#                                    fork (files `_main`, and `_main_v3` for the tree upgraded onto them), a
-#                                    triangle for a local deploy of this tree's chain (`_local`). Drawn sparsely
-#                                    along the line - a marker every `pi_marks` samples - so it labels the line
-#                                    without hiding it. Both markets are founded with the same collateral, so
+#                                    fork (files `_main`), a triangle for a local deploy of this tree's chain
+#                                    (`_local`). Drawn sparsely along the line - a marker every `pi_marks` samples
+#                                    - so it labels the line without hiding it. Both markets are founded with the same collateral, so
 #                                    their columns compare directly; the shape says only where the row came from.
 #
 # LINE WIDTH CARRIES NO MEANING and is not staggered: every rule is drawn at width 1, so where rules coincide
@@ -36,8 +33,7 @@ c_tree     = "#1f77b4"
 # and the quantity and nothing else - "deployed, conversion" - so that the key lays out in rows beneath its
 # panel; what a line shows belongs in the graph's header comment, not in its legend.
 n_deployed = "deployed"
-n_tree     = "tree (Minter\\_v3)"
-n_v3       = "v3 upgrade"
+n_tree     = "tree (Minter\\_v4)"
 
 # ─── the key: BELOW each panel, outside the plot, in rows ───
 # Every panel's key sits beneath it, under its x axis, never over a line. Vertical with a row limit, so
@@ -62,13 +58,11 @@ ps_marks = 0.7
 # ─── one clause per (rule, market): colour, width, the market's marker ───
 # Use as `with linespoints @deployed_main @q_first title n_deployed` - the quantity is the panel's to choose.
 deployed_main = "linecolor rgb c_deployed pointtype pt_main  pointinterval pi_marks pointsize ps_marks"
-tree_main     = "linecolor rgb c_tree     pointtype pt_main  pointinterval pi_marks pointsize ps_marks"
 tree_local    = "linecolor rgb c_tree     pointtype pt_local pointinterval pi_marks pointsize ps_marks"
 
 # For graphs whose x axis is discrete (a round number), every sample is a marker: the same clauses without the
 # interval, for `with linespoints`.
 deployed_main_every = "linecolor rgb c_deployed pointtype pt_main  pointsize ps_marks"
-tree_main_every     = "linecolor rgb c_tree     pointtype pt_main  pointsize ps_marks"
 tree_local_every    = "linecolor rgb c_tree     pointtype pt_local pointsize ps_marks"
 
 # NO APOSTROPHES IN A TITLE ON A LINE THAT USES THESE. Gnuplot expands `@name` only outside quoted strings and
@@ -77,7 +71,6 @@ tree_local_every    = "linecolor rgb c_tree     pointtype pt_local pointsize ps_
 
 # For graphs drawn as scattered points (one per swept ratio, no line between them).
 deployed_main_points = "linecolor rgb c_deployed pointtype pt_main  pointsize 0.45"
-tree_main_points     = "linecolor rgb c_tree     pointtype pt_main  pointsize 0.45"
 tree_local_points    = "linecolor rgb c_tree     pointtype pt_local pointsize 0.45"
 
 # ─── reference lines: never a rule's colour ───

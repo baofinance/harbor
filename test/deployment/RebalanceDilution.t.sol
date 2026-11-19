@@ -107,7 +107,7 @@ contract RebalanceDilutionAsDeployedTest is RebalanceDilutionBtcStEth {
     }
 }
 
-/// @notice The pending upgrade: the minter to Minter_v3, with the manager and both pools moved with it.
+/// @notice The v3 upgrade: the minter to Minter_v3, with the manager and both pools moved with it.
 /// @dev The exploit's own transaction is not replayed here. It calls the manager the upgrade replaces, and that
 ///      manager cannot call Minter_v3 at all, so the replay would fail on the selector whatever the conversion did.
 contract RebalanceDilutionMinterV3Test is RebalanceDilutionBtcStEth {

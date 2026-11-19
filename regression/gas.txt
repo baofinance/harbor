@@ -181,13 +181,13 @@ src/minter/StabilityPool_v3.sol:StabilityPool_v3
 | approve                       |  24420 | 2.442e+04 |
 | assetBalanceOf                |  10553 | 1.055e+04 |
 | balanceOf                     |  10489 | 1.049e+04 |
-| checkpoint                    | 150549 | 1.505e+05 |
+| checkpoint                    | 107959 | 1.080e+05 |
 | claim()                       | 307242 | 3.072e+05 |
 | claimable                     |  28984 | 2.898e+04 |
 | claimed                       |   3979 | 3.979e+03 |
 | decimals                      |    245 | 2.450e+02 |
 | deposit                       | 315749 | 3.157e+05 |
-| depositReward                 |  91818 | 9.182e+04 |
+| depositReward                 |  89507 | 8.951e+04 |
 | earlyWithdrawalFeeRatio       |   2427 | 2.427e+03 |
 | feeReceiver                   |   2420 | 2.420e+03 |
 | grantRoles                    |  28666 | 2.867e+04 |
@@ -200,7 +200,7 @@ src/minter/StabilityPool_v3.sol:StabilityPool_v3
 | maxDepositReward              |   6280 | 6.280e+03 |
 | maxLiquidationReward          |   5941 | 5.941e+03 |
 | nonces                        |   2588 | 2.588e+03 |
-| notifyLiquidation             | 154270 | 1.543e+05 |
+| notifyLiquidation             | 145830 | 1.458e+05 |
 | owner                         |   4679 | 4.679e+03 |
 | permit                        |  50589 | 5.059e+04 |
 | proxiableUUID                 |    408 | 4.080e+02 |
@@ -208,10 +208,9 @@ src/minter/StabilityPool_v3.sol:StabilityPool_v3
 | requestWithdrawal             |  74395 | 7.440e+04 |
 | rewardData                    |   5003 | 5.003e+03 |
 | rolesOf                       |   2653 | 2.653e+03 |
-| sweep                         |  49749 | 4.975e+04 |
+| sweep                         |  47656 | 4.766e+04 |
 | symbol                        |    577 | 5.770e+02 |
 | totalAssetSupply              |   2423 | 2.423e+03 |
-| totalAssetSupplyHistory       |   4884 | 4.884e+03 |
 | totalSupply                   |   2490 | 2.490e+03 |
 | transfer                      | 187741 | 1.877e+05 |
 | transferFrom                  | 118606 | 1.186e+05 |
@@ -219,7 +218,7 @@ src/minter/StabilityPool_v3.sol:StabilityPool_v3
 | unregisterRewardToken         |  93685 | 9.368e+04 |
 | updateEarlyWithdrawalFeeRatio |  10846 | 1.085e+04 |
 | updateFeeReceiver             |  28049 | 2.805e+04 |
-| withdraw                      | 302586 | 3.026e+05 |
+| withdraw                      | 215704 | 2.157e+05 |
 | withdrawalFeeFreeAmount       |  16619 | 1.662e+04 |
 | withdrawalRequest             |   2791 | 2.791e+03 |
 | withdrawalWindow              |    375 | 3.750e+02 |

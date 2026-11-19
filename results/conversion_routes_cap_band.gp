@@ -1,6 +1,5 @@
 deployed = "conversion_routes_main.csv"
 tree     = "conversion_routes_local.csv"
-v3       = "conversion_routes_main_v3.csv"
 set datafile separator comma
 load "style.gp"
 # Renders to stdout. To write a file in another format instead, override the terminal on the command
@@ -14,8 +13,7 @@ load "style.gp"
 if (!exists("terminal")) { set terminal svg enhanced size 1100 800 background rgb "gray90" }
 
 # The same measurement as `conversion_routes.gp`, over the NARROW BAND where `K = 20` binds - and where the
-# tree's leverage floor sits. Colour is the rule, dash is the route, marker is the market (`style.gp`); the
-# tree and the upgrade share a colour because they are the same rule.
+# tree's leverage floor sits. Colour is the rule, dash is the route, marker is the market (`style.gp`).
 #
 # It needs its own graph because the whole of it happens between ratios of 1.00 and 1.06 - three percent of
 # the full sweep, where the lines cross and the interesting one is a factor of five. On the full graph it is
@@ -26,7 +24,7 @@ if (!exists("terminal")) { set terminal svg enhanced size 1100 800 background rg
 # above it. The tree's cap, `K = 100`, puts its floor at 100/99 = 1.0101: refused at 1.01, sold at 1.015.
 # What each does across the band is the whole difference:
 #
-#   ratio   deployed conversion pays   by hand pays   tree and upgrade
+#   ratio   deployed conversion pays   by hand pays   tree
 #   1.01    0.204                      1.000          refused - nothing paid, nothing taken
 #   1.02    0.408                      1.000          1.000, both routes
 #   1.03    0.612                      1.000          1.000, both routes
@@ -37,8 +35,7 @@ if (!exists("terminal")) { set terminal svg enhanced size 1100 800 background rg
 # So at 1.01 a holder doing the move BY HAND is paid five times what the pool is paid for the same move, at
 # the same instant, on the same market. The deployed cap does not bound the hand route - it bounds only the
 # conversion, which is the leg a stability pool has no choice but to take. The tree treats both routes alike:
-# below its floor it declines both, and above the floor it pays both in full. The upgrade on the deployed
-# proxies does the same at the same ratios.
+# below its floor it declines both, and above the floor it pays both in full.
 #
 # The straight line is the giveaway. The deployed conversion pays 0.204, 0.408, 0.612, 0.816 - exactly 0.204
 # per step - because it returns a FLAT 20 tokens across the whole band while the price rises linearly. A
@@ -61,7 +58,7 @@ floor_ratio = 100.0 / 99
 set lmargin at screen 0.10
 set rmargin at screen 0.97
 
-set multiplot layout 2,1 title "conversion\\_routes\\_cap\\_band.gp - the band where K = 20 binds: deployed, the tree, and the upgrade" font ",11"
+set multiplot layout 2,1 title "conversion\\_routes\\_cap\\_band.gp - the band where K = 20 binds: deployed and the tree" font ",11"
 
 # ─── what each route pays, where the cap binds ───
 set ylabel "value back per value given"
@@ -76,9 +73,7 @@ plot \
      deployed using 1:(fair($8, $9)) with linespoints @deployed_main_every @q_second title n_deployed.", by hand", \
      deployed using 1:(fair($7, $9)) with linespoints @deployed_main_every @q_first  title n_deployed.", conversion", \
      tree     using 1:(fair($7, $9)) with linespoints @tree_local_every    @q_first  title n_tree.", conversion", \
-     tree     using 1:(fair($8, $9)) with linespoints @tree_local_every    @q_second title n_tree.", by hand", \
-     v3       using 1:(fair($7, $9)) with linespoints @tree_main_every     @q_first  title n_v3.", conversion", \
-     v3       using 1:(fair($8, $9)) with linespoints @tree_main_every     @q_second title n_v3.", by hand"
+     tree     using 1:(fair($8, $9)) with linespoints @tree_local_every    @q_second title n_tree.", by hand"
 unset arrow 1
 unset arrow 2
 unset arrow 4
@@ -97,8 +92,7 @@ set arrow 5 from deployed_cap_ratio, graph 0 to deployed_cap_ratio, graph 1 @thr
 plot \
      deployed using 1:(nz($3)) with linespoints @deployed_main_every @q_second title n_deployed.", by hand", \
      deployed using 1:(nz($2)) with linespoints @deployed_main_every @q_first  title n_deployed.", conversion", \
-     tree     using 1:(nz($2)) with linespoints @tree_local_every    @q_first  title n_tree.", conversion", \
-     v3       using 1:(nz($2)) with linespoints @tree_main_every     @q_first  title n_v3.", conversion"
+     tree     using 1:(nz($2)) with linespoints @tree_local_every    @q_first  title n_tree.", conversion"
 unset arrow 3
 unset arrow 5
 unset logscale y
