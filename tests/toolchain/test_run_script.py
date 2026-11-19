@@ -62,6 +62,8 @@ def run(
         f"""case "$1" in
   chain-id) echo 1 ;;
   send) exit {cast_send_exit} ;;
+  rpc) echo null ;;
+  balance) if [[ " $* " == *" --ether "* ]]; then echo 1.000000000000000000; else echo 1000000000000000000; fi ;;
 esac""",
     )
     project = tmp_path / "project"
@@ -111,6 +113,19 @@ def test_a_local_run_makes_its_sender_an_operator_as_the_factory_owner_before_fo
     # The owner has its gas before it sends, and the operator is set before forge deploys
     assert position(commands, ["cast", "rpc", "anvil_setBalance", FACTORY_OWNER]) < send
     assert send < position(commands, ["forge", "script"])
+
+
+def test_a_local_run_says_what_it_did_to_the_node_and_prints_no_bare_answer(tmp_path: Path) -> None:
+    # A local run funds the factory owner, which pays for what is sent as it, and makes its sender an operator. It says
+    # so, naming each and the owner's balance, and passes on none of cast's bare answers to the node's calls.
+    done, _ = run(tmp_path, "--local", "--broadcast")
+
+    assert done.returncode == 0, done.stderr
+    assert f"Local node: the factory owner {FACTORY_OWNER} holds 1.000000000000000000 ETH" in done.stderr, done.stderr
+    assert f"Local node: the sender {ANVIL_SENDER} is a BaoFactory operator for a year" in done.stderr, done.stderr
+    printed = (done.stdout + done.stderr).splitlines()
+    assert "null" not in printed, printed
+    assert "1000000000000000000" not in printed, printed
 
 
 def test_a_local_run_sends_legacy_transactions(tmp_path: Path) -> None:
