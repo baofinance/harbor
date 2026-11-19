@@ -13,7 +13,6 @@ import {IStabilityPoolManager} from "@harbor/interfaces/IStabilityPoolManager.so
 
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {ConfigTokenNames} from "@harbor-script/config/ConfigTokenNames.sol";
-import {HolderCaptureLib} from "@harbor-script/holders/HolderCaptureLib.sol";
 
 import {MarketReaderV2Lineage} from "@harbor-test/harness/MarketReader.sol";
 import {mcapMintersConfig} from "@harbor-script/src/Deploy_MCAP_Minter.sol";
@@ -23,9 +22,6 @@ import {MarketActions} from "@harbor-test/harness/MarketActions.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {MarketUnderTest} from "@harbor-test/harness/MarketUnderTest.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
-
-/// @dev The holder capture the v3 upgrade read: the deployed market is forked at the block it was taken at.
-string constant V3_HOLDER_CAPTURE = "test/fixtures/holders-25272609/";
 
 /// @notice The market that is DEPLOYED, driven through its own proxies on a pinned fork.
 ///
@@ -87,7 +83,8 @@ abstract contract DeployedMarket is BaoTest, MarketUnderTest {
         // The market runs the code deployed behind its proxies, so a rule installed here would be measured nowhere.
         assertEq(overrideLabel(), "", "the deployed market runs no rule but its own");
         _requireHoldersOutsidePools(collateralPoolShare, leveragedPoolShare);
-        createSelectFork("mainnet", HolderCaptureLib.captureBlock(V3_HOLDER_CAPTURE));
+        // The block test/fork-blocks.toml lists for these measurements.
+        createSelectFork("mainnet", "mcap-fxusd-measured");
         // After the fork is selected, which would otherwise discard it.
         productionRun = new HarborDeployRun(address(0), address(0), SALT_PREFIX, "mainnet", HarborDeployRun.Cut.Whole);
 
