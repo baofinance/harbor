@@ -30,13 +30,12 @@ import {pauserNamed} from "@harbor-script/src/Pausers.sol";
 import {AnchorEmptyingRun, BEFORE_THE_EMPTYING} from "@harbor-test/harness/AnchorEmptyingRun.sol";
 
 /// @title EmptyMarketsForSecondGenesisChecks
-/// @notice GOLD's and SILVER's paused markets emptied by the batch the scripts build: every supply, count and record at
-///         zero, every pool empty by the v3 upgrade's test, each beneficiary paid what its market's own Minter_v2
-///         redeems for its tokens, the rest with the multisig, and every contract paused. GOLD's batch takes the
-///         GOLD::fxUSD leveraged token held in a wallet against a refund, and its build refuses without the take.
-/// @dev Forked at `BEFORE_THE_EMPTYING` (`EmptyMarketsForSecondGenesisTest`), or at the chain's head by the emptying's
-///      campaign (`script/verify/gold-silver-emptying/`). Either needs archival access to mainnet at the capture's
-///      block, which the emptying reads.
+/// @notice What the checks of GOLD's and SILVER's emptying share: the run that reads and builds the batch as the
+///         scripts do, the fork the checks start on, and the reads.
+/// @dev The checks start forked at `BEFORE_THE_EMPTYING` (test/upgrade/EmptyMarketsForSecondGenesis.t.sol), at the
+///      chain's head (script/verify/gold-silver-emptying/), or where the batch ran, at the block before it
+///      (script/verify/gold-silver-emptying-executed/). Each needs archival access to mainnet at the capture's block,
+///      which the emptying reads.
 abstract contract EmptyMarketsForSecondGenesisChecks is BaoTest {
     /// @dev What the pauser reverts every call with.
     string internal constant PAUSED_MESSAGE = "Contract is paused and all functions are disabled";
@@ -60,19 +59,9 @@ abstract contract EmptyMarketsForSecondGenesisChecks is BaoTest {
         pauser = pauserNamed("mainnet", "BaoPauser_v1");
     }
 
-    /// @dev Select the fork of mainnet the checks run on.
+    /// @dev Select the fork the checks start on, which holds the state before the batch.
     function _fork() internal virtual {
         createSelectFork("mainnet", BEFORE_THE_EMPTYING);
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // Helpers
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /// @dev What the multisig and the market's contracts hold of each market's wrapped collateral before the batch.
-    struct Before {
-        uint256[] ownerWrapped;
-        uint256[] contractsWrapped;
     }
 
     /// @dev The read of `anchor`'s emptying, with each payment it found logged.
@@ -100,18 +89,6 @@ abstract contract EmptyMarketsForSecondGenesisChecks is BaoTest {
         }
     }
 
-    function _before(
-        EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input
-    ) internal returns (Before memory before) {
-        before.ownerWrapped = new uint256[](input.markets.length);
-        before.contractsWrapped = new uint256[](input.markets.length);
-        for (uint256 i = 0; i < input.markets.length; ++i) {
-            MarketAddresses memory a = run.marketAddresses(input.markets[i].market);
-            before.ownerWrapped[i] = IERC20(a.wrappedCollateral).balanceOf(run.owner());
-            before.contractsWrapped[i] = _wrappedHeld(input, a.wrappedCollateral);
-        }
-    }
-
     /// @dev What the anchor's minters and pools hold of `token`.
     function _wrappedHeld(
         EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input,
@@ -132,6 +109,78 @@ abstract contract EmptyMarketsForSecondGenesisChecks is BaoTest {
         UUPSUpgradeable(proxy).upgradeToAndCall(implementation, "");
         vm.stopPrank();
     }
+}
+
+/// @title AnchorEmptiedChecks
+/// @notice An anchor's paused markets after the batch that empties them: every supply, count and record at zero, each
+///         beneficiary paid what its market's own Minter_v2 redeems for its tokens, the rest with the multisig, each
+///         holding taken refunded, every pool empty by the v3 upgrade's test, every genesis as one before its first
+///         deposit, and every contract paused.
+/// @dev Each check reads the emptying and the state before the batch on the fork the checks start on, then reaches the
+///      state after it through `_afterTheBatch`, which executes the batch here unless a test reads where it already
+///      ran.
+abstract contract AnchorEmptiedChecks is EmptyMarketsForSecondGenesisChecks {
+    /// @dev What a check compares across the batch, read before it.
+    struct Before {
+        /// @dev Per market: what the multisig, and the anchor's minters and pools, hold of its wrapped collateral.
+        uint256[] ownerWrapped;
+        uint256[] contractsWrapped;
+        /// @dev Per market and per payment: what the receiver holds of the market's wrapped collateral.
+        uint256[][] receiverWrapped;
+        /// @dev Per market and per holding taken: what the holder holds of the market's wrapped collateral and of its
+        ///      leveraged token.
+        uint256[][] takenHolderWrapped;
+        uint256[][] takenHolderLeveraged;
+    }
+
+    /// @dev The anchor checked.
+    function _anchor() internal pure virtual returns (string memory);
+
+    /// @dev Whom the redeeming market's minter pays. The anchor's other market pays nobody.
+    function _beneficiaries() internal pure virtual returns (address[] memory);
+
+    /// @dev Reach the state after the batch: here, by executing it as the multisig executes it.
+    function _afterTheBatch(EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input) internal virtual {
+        run.empty(input);
+    }
+
+    /// @dev The anchor's emptying and the state before the batch, read on the fork the checks start on, then the
+    ///      state after it selected.
+    function _emptied()
+        internal
+        returns (EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input, Before memory before)
+    {
+        input = _read(_anchor());
+        before = _before(input);
+        _afterTheBatch(input);
+    }
+
+    function _before(
+        EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input
+    ) internal returns (Before memory before) {
+        uint256 markets = input.markets.length;
+        before.ownerWrapped = new uint256[](markets);
+        before.contractsWrapped = new uint256[](markets);
+        before.receiverWrapped = new uint256[][](markets);
+        before.takenHolderWrapped = new uint256[][](markets);
+        before.takenHolderLeveraged = new uint256[][](markets);
+        for (uint256 i = 0; i < markets; ++i) {
+            EmptyMarketsForSecondGenesis.MarketEmptyingInput memory market = input.markets[i];
+            MarketAddresses memory a = run.marketAddresses(market.market);
+            before.ownerWrapped[i] = IERC20(a.wrappedCollateral).balanceOf(run.owner());
+            before.contractsWrapped[i] = _wrappedHeld(input, a.wrappedCollateral);
+            before.receiverWrapped[i] = new uint256[](market.payments.length);
+            for (uint256 p = 0; p < market.payments.length; ++p) {
+                before.receiverWrapped[i][p] = IERC20(a.wrappedCollateral).balanceOf(market.payments[p].receiver);
+            }
+            before.takenHolderWrapped[i] = new uint256[](market.takenSails.length);
+            before.takenHolderLeveraged[i] = new uint256[](market.takenSails.length);
+            for (uint256 t = 0; t < market.takenSails.length; ++t) {
+                before.takenHolderWrapped[i][t] = IERC20(a.wrappedCollateral).balanceOf(market.takenSails[t].holder);
+                before.takenHolderLeveraged[i][t] = IERC20(a.leveraged).balanceOf(market.takenSails[t].holder);
+            }
+        }
+    }
 
     function _paidTo(
         EmptyMarketsForSecondGenesis.MarketEmptyingInput memory market,
@@ -145,125 +194,10 @@ abstract contract EmptyMarketsForSecondGenesisChecks is BaoTest {
         return 0;
     }
 
-    function _assertSuppliesZero(EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input) internal {
-        MarketAddresses memory redeeming = run.marketAddresses(input.markets[0].market);
-        assertEq(IERC20(redeeming.pegged).totalSupply(), 0, "the anchor's supply");
-        for (uint256 i = 0; i < input.markets.length; ++i) {
-            MarketAddresses memory a = run.marketAddresses(input.markets[i].market);
-            assertEq(IERC20(a.leveraged).totalSupply(), 0, "a leveraged supply");
-        }
-    }
-
-    /// @dev Each genesis of `input`'s markets, back on its Genesis_v1, has not ended, the depositor who had not claimed
-    ///      has no share, and the totals recorded at an end are zero - read from its namespace, as the genesis exposes
-    ///      them only through `claimable`, which an unended genesis refuses.
-    function _assertEveryGenesisBeforeItsFirstDeposit(
-        EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input
-    ) internal {
-        for (uint256 i = 0; i < input.markets.length; ++i) {
-            address genesis = run.genesisAddress(input.markets[i].market);
-            _backOn(genesis, input.markets[i].genesisImplementation);
-            assertFalse(IGenesis(genesis).genesisIsEnded(), "the genesis has not ended");
-            assertEq(IGenesis(genesis).balanceOf(UNCLAIMED_GENESIS_DEPOSITOR), 0, "the depositor's share");
-            for (uint256 field = 1; field <= 3; ++field) {
-                assertEq(
-                    vm.load(genesis, bytes32(GENESIS_NAMESPACE + field)),
-                    bytes32(0),
-                    "a total recorded at the end"
-                );
-            }
-        }
-    }
-
     function _assertPaused(address proxy) internal {
         assertEq(Upgrades.getImplementationAddress(proxy), pauser, "runs the pauser");
         vm.expectRevert(abi.encodeWithSelector(HarborPauser_v1.Paused.selector, PAUSED_MESSAGE));
         IStabilityPool(proxy).totalAssetSupply();
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SILVER
-    // ═══════════════════════════════════════════════════════════════════════
-
-    // After SILVER's batch no SILVER or SILVER leveraged token is outstanding, and each minter, back on its Minter_v2,
-    // counts and records nothing.
-    function test_silverBatch_leavesEverySupplyCountAndRecordAtZero() public {
-        EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input = _read("SILVER");
-
-        run.empty(input);
-
-        _assertSuppliesZero(input);
-        for (uint256 i = 0; i < input.markets.length; ++i) {
-            address minter = run.minterAddress(input.markets[i].market);
-            _backOn(minter, input.markets[i].minterImplementation);
-            assertEq(IMinter(minter).peggedTokenBalance(), 0, "the minter's pegged count");
-            assertEq(IMinter(minter).collateralTokenBalance(), 0, "the minter's backing record");
-        }
-    }
-
-    // SILVER's beneficiaries - the genesis depositor and the two floor holders - are paid on SILVER::stETH's minter what
-    // it redeems for their tokens, and nobody on SILVER::fxUSD's, whose tokens are worth nothing.
-    function test_silverBatch_paysEachBeneficiaryWhatItsMinterRedeems() public {
-        EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input = _read("SILVER");
-        MarketAddresses memory steth = run.marketAddresses(input.markets[0].market);
-        address[3] memory beneficiaries = [UNCLAIMED_GENESIS_DEPOSITOR, FLOOR_HOLDER_1A91, FLOOR_HOLDER_B9AB];
-        uint256[3] memory balances;
-        for (uint256 b = 0; b < beneficiaries.length; ++b) {
-            balances[b] = IERC20(steth.wrappedCollateral).balanceOf(beneficiaries[b]);
-        }
-        assertEq(input.markets[0].payments.length, beneficiaries.length, "SILVER::stETH's payments");
-        assertEq(input.markets[1].payments.length, 0, "SILVER::fxUSD's payments");
-
-        run.empty(input);
-
-        for (uint256 b = 0; b < beneficiaries.length; ++b) {
-            uint256 paid = _paidTo(input.markets[0], beneficiaries[b]);
-            assertGt(paid, 0, "a beneficiary is paid");
-            assertEq(
-                IERC20(steth.wrappedCollateral).balanceOf(beneficiaries[b]) - balances[b],
-                paid,
-                "what its minter redeems"
-            );
-        }
-    }
-
-    // Everything SILVER's minters and pools held of each market's wrapped collateral, beyond the payments, goes to the
-    // multisig, and they hold none after.
-    function test_silverBatch_paysTheExcessToTheMultisig() public {
-        EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input = _read("SILVER");
-        Before memory before = _before(input);
-
-        run.empty(input);
-
-        for (uint256 i = 0; i < input.markets.length; ++i) {
-            MarketAddresses memory a = run.marketAddresses(input.markets[i].market);
-            uint256 paid;
-            for (uint256 p = 0; p < input.markets[i].payments.length; ++p) {
-                paid += input.markets[i].payments[p].amount;
-            }
-            assertEq(
-                IERC20(a.wrappedCollateral).balanceOf(run.owner()) - before.ownerWrapped[i],
-                before.contractsWrapped[i] - paid,
-                "the multisig's gain"
-            );
-            assertEq(_wrappedHeld(input, a.wrappedCollateral), 0, "the minters and pools hold none");
-        }
-    }
-
-    // Each of SILVER's pools, back on its StabilityPool_v2, has no supply and every reward stream record zero: the pool
-    // the v2 to v3 upgrade takes directly.
-    function test_silverBatch_leavesEveryPoolEmptyByTheV3ToolsTest() public {
-        EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input = _read("SILVER");
-
-        run.empty(input);
-
-        for (uint256 i = 0; i < input.markets.length; ++i) {
-            MarketAddresses memory a = run.marketAddresses(input.markets[i].market);
-            _backOn(a.collateralPool, input.markets[i].collateralPoolImplementation);
-            _backOn(a.leveragedPool, input.markets[i].leveragedPoolImplementation);
-            _assertPoolEmpty(a.collateralPool);
-            _assertPoolEmpty(a.leveragedPool);
-        }
     }
 
     function _assertPoolEmpty(address pool) internal view {
@@ -276,21 +210,137 @@ abstract contract EmptyMarketsForSecondGenesisChecks is BaoTest {
         }
     }
 
-    // Each SILVER genesis is left with the records of a genesis before its first deposit: not ended, no share for the
-    // depositor who had not claimed, no totals.
-    function test_silverBatch_leavesEveryGenesisAsBeforeItsFirstDeposit() public {
-        EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input = _read("SILVER");
+    // After the batch no anchor token or leveraged token of the anchor's markets is outstanding, and each minter, back
+    // on its Minter_v2, counts and records nothing.
+    function test_leavesEverySupplyCountAndRecordAtZero() public {
+        (EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input, ) = _emptied();
 
-        run.empty(input);
-
-        _assertEveryGenesisBeforeItsFirstDeposit(input);
+        assertEq(IERC20(run.marketAddresses(input.markets[0].market).pegged).totalSupply(), 0, "the anchor's supply");
+        for (uint256 i = 0; i < input.markets.length; ++i) {
+            MarketAddresses memory a = run.marketAddresses(input.markets[i].market);
+            assertEq(IERC20(a.leveraged).totalSupply(), 0, "a leveraged supply");
+            _backOn(a.minter, input.markets[i].minterImplementation);
+            assertEq(IMinter(a.minter).peggedTokenBalance(), 0, "the minter's pegged count");
+            assertEq(IMinter(a.minter).collateralTokenBalance(), 0, "the minter's backing record");
+        }
     }
 
-    // Every SILVER minter, pool and genesis runs the pauser after the batch, and refuses every call.
-    function test_silverBatch_leavesEveryContractPaused() public {
-        EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input = _read("SILVER");
+    // Each beneficiary is paid, on the redeeming market's minter, what that minter redeems for their tokens, and nobody
+    // on the anchor's other market.
+    function test_paysEachBeneficiaryWhatItsMinterRedeems() public {
+        (EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input, Before memory before) = _emptied();
 
-        run.empty(input);
+        address[] memory beneficiaries = _beneficiaries();
+        assertEq(input.markets[0].payments.length, beneficiaries.length, "the redeeming market's payments");
+        for (uint256 b = 0; b < beneficiaries.length; ++b) {
+            assertGt(_paidTo(input.markets[0], beneficiaries[b]), 0, "a beneficiary is paid");
+        }
+        for (uint256 i = 1; i < input.markets.length; ++i) {
+            assertEq(input.markets[i].payments.length, 0, "another market's payments");
+        }
+        MarketAddresses memory redeeming = run.marketAddresses(input.markets[0].market);
+        for (uint256 p = 0; p < input.markets[0].payments.length; ++p) {
+            assertEq(
+                IERC20(redeeming.wrappedCollateral).balanceOf(input.markets[0].payments[p].receiver) -
+                    before.receiverWrapped[0][p],
+                input.markets[0].payments[p].amount,
+                "what its minter redeems"
+            );
+        }
+    }
+
+    // Everything the anchor's minters and pools held of each market's wrapped collateral, less the payments and the
+    // refunds of the holdings taken, goes to the multisig, and they hold none after.
+    function test_paysTheExcessToTheMultisig() public {
+        (EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input, Before memory before) = _emptied();
+
+        for (uint256 i = 0; i < input.markets.length; ++i) {
+            MarketAddresses memory a = run.marketAddresses(input.markets[i].market);
+            uint256 paidOut;
+            for (uint256 p = 0; p < input.markets[i].payments.length; ++p) {
+                paidOut += input.markets[i].payments[p].amount;
+            }
+            for (uint256 t = 0; t < input.markets[i].takenSails.length; ++t) {
+                paidOut += input.markets[i].takenSails[t].refund;
+            }
+            // signed: a refund larger than what the market held leaves the multisig with less than before
+            assertEq(
+                int256(IERC20(a.wrappedCollateral).balanceOf(run.owner())) - int256(before.ownerWrapped[i]),
+                int256(before.contractsWrapped[i]) - int256(paidOut),
+                "the multisig's gain"
+            );
+            assertEq(_wrappedHeld(input, a.wrappedCollateral), 0, "the minters and pools hold none");
+        }
+    }
+
+    // Each holding of a leveraged token the batch takes is gone from its holder, the holder is refunded what the
+    // emptying lists, and the token is back on its own implementation.
+    function test_takesEachListedHoldingAndRefundsIt() public {
+        (EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input, Before memory before) = _emptied();
+
+        for (uint256 i = 0; i < input.markets.length; ++i) {
+            MarketAddresses memory a = run.marketAddresses(input.markets[i].market);
+            for (uint256 t = 0; t < input.markets[i].takenSails.length; ++t) {
+                TakenSail memory taken = input.markets[i].takenSails[t];
+                assertGt(before.takenHolderLeveraged[i][t], 0, "the holder held the leveraged token");
+                assertEq(IERC20(a.leveraged).balanceOf(taken.holder), 0, "the holding is taken");
+                assertEq(
+                    IERC20(a.wrappedCollateral).balanceOf(taken.holder) - before.takenHolderWrapped[i][t],
+                    taken.refund,
+                    "the holder's refund"
+                );
+            }
+            if (input.markets[i].takenSails.length > 0) {
+                assertEq(
+                    Upgrades.getImplementationAddress(a.leveraged),
+                    input.markets[i].leveragedTokenImplementation,
+                    "the leveraged token is back on its implementation"
+                );
+            }
+        }
+    }
+
+    // Each pool, back on its StabilityPool_v2, has no supply and every reward stream record zero: the pool the v2 to v3
+    // upgrade takes directly.
+    function test_leavesEveryPoolEmptyByTheV3ToolsTest() public {
+        (EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input, ) = _emptied();
+
+        for (uint256 i = 0; i < input.markets.length; ++i) {
+            MarketAddresses memory a = run.marketAddresses(input.markets[i].market);
+            _backOn(a.collateralPool, input.markets[i].collateralPoolImplementation);
+            _backOn(a.leveragedPool, input.markets[i].leveragedPoolImplementation);
+            _assertPoolEmpty(a.collateralPool);
+            _assertPoolEmpty(a.leveragedPool);
+        }
+    }
+
+    // Each genesis, back on its Genesis_v1, is left with the records of a genesis before its first deposit: not ended,
+    // no share for any depositor who had not claimed, and the totals recorded at an end zero - read from its namespace,
+    // as the genesis exposes them only through `claimable`, which an unended genesis refuses.
+    function test_leavesEveryGenesisAsBeforeItsFirstDeposit() public {
+        (EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input, ) = _emptied();
+
+        for (uint256 i = 0; i < input.markets.length; ++i) {
+            address genesis = run.genesisAddress(input.markets[i].market);
+            _backOn(genesis, input.markets[i].genesisImplementation);
+            assertFalse(IGenesis(genesis).genesisIsEnded(), "the genesis has not ended");
+            for (uint256 d = 0; d < input.markets[i].genesisDepositors.length; ++d) {
+                assertEq(IGenesis(genesis).balanceOf(input.markets[i].genesisDepositors[d]), 0, "a depositor's share");
+            }
+            for (uint256 field = 1; field <= 3; ++field) {
+                assertEq(
+                    vm.load(genesis, bytes32(GENESIS_NAMESPACE + field)),
+                    bytes32(0),
+                    "a total recorded at the end"
+                );
+            }
+        }
+    }
+
+    // Every minter, pool, manager and genesis of the anchor's markets runs the pauser after the batch, and refuses
+    // every call.
+    function test_leavesEveryContractPaused() public {
+        (EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input, ) = _emptied();
 
         for (uint256 i = 0; i < input.markets.length; ++i) {
             MarketAddresses memory a = run.marketAddresses(input.markets[i].market);
@@ -301,14 +351,48 @@ abstract contract EmptyMarketsForSecondGenesisChecks is BaoTest {
             _assertPaused(run.genesisAddress(input.markets[i].market));
         }
     }
+}
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // GOLD
-    // ═══════════════════════════════════════════════════════════════════════
+/// @title GoldEmptiedChecks
+/// @notice GOLD's markets after their batch. It pays the genesis depositor and the two floor holders on GOLD::stETH's
+///         minter, and takes the GOLD::fxUSD leveraged token held in a wallet against a refund.
+abstract contract GoldEmptiedChecks is AnchorEmptiedChecks {
+    function _anchor() internal pure override returns (string memory) {
+        return "GOLD";
+    }
 
+    function _beneficiaries() internal pure override returns (address[] memory beneficiaries) {
+        beneficiaries = new address[](3);
+        beneficiaries[0] = UNCLAIMED_GENESIS_DEPOSITOR;
+        beneficiaries[1] = FLOOR_HOLDER_1A91;
+        beneficiaries[2] = SAIL_WALLET;
+    }
+}
+
+/// @title SilverEmptiedChecks
+/// @notice SILVER's markets after their batch. It pays the genesis depositor and the two floor holders on
+///         SILVER::stETH's minter, and takes nothing.
+abstract contract SilverEmptiedChecks is AnchorEmptiedChecks {
+    function _anchor() internal pure override returns (string memory) {
+        return "SILVER";
+    }
+
+    function _beneficiaries() internal pure override returns (address[] memory beneficiaries) {
+        beneficiaries = new address[](3);
+        beneficiaries[0] = UNCLAIMED_GENESIS_DEPOSITOR;
+        beneficiaries[1] = FLOOR_HOLDER_1A91;
+        beneficiaries[2] = FLOOR_HOLDER_B9AB;
+    }
+}
+
+/// @title GoldEmptyingBuildChecks
+/// @notice What GOLD's batch is built from, read before it runs: the build refuses without the take while the wallet
+///         holds its GOLD::fxUSD leveraged token, and the refund the take lists is the collateral the genesis put
+///         behind that holding.
+abstract contract GoldEmptyingBuildChecks is EmptyMarketsForSecondGenesisChecks {
     // Without the take, GOLD's batch is not built while GOLD::fxUSD leveraged is held in a wallet: its minter could not
     // burn it, and would refuse to finish emptying.
-    function test_goldBuild_withoutTheTake_refusesWhileASailIsHeldOutside() public {
+    function test_withoutTheTake_refusesWhileASailIsHeldOutside() public {
         (Config_MinterMarket[] memory markets, address[][] memory depositors, ) = goldMarkets();
         TakenSail[][] memory noTake = new TakenSail[][](markets.length);
         address sail = run.marketAddresses(markets[1]).leveraged;
@@ -327,40 +411,11 @@ abstract contract EmptyMarketsForSecondGenesisChecks is BaoTest {
         run.read("GOLD", markets, depositors, noTake);
     }
 
-    // GOLD's batch takes the wallet's GOLD::fxUSD leveraged without its approval and refunds it, and empties both
-    // markets: no GOLD or GOLD leveraged outstanding, every genesis as one before its first deposit, the genesis
-    // depositor and the two floor holders paid on GOLD::stETH's minter.
-    function test_goldBatch_takesTheWalletsSailAndRefundsIt() public {
-        EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input = _read("GOLD");
-        MarketAddresses memory fxUSD = run.marketAddresses(input.markets[1].market);
-        uint256 refundedBefore = IERC20(fxUSD.wrappedCollateral).balanceOf(SAIL_WALLET);
-        assertGt(IERC20(fxUSD.leveraged).balanceOf(SAIL_WALLET), 0, "the wallet holds GOLD::fxUSD leveraged");
-
-        run.empty(input);
-
-        assertEq(IERC20(fxUSD.leveraged).balanceOf(SAIL_WALLET), 0, "the wallet's leveraged is taken");
-        assertEq(
-            IERC20(fxUSD.wrappedCollateral).balanceOf(SAIL_WALLET) - refundedBefore,
-            SAIL_WALLET_REFUND,
-            "the wallet's refund"
-        );
-        assertEq(
-            Upgrades.getImplementationAddress(fxUSD.leveraged),
-            input.markets[1].leveragedTokenImplementation,
-            "the leveraged token is back on its implementation"
-        );
-        _assertSuppliesZero(input);
-        _assertEveryGenesisBeforeItsFirstDeposit(input);
-        assertGt(_paidTo(input.markets[0], UNCLAIMED_GENESIS_DEPOSITOR), 0, "the genesis depositor is paid");
-        assertGt(_paidTo(input.markets[0], FLOOR_HOLDER_1A91), 0, "a floor holder is paid");
-        assertGt(_paidTo(input.markets[0], SAIL_WALLET), 0, "a floor holder is paid");
-    }
-
     // The refund is the collateral the GOLD::fxUSD genesis put behind the leveraged the wallet holds: the holding times
     // the genesis's leveraged half over the leveraged it minted, read from its records. The genesis records its
     // collateral at the end as its total shares, and mints the leveraged with what is left after halving it. It keeps
     // these totals with no view, so they are read from its namespace. The totals are fixed since the genesis ended, and
-    // the holding since the wallet claimed it, so any block after both reads the same.
+    // the holding since the wallet claimed it, so any block after both and before the batch reads the same.
     function test_theRefund_isTheCollateralTheGenesisPutBehindTheSail() public {
         (Config_MinterMarket[] memory markets, , ) = goldMarkets();
         address genesis = run.genesisAddress(markets[1]);

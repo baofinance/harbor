@@ -36,11 +36,15 @@ payment the read finds and the gas each batch's execution takes in the test. Run
 executed.
 
 - `EmptyMarketsForSecondGenesisAtHead.t.sol` — the checks in `test/harness/EmptyMarketsForSecondGenesisChecks.sol`, at
-  the chain's head: each anchor's batch as the script builds it, executed as the multisig, leaves every supply, count
-  and record at zero, every pool empty by the v3 upgrade's test, every genesis as one before its first deposit, each
-  beneficiary paid, the excess with the multisig, and every contract paused. GOLD's build is refused without the take
-  while the wallet holds its leveraged token. GOLD's batch takes that holding and refunds it, and the refund is checked
-  against the collateral the GOLD::fxUSD genesis put behind the holding.
+  the chain's head, one test contract per anchor: each anchor's batch as the script builds it, executed as the
+  multisig, leaves every supply, count and record at zero, each beneficiary paid, the excess with the multisig, each
+  holding taken refunded, every pool empty by the v3 upgrade's test, every genesis as one before its first deposit,
+  and every contract paused. A third contract checks what GOLD's batch is built from: the build is refused without
+  the take while the wallet holds its leveraged token, and the refund is the collateral the GOLD::fxUSD genesis put
+  behind the holding.
+
+The same end-state checks read where the batch already ran - a local node after a rehearsal, or mainnet after the
+Safe batch is executed - by [gold-silver-emptying-executed/](../gold-silver-emptying-executed/README.md).
 
 harbor's permanent suite runs the same checks on every change, forked at a pinned block before the emptying
 (`test/upgrade/EmptyMarketsForSecondGenesis.t.sol`), and the burner's unit tests

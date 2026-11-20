@@ -31,6 +31,12 @@ The emptying of GOLD's and SILVER's paused markets for a second genesis, one Saf
 `script/EmptyMarkets_SILVER_mainnet.s.sol` and `script/EmptyMarkets_GOLD_mainnet.s.sol`. What it checks and how to run
 it: [gold-silver-emptying/README.md](gold-silver-emptying/README.md).
 
+### [gold-silver-emptying-executed/](gold-silver-emptying-executed/)
+
+The same emptying's end state, read where the batch already ran: a local node after a rehearsal, or mainnet after the
+Safe batch is executed. How to give it the blocks around each batch:
+[gold-silver-emptying-executed/README.md](gold-silver-emptying-executed/README.md).
+
 ### [sp-v3-reward-divisor-migration/](sp-v3-reward-divisor-migration/)
 
 StabilityPool v2→v3 pre-flight: whether every deployed pool can migrate through `StabilityPool_v3_Upgrader` with a
