@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+# Rehearse batches on the local node, by the commands that run them on mainnet, with --local: run each script, then
+# each batch it saved as the batch's signer would, then each check campaign against the node.
+#
+#   1. The scripts, in the order given: script/run-script <Script> --salt <salt> --network <net> --local --broadcast.
+#      It saves the script's batches and executes none, and ends naming a `script/run-batch <file>` line for each.
+#   2. Those batches, in the order named: script/run-batch <file>, standing in for the multisig. Each prints its
+#      window, the block before its first call and the block of its last; the script's window runs from its first
+#      batch's block before to its last batch's block after.
+#   3. The checks, in the order given: script/verify/run-campaign-test <campaign> <log> --network <net> --local
+#      --window <WINDOW>=<before>:<after>, with every script's window. A check that fails does not stop the others,
+#      and fails the rehearsal.
+#
+# A script or a batch that fails stops the rehearsal, as does a script that saved no batch. It starts no node: it runs
+# on the one foundry.toml's local alias names (LOCAL_URL), as script/anvil starts it, and keeps its state in
+# deployments/local/, as every local run does. A rehearsal changes the node, so each wants a node of its own, started
+# fresh: script/anvil --block latest. On mainnet the same commands run by hand without --local, the signers executing
+# each batch in the Safe app in place of step 2.
+#
+# Usage, from anywhere:
+#   script/verify/run-rehearsal --network <net> --local --salt <salt> --script <Script>=<WINDOW>...
+#                               --check <campaign directory>...
+#
+#   --network <net>             The network the scripts are for (for example mainnet)
+#   --local                     Run on the local node; required, as on a network the signers execute each batch
+#   --salt <salt>               The salt prefix every script runs under (for example harbor_v1)
+#   --script <Script>=<WINDOW>  A script to run, by its contract name, and the name of its window
+#   --check <directory>         A check campaign to run, from the repository root (script/verify/...)
+#
+# Each step's output goes to tmp/rehearsal-<time>/.
+
+set -euo pipefail
+
+here=$(dirname "${BASH_SOURCE[0]}")
+cd "$here/../.."
+
+NETWORK=""
+USE_LOCAL=false
+SALT=""
+SCRIPTS=()
+CHECKS=()
+
+usage() {
+  sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --network)
+      NETWORK=$2
+      shift 2
+      ;;
+    --local)
+      USE_LOCAL=true
+      shift
+      ;;
+    --salt)
+      SALT=$2
+      shift 2
+      ;;
+    --script)
+      if [[ "$2" != *=* || "$2" == =* || "$2" == *= ]]; then
+        echo "❌ --script takes <Script>=<WINDOW>, not '$2'" >&2
+        exit 1
+      fi
+      SCRIPTS+=("$2")
+      shift 2
+      ;;
+    --check)
+      CHECKS+=("$2")
+      shift 2
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "❌ Unknown option: $1" >&2
+      exit 1
+      ;;
+  esac
+done
+
+[[ -n "$NETWORK" ]] || {
+  echo "❌ --network required" >&2
+  exit 1
+}
+[[ "$USE_LOCAL" == true ]] || {
+  echo "❌ a rehearsal runs on the local node (--local): on $NETWORK, the signers execute each batch in the Safe app" >&2
+  exit 1
+}
+[[ -n "$SALT" ]] || {
+  echo "❌ --salt required" >&2
+  exit 1
+}
+[[ ${#SCRIPTS[@]} -gt 0 ]] || {
+  echo "❌ at least one --script required" >&2
+  exit 1
+}
+[[ ${#CHECKS[@]} -gt 0 ]] || {
+  echo "❌ at least one --check required" >&2
+  exit 1
+}
+
+if ! cast block-number --rpc-url local >/dev/null 2>&1; then
+  echo "❌ no node answers at foundry.toml's local alias (LOCAL_URL): start one with script/anvil" >&2
+  exit 1
+fi
+
+LOGS="tmp/rehearsal-$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+mkdir -p "$LOGS"
+
+echo "======================================================================"
+echo "  Rehearsal on the local node: $LOGS"
+echo "======================================================================"
+echo "  Scripts:  ${SCRIPTS[*]}"
+echo "  Checks:   ${CHECKS[*]}"
+
+# Runs one step, its output to a log of its own, and stops the rehearsal if it fails, naming the log. A step reads
+# nothing: inside the loop over a script's batches, its input would otherwise be the rest of that list.
+run_step() {
+  local what=$1 log=$2
+  shift 2
+  echo "  \$ $*"
+  local status=0
+  "$@" </dev/null >"$log" 2>&1 || status=$?
+  if [[ "$status" -ne 0 ]]; then
+    echo "❌ $what failed (exit $status) - see $log" >&2
+    tail -n 20 "$log" >&2
+    exit "$status"
+  fi
+}
+
+WINDOWS=()
+for entry in "${SCRIPTS[@]}"; do
+  script_name="${entry%%=*}"
+  window="${entry#*=}"
+  echo ""
+  echo "$script_name:"
+  script_log="$LOGS/$script_name.log"
+  run_step "$script_name" "$script_log" \
+    script/run-script "$script_name" --salt "$SALT" --network "$NETWORK" --local --broadcast
+
+  # the batches the run saved, from the lines it ends with: "    script/run-batch <file>"
+  batches=$(sed -n 's|^    script/run-batch ||p' "$script_log")
+  if [[ -z "$batches" ]]; then
+    echo "❌ $script_name saved no batch - see $script_log" >&2
+    exit 1
+  fi
+
+  before=""
+  after=""
+  batch_number=0
+  while read -r batch; do
+    batch_number=$((batch_number + 1))
+    batch_log="$LOGS/$script_name.batch-$batch_number.log"
+    run_step "$batch" "$batch_log" script/run-batch "$batch"
+    # the window it printed: "  Window:   <before>:<after>   (...)"
+    printed=$(sed -n 's/^  Window: *\([0-9]*\):\([0-9]*\) .*/\1 \2/p' "$batch_log")
+    if [[ -z "$printed" ]]; then
+      echo "❌ $batch printed no window - see $batch_log" >&2
+      exit 1
+    fi
+    if [[ -z "$before" ]]; then
+      before=${printed% *}
+    fi
+    after=${printed#* }
+  done <<<"$batches"
+  WINDOWS+=(--window "$window=$before:$after")
+  echo "  $window: $before:$after" | tee -a "$LOGS/windows.txt"
+done
+
+failed=()
+for campaign in "${CHECKS[@]}"; do
+  log="$LOGS/$(basename "$campaign").log"
+  echo ""
+  command=(script/verify/run-campaign-test "$campaign" "$log" --network "$NETWORK" --local "${WINDOWS[@]}")
+  echo "  \$ ${command[*]}"
+  status=0
+  "${command[@]}" || status=$?
+  if [[ "$status" -ne 0 ]]; then
+    failed+=("$campaign (exit $status)")
+  fi
+done
+
+echo ""
+echo "======================================================================"
+echo "  Rehearsal on the local node: $LOGS - results"
+echo "======================================================================"
+for campaign in "${CHECKS[@]}"; do
+  outcome="✅ PASS"
+  for failure in "${failed[@]+"${failed[@]}"}"; do
+    if [[ "$failure" == "$campaign "* ]]; then
+      outcome="❌ FAIL: ${failure#"$campaign "}"
+    fi
+  done
+  echo "  $outcome  $campaign"
+done
+[[ ${#failed[@]} -eq 0 ]] || exit 1

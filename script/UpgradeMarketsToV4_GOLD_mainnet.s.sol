@@ -12,7 +12,7 @@ import {FROZEN_MARKETS_CAPTURE} from "@harbor-script/Upgrade_MarketsToV3_mainnet
 ///         of `UpgradeMarketToV4` the tests run: read them at the chain's head, refusing a market that holds anything,
 ///         then deploy the 1.4 implementations and save the batch.
 /// @dev Runs once GOLD's emptying (`EmptyMarkets_GOLD_mainnet`) has executed.
-///      Run with: script/run-script UpgradeMarketsToV4_GOLD_mainnet --salt harbor_v1 --network mainnet
+///      Run with: lib/bao-base/run run-script UpgradeMarketsToV4_GOLD_mainnet --salt harbor_v1 --network mainnet
 contract UpgradeMarketsToV4_GOLD_mainnet is Script, UpgradeMarketToV4 {
     function build() internal override {
         // The config objects are script-side inputs, created outside the broadcast so they are not deployed.

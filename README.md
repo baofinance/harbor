@@ -114,10 +114,12 @@ $ script/deploy --peg BTC --network mainnet --salt harbor_v1 --local
 
 which deploys a **Harbor** minter on a local anvil fork.
 
-`script/run-script` is the universal forge script runner used by both deploy and safe-batch scripts:
+bao-base's `run-script` is the forge script runner used by both deploy and safe-batch scripts. A run saves its Safe
+batches and executes none; on a local node bao-base's `run-batch` executes each as its signer would:
 
 ```sh
-$ script/run-script Deploy_StabilityPool_v2_mainnet --network mainnet --salt harbor_v1 --broadcast --local
+$ lib/bao-base/run run-script Deploy_StabilityPool_v2_mainnet --network mainnet --salt harbor_v1 --broadcast --local
+$ lib/bao-base/run run-batch <each batch file the run names>
 ```
 
 `script/check-blockchain` validates deployed contracts against the state file (salt prediction, deployed code, UUPS proxy, owner, implementation, stub):

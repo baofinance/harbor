@@ -9,9 +9,18 @@ Documentation that was previously in `doc/fixes/` lives alongside the
 verification scripts it relates to.
 
 The campaigns sit outside forge's test directory, where `forge test --match-path` finds nothing and still exits 0. The
-upgrade campaigns' runners go through [run-campaign-test](run-campaign-test), which points forge at the campaign,
-builds into `out/_campaign` and `cache/_campaign` so the main build's artifacts stay the main build's, and fails
-unless at least one test ran.
+campaigns run through bao-base's `lib/bao-base/run run-campaign-test <campaign> <log> <forge arguments>`, which points
+forge at the campaign, builds into `out/_campaign` and `cache/_campaign` so the main build's artifacts stay the main
+build's, and fails unless at least one test ran.
+
+A campaign whose name ends `-executed` checks a batch's end state on the chain where the batch already ran, a local
+node or mainnet, by the same command: `run-campaign-test <campaign> <log> --network <net> [--local] --transactions
+<NAME>=<hash>[,<hash>...]... <forge arguments>`. Its checks fork at the batch's first transaction, the state before it,
+and replay the batch's transactions (`WhereTheBatchRan.sol`). On a local node `lib/bao-base/run run-batch` prints a
+batch's transactions; on mainnet the batch is the Safe's one transaction.
+[run-rehearsal](run-rehearsal) runs, on the local node, each script by `script/run-script --local`, each batch it saved
+by `script/run-batch`, then such campaigns with every window; [rehearse-second-genesis](rehearse-second-genesis) does
+so for GOLD's and SILVER's emptying and the 1.4 upgrade.
 
 Campaigns whose operation has been carried out - the Minter v1→v2 and StabilityPool v1→v2 upgrades, the ETH::fxUSD SPL
 remediation, the live markets' upgrade to Minter_v3, StabilityPool_v3 and StabilityPoolManager_v2 - are kept, no longer
@@ -25,6 +34,11 @@ The 1.4 upgrade of the ten markets not live - GOLD's and SILVER's once emptied, 
 anchor, by `script/src/UpgradeMarketToV4.sol`. What it checks and how to run it:
 [empty-markets-to-v4/README.md](empty-markets-to-v4/README.md).
 
+### [empty-markets-to-v4-executed/](empty-markets-to-v4-executed/)
+
+The same upgrade's checks, read where its batches already ran: a local node after `run-batch`, or mainnet after the
+Safe batches are executed: [empty-markets-to-v4-executed/README.md](empty-markets-to-v4-executed/README.md).
+
 ### [gold-silver-emptying/](gold-silver-emptying/)
 
 The emptying of GOLD's and SILVER's paused markets for a second genesis, one Safe batch per anchor, by
@@ -33,9 +47,8 @@ it: [gold-silver-emptying/README.md](gold-silver-emptying/README.md).
 
 ### [gold-silver-emptying-executed/](gold-silver-emptying-executed/)
 
-The same emptying's end state, read where the batch already ran: a local node after a rehearsal, or mainnet after the
-Safe batch is executed. How to give it the blocks around each batch:
-[gold-silver-emptying-executed/README.md](gold-silver-emptying-executed/README.md).
+The same emptying's end state, read where the batch already ran: a local node after `run-batch`, or mainnet after
+the Safe batch is executed. The three steps, on each: [gold-silver-emptying-executed/README.md](gold-silver-emptying-executed/README.md).
 
 ### [sp-v3-reward-divisor-migration/](sp-v3-reward-divisor-migration/)
 

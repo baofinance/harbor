@@ -12,7 +12,7 @@ import {FROZEN_MARKETS_CAPTURE} from "@harbor-script/Upgrade_MarketsToV3_mainnet
 ///         `EmptyMarketsForSecondGenesis` the tests run: read them at the capture's block, the last before the pause,
 ///         then deploy the emptiers and save the batch at the chain's head. The batch takes the GOLD::fxUSD leveraged
 ///         token held in a wallet against the multisig's refund (`goldMarkets`).
-/// @dev Run with: script/run-script EmptyMarkets_GOLD_mainnet --salt harbor_v1 --network mainnet
+/// @dev Run with: lib/bao-base/run run-script EmptyMarkets_GOLD_mainnet --salt harbor_v1 --network mainnet
 contract EmptyMarkets_GOLD_mainnet is Script, EmptyMarketsForSecondGenesis {
     function build() internal override {
         // The config objects are script-side inputs, created outside the broadcast so they are not deployed.

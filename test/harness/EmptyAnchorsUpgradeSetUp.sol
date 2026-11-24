@@ -47,8 +47,9 @@ contract EmptyAnchorUpgradeRun is UpgradeMarketToV4 {
 /// @notice The ten markets not live - GOLD's and SILVER's, emptied first, and MCAP's and USD's, which never opened -
 ///         upgraded to release 1.4 by the upgrade's own builder, on a fork of mainnet, for the tests to check. GOLD's
 ///         emptying takes its wallet's leveraged token against a refund, as its batch does.
-/// @dev Forked at `BEFORE_THE_EMPTYING` by the tests in `test/upgrade/`, or at the chain's head by the 1.4 campaign
-///      (`script/verify/empty-markets-to-v4/`).
+/// @dev Forked at `BEFORE_THE_EMPTYING` by the tests in `test/upgrade/`, at the chain's head by the 1.4 campaign
+///      (`script/verify/empty-markets-to-v4/`), or, where the batches already ran, at the block after each anchor's
+///      (`script/verify/empty-markets-to-v4-executed/`).
 abstract contract EmptyAnchorsUpgradeSetUp is BaoTest {
     /// @dev What a genesis depositor puts in, and what a retail user trades with, in dollars of wrapped collateral.
     uint256 internal constant DOLLARS_IN_GENESIS = 100_000;
@@ -90,8 +91,9 @@ abstract contract EmptyAnchorsUpgradeSetUp is BaoTest {
         }
     }
 
-    /// @dev `peg`'s markets, emptied first where they hold anything, then upgraded to 1.4.
-    function _upgraded(string memory peg) internal returns (Config_MinterMarket[] memory markets) {
+    /// @dev `peg`'s markets after their 1.4 upgrade: here, emptied first where they hold anything, then upgraded by the
+    ///      batches as the scripts build them, executed as the multisig executes them.
+    function _upgraded(string memory peg) internal virtual returns (Config_MinterMarket[] memory markets) {
         bytes32 name = keccak256(bytes(peg));
         if (name == keccak256("GOLD") || name == keccak256("SILVER")) {
             address[][] memory depositors;

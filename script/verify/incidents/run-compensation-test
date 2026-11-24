@@ -15,5 +15,5 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR/../../.."
 
-script/verify/run-campaign-test script/verify/incidents tmp/compensation-test.log \
+lib/bao-base/run run-campaign-test script/verify/incidents tmp/compensation-test.log \
   --mc CompensateRebalanceDilutionTest -vv

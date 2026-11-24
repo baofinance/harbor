@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Rehearse the second genesis of GOLD and SILVER on the local node: empty SILVER's markets and GOLD's, then upgrade the
+# ten markets not live to 1.4, each by its mainnet script and its batch, in the order they run on mainnet; then check
+# the emptying's end state and the upgraded markets where they ran. script/verify/run-rehearsal says how.
+#
+# Usage, from anywhere, on a node started fresh for it (script/anvil --block latest):
+#   script/verify/rehearse-second-genesis
+#
+# Needs MAINNET_RPC_URL, archival at the capture's block. Each step's output goes to tmp/rehearsal-<time>/.
+
+set -euo pipefail
+
+here=$(dirname "${BASH_SOURCE[0]}")
+cd "$here/../.."
+
+exec script/verify/run-rehearsal --network mainnet --local --salt harbor_v1 \
+  --script EmptyMarkets_SILVER_mainnet=SILVER_EMPTYING \
+  --script EmptyMarkets_GOLD_mainnet=GOLD_EMPTYING \
+  --script UpgradeMarketsToV4_GOLD_mainnet=GOLD_UPGRADE \
+  --script UpgradeMarketsToV4_SILVER_mainnet=SILVER_UPGRADE \
+  --script UpgradeMarketsToV4_MCAP_mainnet=MCAP_UPGRADE \
+  --script UpgradeMarketsToV4_USD_mainnet=USD_UPGRADE \
+  --check script/verify/gold-silver-emptying-executed \
+  --check script/verify/empty-markets-to-v4-executed

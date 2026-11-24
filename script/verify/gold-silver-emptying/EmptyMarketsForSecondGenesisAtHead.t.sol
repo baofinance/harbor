@@ -10,7 +10,7 @@ import {
 /// @title EmptyMarketsForSecondGenesisGoldAtHeadTest
 /// @notice GOLD's markets after their batch, built and executed on a fork of mainnet at the chain's head: what the
 ///         batch meets when it is built and executed.
-/// @dev Run with `script/verify/run-campaign-test script/verify/gold-silver-emptying <log>`.
+/// @dev Run with `lib/bao-base/run run-campaign-test script/verify/gold-silver-emptying <log>`.
 contract EmptyMarketsForSecondGenesisGoldAtHeadTest is GoldEmptiedChecks {
     function _fork() internal override {
         vm.createSelectFork("mainnet");

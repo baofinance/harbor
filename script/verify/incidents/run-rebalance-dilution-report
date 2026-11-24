@@ -8,7 +8,7 @@
 # market's files are written only when every one of its checks passes. The tests run one after the other, so their reads
 # do not share the RPC's rate limit.
 #
-# Fails unless the generator actually ran - see script/verify/run-campaign-test.
+# Fails unless the generator actually ran - see lib/bao-base/run run-campaign-test.
 #
 # Usage:
 #   script/verify/incidents/run-rebalance-dilution-report
@@ -25,5 +25,5 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR/../../.."
 
-exec script/verify/run-campaign-test script/verify/incidents tmp/rebalance-dilution-report.log \
+exec lib/bao-base/run run-campaign-test script/verify/incidents tmp/rebalance-dilution-report.log \
   --mc RebalanceDilutionReport --threads 1 "${FORGE_VERBOSITY:--vv}"

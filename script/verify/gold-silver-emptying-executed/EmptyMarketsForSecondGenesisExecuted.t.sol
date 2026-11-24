@@ -1,44 +1,35 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {Vm} from "forge-std/Vm.sol";
-
 import {EmptyMarketsForSecondGenesis} from "@harbor-script/src/EmptyMarketsForSecondGenesis.sol";
+import {WhereTheBatchRan} from "@harbor-script/verify/WhereTheBatchRan.sol";
 
 import {GoldEmptiedChecks, SilverEmptiedChecks} from "@harbor-test/harness/EmptyMarketsForSecondGenesisChecks.sol";
 
-Vm constant VM = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
-
-/// @dev Select `EMPTYING_FORK` (an alias from foundry.toml, `local` or `mainnet`, or a URL) at the block named by
-///      `<anchor>_EMPTYING_<when>_BLOCK`.
-function selectWhereTheBatchRan(string memory anchor, string memory when) {
-    VM.createSelectFork(VM.envString("EMPTYING_FORK"), VM.envUint(string.concat(anchor, "_EMPTYING_", when, "_BLOCK")));
-}
-
 /// @title EmptyMarketsForSecondGenesisGoldExecutedTest
-/// @notice GOLD's markets after their batch, read where it already ran: the state before it at
-///         `GOLD_EMPTYING_BEFORE_BLOCK`, the state after it at `GOLD_EMPTYING_AFTER_BLOCK`.
-/// @dev Run with `script/verify/run-campaign-test script/verify/gold-silver-emptying-executed <log> --match-contract
-///      Gold` (README.md).
-contract EmptyMarketsForSecondGenesisGoldExecutedTest is GoldEmptiedChecks {
+/// @notice GOLD's markets after their batch, where it already ran: forked at the batch's first transaction, the state
+///         before it, then the batch's transactions (`GOLD_EMPTYING_TRANSACTIONS`) replayed.
+/// @dev Run with `lib/bao-base/run run-campaign-test script/verify/gold-silver-emptying-executed <log> --network <net>
+///      [--local] --transactions GOLD_EMPTYING=<hash>[,<hash>...] --match-contract Gold` (README.md).
+contract EmptyMarketsForSecondGenesisGoldExecutedTest is GoldEmptiedChecks, WhereTheBatchRan {
     function _fork() internal override {
-        selectWhereTheBatchRan(_anchor(), "BEFORE");
+        _selectBeforeTheBatch(string.concat(_anchor(), "_EMPTYING"));
     }
 
     function _afterTheBatch(EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory) internal override {
-        selectWhereTheBatchRan(_anchor(), "AFTER");
+        _replayTheBatch(string.concat(_anchor(), "_EMPTYING"));
     }
 }
 
 /// @title EmptyMarketsForSecondGenesisSilverExecutedTest
-/// @notice SILVER's markets after their batch, read where it already ran: the state before it at
-///         `SILVER_EMPTYING_BEFORE_BLOCK`, the state after it at `SILVER_EMPTYING_AFTER_BLOCK`.
-contract EmptyMarketsForSecondGenesisSilverExecutedTest is SilverEmptiedChecks {
+/// @notice SILVER's markets after their batch, where it already ran: forked at the batch's first transaction, then the
+///         batch's transactions (`SILVER_EMPTYING_TRANSACTIONS`) replayed.
+contract EmptyMarketsForSecondGenesisSilverExecutedTest is SilverEmptiedChecks, WhereTheBatchRan {
     function _fork() internal override {
-        selectWhereTheBatchRan(_anchor(), "BEFORE");
+        _selectBeforeTheBatch(string.concat(_anchor(), "_EMPTYING"));
     }
 
     function _afterTheBatch(EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory) internal override {
-        selectWhereTheBatchRan(_anchor(), "AFTER");
+        _replayTheBatch(string.concat(_anchor(), "_EMPTYING"));
     }
 }

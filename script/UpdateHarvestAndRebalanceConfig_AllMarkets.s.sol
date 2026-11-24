@@ -11,9 +11,10 @@ import {StabilityPoolManager} from "@harbor-script/src/contracts/StabilityPoolMa
 /// @dev For managers running StabilityPoolManager_v2; the v3 upgrade's batches set these terms first. Run it when a
 ///      market config's terms change - for a ceiling, when the price of the wrapped collateral has moved far from what
 ///      its `aboutADollarInWrappedCollateral` assumes.
-///      Rehearse on anvil, executing the batch as the multisig would, then save it for the multisig:
-///        script/run-script UpdateHarvestAndRebalanceConfig_AllMarkets --salt harbor_v1 --network mainnet --broadcast --local
-///        script/run-script UpdateHarvestAndRebalanceConfig_AllMarkets --salt harbor_v1 --network mainnet
+///      Rehearse on a local node, the batch executed by run-batch as the multisig would, then save it for the multisig:
+///        lib/bao-base/run run-script UpdateHarvestAndRebalanceConfig_AllMarkets --salt harbor_v1 --network mainnet --broadcast --local
+///        lib/bao-base/run run-batch <the file it names>
+///        lib/bao-base/run run-script UpdateHarvestAndRebalanceConfig_AllMarkets --salt harbor_v1 --network mainnet
 contract UpdateHarvestAndRebalanceConfig_AllMarkets is Script, StabilityPoolManager {
     function build() internal override {
         Config_MinterMarket[] memory markets = allMintersConfig();

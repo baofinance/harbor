@@ -28,7 +28,7 @@ it takes.
 ## Running it
 
 ```
-script/verify/run-campaign-test script/verify/gold-silver-emptying tmp/gold-silver-emptying/campaign.log -vv
+lib/bao-base/run run-campaign-test script/verify/gold-silver-emptying tmp/gold-silver-emptying/campaign.log -vv
 ```
 
 It forks mainnet at the chain's head, and at the capture's block, so it needs archival access. `-vv` shows each
@@ -43,7 +43,7 @@ executed.
   the take while the wallet holds its leveraged token, and the refund is the collateral the GOLD::fxUSD genesis put
   behind the holding.
 
-The same end-state checks read where the batch already ran - a local node after a rehearsal, or mainnet after the
+The same end-state checks read where the batch already ran - a local node after `run-batch`, or mainnet after the
 Safe batch is executed - by [gold-silver-emptying-executed/](../gold-silver-emptying-executed/README.md).
 
 harbor's permanent suite runs the same checks on every change, forked at a pinned block before the emptying

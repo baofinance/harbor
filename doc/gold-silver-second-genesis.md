@@ -120,9 +120,10 @@ Decided (2026-11-18): GOLD's batch takes the sail and refunds the collateral the
 The 1.4 upgrade is built by `script/src/UpgradeMarketToV4.sol`, one Safe batch per anchor, saved by the anchor's script:
 `script/UpgradeMarketsToV4_<PEG>_mainnet.s.sol`, for GOLD, SILVER, MCAP and USD. GOLD's and SILVER's run once their
 emptying has executed; their read refuses a market that holds anything. Each runs with
-`script/run-script UpgradeMarketsToV4_<PEG>_mainnet --salt harbor_v1 --network mainnet`. All six scripts, the two
-emptyings and the four upgrades, were rehearsed on a local fork of mainnet on 2026-11-18, each batch executed as the
-multisig.
+`lib/bao-base/run run-script UpgradeMarketsToV4_<PEG>_mainnet --salt harbor_v1 --network mainnet`, which saves the
+batch and executes nothing; the signers execute it in the Safe app. With `--local` the same command runs on a local
+node, where `lib/bao-base/run run-batch` executes the batch as the multisig. All six scripts, the two emptyings and the four upgrades, were
+rehearsed on a local fork of mainnet on 2026-11-18, each batch executed as the multisig.
 
 - The anchor token upgrades to `PeggedToken_v1`, counting no market, since its supply is zero, and each market is
   listed on it with `addMarket`. `Minter_v4` reads its market's count from the token, so this comes first.
@@ -138,7 +139,10 @@ harbor's permanent suite runs it on every change, on a fork of mainnet at a bloc
 both its tokens, harvests at its config's terms, and holds the settings a native 1.4 deploy holds. GOLD's and
 SILVER's configs pass the new loader. The campaign in
 [script/verify/empty-markets-to-v4/](../script/verify/empty-markets-to-v4/README.md) runs the same checks at the
-chain's head, before the batches are built.
+chain's head, before the batches are built, and
+[script/verify/empty-markets-to-v4-executed/](../script/verify/empty-markets-to-v4-executed/README.md) runs them where
+the batches ran. `script/verify/rehearse-second-genesis` runs, on a local node, each of the emptying's scripts and the
+upgrade's, then each batch it saved by `script/run-batch`, then both checks of where the batches ran.
 
 The same upgrade serves MCAP's two markets and USD's four, which never opened: their storage already reads as a
 fresh deploy's, and none of them goes live on anything earlier than 1.4.

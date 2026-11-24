@@ -57,13 +57,13 @@ echo "======================================================================"
 
 # ── Step 1: Start anvil ──────────────────────────────────────────────────────
 
-prompt "Start anvil fork:  script/anvil --block latest"
+prompt "Start anvil fork:  lib/bao-base/run anvil --network mainnet --block latest --state copy"
 
 # ── Step 2: Deploy and execute remediation ────────────────────────────────────
 
 echo ""
 echo "Deploying ForceMigrateAccumulator_v1, executing remediation locally..."
-./script/run-script Remediate_Accumulators --network mainnet --salt harbor_v1 --broadcast --local
+lib/bao-base/run run-script Remediate_Accumulators --network mainnet --salt harbor_v1 --broadcast --local
 
 # ── Step 3: Run assertions ────────────────────────────────────────────────────
 

@@ -9,7 +9,7 @@ import {pauserNamed} from "@harbor-script/src/Pausers.sol";
 
 /// @notice Queue a Safe transaction to pause all the stability pools
 /// by upgrading its proxy to BaoPauser_v1.
-/// @dev Run via: script/run-script Pause_AllStabilityPools --salt harbor_v1 --network mainnet --local
+/// @dev Run via: lib/bao-base/run run-script Pause_AllStabilityPools --salt harbor_v1 --network mainnet --local
 contract Pause_AllStabilityPools is Script, HarborDeployer {
     function queueOneSPMarket(string memory peg, string memory collateral, address pauser) internal {
         queue(

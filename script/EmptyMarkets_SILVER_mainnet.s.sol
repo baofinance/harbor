@@ -11,7 +11,7 @@ import {FROZEN_MARKETS_CAPTURE} from "@harbor-script/Upgrade_MarketsToV3_mainnet
 /// @notice Empty SILVER's two paused markets for a second genesis, as one Safe batch, by the two steps of
 ///         `EmptyMarketsForSecondGenesis` the tests run: read them at the capture's block, the last before the pause,
 ///         then deploy the emptiers and save the batch at the chain's head.
-/// @dev Run with: script/run-script EmptyMarkets_SILVER_mainnet --salt harbor_v1 --network mainnet
+/// @dev Run with: lib/bao-base/run run-script EmptyMarkets_SILVER_mainnet --salt harbor_v1 --network mainnet
 contract EmptyMarkets_SILVER_mainnet is Script, EmptyMarketsForSecondGenesis {
     function build() internal override {
         // The config objects are script-side inputs, created outside the broadcast so they are not deployed.

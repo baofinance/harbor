@@ -1,14 +1,15 @@
 # GOLD and SILVER emptied: the end state where the batch ran
 
 The end-state checks of GOLD's and SILVER's emptying, read on a chain where the batch already ran: a local node after
-a rehearsal or after `script/run-batch`, or mainnet after the Safe batch is executed. The batches, and the campaign
-that builds and executes them on a fork before they are built: [gold-silver-emptying/](../gold-silver-emptying/README.md).
+`run-batch`, or mainnet after the Safe batch is executed. The batches, and the campaign that builds and executes them on
+a fork before they are built: [gold-silver-emptying/](../gold-silver-emptying/README.md).
 
 ## What it checks
 
 `EmptyMarketsForSecondGenesisExecuted.t.sol` runs the checks in `test/harness/EmptyMarketsForSecondGenesisChecks.sol`
-(`AnchorEmptiedChecks`), one test contract per anchor. Each check reads the emptying and the state before the batch at
-one block, then the state after it at another, and executes nothing:
+(`AnchorEmptiedChecks`), one test contract per anchor. Each check forks at the batch's first transaction, where it
+reads the emptying and the state before the batch, then replays the batch's transactions (`../WhereTheBatchRan.sol`)
+and reads the state after it:
 
 - no anchor token or leveraged token outstanding, and each minter counts and records nothing;
 - each beneficiary paid exactly what its market's own Minter_v2 redeems for its tokens at the capture's block, and
@@ -23,50 +24,46 @@ one block, then the state after it at another, and executes nothing:
 
 ## Running it
 
-It reads the chain named by `EMPTYING_FORK`, which is an alias from foundry.toml (`local` or `mainnet`) or a URL, and
-each anchor's two blocks:
+Each anchor's emptying is three steps, by the same commands on a local node and on mainnet: `--local` is the
+difference, and step 2, which on mainnet is the signers'.
 
-| Variable | The block |
-|---|---|
-| `GOLD_EMPTYING_BEFORE_BLOCK`, `SILVER_EMPTYING_BEFORE_BLOCK` | before the anchor's batch, or the deploys that came with it |
-| `GOLD_EMPTYING_AFTER_BLOCK`, `SILVER_EMPTYING_AFTER_BLOCK` | after the anchor's batch, and nothing else |
-
-Each anchor has its own two blocks, because each anchor is its own batch. GOLD's and SILVER's batches pay the same two
-holders in wstETH, so one window over both would count both payments for each holder. `--match-contract Gold` or
-`--match-contract Silver` runs one anchor's checks. Without it both run, and both anchors' blocks are needed.
-
-The reads at the capture's block are made on mainnet, so `mainnet` needs archival access whatever `EMPTYING_FORK`
-names.
-
-### After a rehearsal on a local node
+On a local node, started fresh in a terminal of its own
+(`lib/bao-base/run anvil --network mainnet --block latest --state copy`):
 
 ```
-script/anvil --block latest            # in its own terminal
-cast block-number --rpc-url local      # SILVER's before block
-script/run-script EmptyMarkets_SILVER_mainnet --salt harbor_v1 --network mainnet --local --broadcast
-cast block-number --rpc-url local      # SILVER's after block, and GOLD's before block
-script/run-script EmptyMarkets_GOLD_mainnet --salt harbor_v1 --network mainnet --local --broadcast
-cast block-number --rpc-url local      # GOLD's after block
-
-EMPTYING_FORK=local \
-  SILVER_EMPTYING_BEFORE_BLOCK=<n> SILVER_EMPTYING_AFTER_BLOCK=<n> \
-  GOLD_EMPTYING_BEFORE_BLOCK=<n> GOLD_EMPTYING_AFTER_BLOCK=<n> \
-  script/verify/run-campaign-test script/verify/gold-silver-emptying-executed tmp/emptying-executed/local.log -vv
+lib/bao-base/run run-script EmptyMarkets_GOLD_mainnet --salt harbor_v1 --network mainnet --local --broadcast
+lib/bao-base/run run-batch <each file it names>
+lib/bao-base/run run-campaign-test script/verify/gold-silver-emptying-executed tmp/emptying-executed/gold.log \
+  --network mainnet --local --transactions GOLD_EMPTYING=<the transactions run-batch prints> --match-contract Gold -vv
 ```
 
-The same works for a saved batch file executed on the node by `script/run-batch <batch.json>`, with the blocks around
-it. A batch built for mainnet names the emptiers its build deployed there, so the node must fork mainnet after that
-build: `script/anvil --block latest` once the build has run.
-
-### After the Safe batch is executed on mainnet
-
-The after block is the block holding the Safe's execution, and the before block is the one before it. A later block
-would see a holder move what it was paid.
+On mainnet:
 
 ```
-EMPTYING_FORK=mainnet GOLD_EMPTYING_BEFORE_BLOCK=<n - 1> GOLD_EMPTYING_AFTER_BLOCK=<n> \
-  script/verify/run-campaign-test script/verify/gold-silver-emptying-executed tmp/emptying-executed/gold.log \
-  --match-contract Gold -vv
+lib/bao-base/run run-script EmptyMarkets_GOLD_mainnet --salt harbor_v1 --network mainnet --broadcast --account <name>
+# the signers execute the file it names in the Safe app: one transaction
+lib/bao-base/run run-campaign-test script/verify/gold-silver-emptying-executed tmp/emptying-executed/gold.log \
+  --network mainnet --transactions GOLD_EMPTYING=<the Safe's transaction> --match-contract Gold -vv
 ```
 
-A check fails when its window holds no batch, or a different one: the state after is then not an emptied market's.
+- **Step 1** deploys and saves the batch, and executes nothing. It ends by naming each batch it saved.
+- **Step 2** executes the batch. On a local node, `run-batch` sends each call as the multisig, mines them into one
+  block, and prints the batch's transactions.
+- **Step 3** checks the end state. `--network`, with `--local` on the node, names the chain the checks read.
+  `--transactions` gives the batch's transactions: the checks fork at the first, the state before the batch, and
+  replay them all, the state after it, so nothing that ran after the batch reaches what they read.
+
+Each anchor has its own transactions, because each anchor is its own batch. `--match-contract Gold` or
+`--match-contract Silver` runs one anchor's checks. Without it both run, and both are needed:
+`--transactions SILVER_EMPTYING=<…> --transactions GOLD_EMPTYING=<…>`.
+
+The reads at the capture's block are made on mainnet, so `mainnet` needs archival access, on a local node too.
+
+The batch built for mainnet can be executed on a local node before the signers execute it: after step 1 has run on
+mainnet, fork it (`lib/bao-base/run anvil --network mainnet --block latest --state copy`), then run steps 2 and 3 with
+`--local`, on the mainnet file.
+
+`script/verify/rehearse-second-genesis` runs the three steps on a local node for both anchors' emptying and the 1.4
+upgrade's four anchors, then this campaign and the 1.4 one ([run-rehearsal](../run-rehearsal)).
+
+A check fails when the transactions given are not the batch's: the state after is then not an emptied market's.

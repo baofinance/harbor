@@ -22,7 +22,7 @@ before its pause.
 ## Running it
 
 ```
-script/verify/run-campaign-test script/verify/empty-markets-to-v4 tmp/empty-markets-to-v4/campaign.log -vv
+lib/bao-base/run run-campaign-test script/verify/empty-markets-to-v4 tmp/empty-markets-to-v4/campaign.log -vv
 ```
 
 It forks mainnet at the chain's head, and at the capture's block, so it needs archival access. Run it before the
@@ -37,6 +37,9 @@ GOLD's emptying takes its wallet's leveraged token against a refund, as the batc
 - `UpgradedMarketsMatchANativeDeployAtHead.t.sol` — `UpgradedMarketsMatchANativeDeployChecks`: each upgraded market
   holds the settings a native 1.4 deploy of the same markets holds, deployed beside it under a salt of its own: those
   of its anchor token, minter, reserve pool, tokens, pools, manager and genesis, each read by `MarketSettings.sol`.
+
+The same checks read where the upgrade already ran - a local node after `run-batch`, or mainnet after the Safe batches
+are executed - by [empty-markets-to-v4-executed/](../empty-markets-to-v4-executed/README.md).
 
 harbor's permanent suite runs the same checks on every change, forked at a pinned block before the emptying
 (`test/upgrade/EmptyMarketsOpenOnV4.t.sol`, `test/upgrade/UpgradedMarketsMatchANativeDeploy.t.sol`).

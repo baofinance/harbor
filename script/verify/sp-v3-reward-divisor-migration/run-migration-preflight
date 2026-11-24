@@ -18,7 +18,7 @@
 #   script/holders/capture-holders --to-block <block>
 #
 # Needs MAINNET_RPC_URL, archival at the capture's block. A run fails unless the pre-flight's tests actually ran - see
-# script/verify/run-campaign-test - and keeps its full output in tmp/sp-v3-reward-divisor-migration.log.
+# lib/bao-base/run run-campaign-test - and keeps its full output in tmp/sp-v3-reward-divisor-migration.log.
 
 set -euo pipefail
 
@@ -57,6 +57,6 @@ else
   # The env var is how this wrapper hands the choice to forge, which takes no arguments of its own -
   # internal plumbing, not a user-facing knob. Users say --holders-dir; nothing reads SP_HOLDERS_DIR
   # except the test this line invokes.
-  SP_HOLDERS_DIR="$HOLDERS_DIR" exec script/verify/run-campaign-test "$CAMPAIGN_DIR" \
+  SP_HOLDERS_DIR="$HOLDERS_DIR" exec lib/bao-base/run run-campaign-test "$CAMPAIGN_DIR" \
     tmp/sp-v3-reward-divisor-migration.log --mc StabilityPoolMigrationPreflight "$FORGE_VERBOSITY"
 fi

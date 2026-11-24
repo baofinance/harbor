@@ -9,7 +9,7 @@ import {pauserNamed} from "@harbor-script/src/Pausers.sol";
 
 /// @notice Queue a Safe transaction to pause the ETH::fxUSD stabilityPoolLeveraged
 /// by upgrading its proxy to BaoPauser_v1.
-/// @dev Run via: script/run-script Pause_SPL_ETH_fxUSD --salt harbor_v1 --network mainnet --local
+/// @dev Run via: lib/bao-base/run run-script Pause_SPL_ETH_fxUSD --salt harbor_v1 --network mainnet --local
 contract Pause_SPL_ETH_fxUSD is Script, HarborDeployer {
     function build() internal override {
         queue(

@@ -19,7 +19,7 @@ import {Script} from "forge-std/Script.sol";
 
 /// @notice Grant ZERO_FEE_ROLE to all StabilityPoolManagers on their minters.
 /// @dev This role was missing from the initial deployment. Queue as a separate Safe batch.
-///      Run via: script/run-script Grant_Minter_ZeroFeeRoles_mainnet --salt harbor_v1 --network mainnet --broadcast
+///      Run via: lib/bao-base/run run-script Grant_Minter_ZeroFeeRoles_mainnet --salt harbor_v1 --network mainnet --broadcast
 contract Grant_Minter_ZeroFeeRoles_mainnet is
     Script,
     Deploy_BTC_Minter,
