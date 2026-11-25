@@ -20,7 +20,9 @@ and reads the state after it:
   implementation (GOLD's GOLD::fxUSD leveraged token in `0xf1e7…8060`'s wallet; SILVER takes nothing);
 - each pool with no supply and every reward stream record zero;
 - each genesis as one before its first deposit;
-- every minter, pool, manager and genesis on the pauser, refusing every call.
+- every minter, pool, manager and genesis on the pauser, refusing every call;
+- every change the replayed transactions make to the anchor's deployment claimed with the value it ends with
+  (`../gold-silver-emptying/EmptyingClaims.sol`), its reads named by the listing of the state files `--state` gives.
 
 ## Running it
 
@@ -34,7 +36,9 @@ On a local node, started fresh in a terminal of its own
 lib/bao-base/run run-script EmptyMarkets_GOLD_mainnet --salt harbor_v1 --network mainnet --local --broadcast
 lib/bao-base/run run-batch <each file it names>
 lib/bao-base/run run-campaign-test script/verify/gold-silver-emptying-executed tmp/emptying-executed/gold.log \
-  --network mainnet --local --transactions GOLD_EMPTYING=<the transactions run-batch prints> --match-contract Gold -vv
+  --network mainnet --local --transactions GOLD_EMPTYING=<the transactions run-batch prints> \
+  --state deployments/local/mainnet/harbor_v1.state.json --state lib/bao-base/deployments/mainnet/state.json \
+  --match-contract Gold -vv
 ```
 
 On mainnet:
@@ -43,7 +47,9 @@ On mainnet:
 lib/bao-base/run run-script EmptyMarkets_GOLD_mainnet --salt harbor_v1 --network mainnet --broadcast --account <name>
 # the signers execute the file it names in the Safe app: one transaction
 lib/bao-base/run run-campaign-test script/verify/gold-silver-emptying-executed tmp/emptying-executed/gold.log \
-  --network mainnet --transactions GOLD_EMPTYING=<the Safe's transaction> --match-contract Gold -vv
+  --network mainnet --transactions GOLD_EMPTYING=<the Safe's transaction> \
+  --state deployments/mainnet/harbor_v1.state.json --state lib/bao-base/deployments/mainnet/state.json \
+  --match-contract Gold -vv
 ```
 
 - **Step 1** deploys and saves the batch, and executes nothing. It ends by naming each batch it saved.
@@ -51,7 +57,8 @@ lib/bao-base/run run-campaign-test script/verify/gold-silver-emptying-executed t
   block, and prints the batch's transactions.
 - **Step 3** checks the end state. `--network`, with `--local` on the node, names the chain the checks read.
   `--transactions` gives the batch's transactions: the checks fork at the first, the state before the batch, and
-  replay them all, the state after it, so nothing that ran after the batch reaches what they read.
+  replay them all, the state after it, so nothing that ran after the batch reaches what they read. `--state` names
+  the state files step 1 wrote, which name the emptiers it deployed: the claims name each change by their listing.
 
 Each anchor has its own transactions, because each anchor is its own batch. `--match-contract Gold` or
 `--match-contract Silver` runs one anchor's checks. Without it both run, and both are needed:

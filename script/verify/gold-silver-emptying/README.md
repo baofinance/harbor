@@ -28,12 +28,19 @@ it takes.
 ## Running it
 
 ```
-lib/bao-base/run run-campaign-test script/verify/gold-silver-emptying tmp/gold-silver-emptying/campaign.log -vv
+lib/bao-base/run run-campaign-test script/verify/gold-silver-emptying tmp/gold-silver-emptying/campaign.log \
+  --state deployments/mainnet/harbor_v1.state.json --state lib/bao-base/deployments/mainnet/state.json \
+  --type Minter_v2_Emptier --type StabilityPool_v2_Emptier --type Genesis_v1_Emptier \
+  --type MintableBurnableERC20_v1_Burner -vv
 ```
 
 It forks mainnet at the chain's head, and at the capture's block, so it needs archival access. `-vv` shows each
 payment the read finds and the gas each batch's execution takes in the test. Run it before the batches are built and
 executed.
+
+`--state` writes the listing the claims name each change by, beside the log, from harbor's and bao-base's state files.
+`--type` adds the four emptiers, which the test deploys and no state file names. Each anchor's reads before and after
+the batch, its changes and what claims each, are written to `tmp/gold-silver-emptying/campaign.checks/<ANCHOR>/`.
 
 - `EmptyMarketsForSecondGenesisAtHead.t.sol` — the checks in `test/harness/EmptyMarketsForSecondGenesisChecks.sol`, at
   the chain's head, one test contract per anchor: each anchor's batch as the script builds it, executed as the
@@ -42,6 +49,13 @@ executed.
   and every contract paused. A third contract checks what GOLD's batch is built from: the build is refused without
   the take while the wallet holds its leveraged token, and the refund is the collateral the GOLD::fxUSD genesis put
   behind the holding.
+- `EmptyingClaims.sol` — every change each anchor's batch makes to its deployment, claimed with the value it ends
+  with (`test_claimsEveryChange`), checked by bao-base's `DeploymentCheckLib` around the batch's execution: each
+  genesis back on the pauser with the records of one before its first deposit, each pool's supply recorded empty and
+  its holders' records and reward stream records deleted, each minter's record zero, and the views that follow from
+  them. The check fails on any change no claim covers, any claim that covers nothing, any value other than the one
+  claimed, and any token that moved other than by its `Transfer` logs. The at-head contracts and the executed ones
+  derive from it, so both check the same claims.
 
 The same end-state checks read where the batch already ran - a local node after `run-batch`, or mainnet after the
 Safe batch is executed - by [gold-silver-emptying-executed/](../gold-silver-emptying-executed/README.md).

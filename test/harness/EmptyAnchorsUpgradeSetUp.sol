@@ -99,7 +99,8 @@ abstract contract EmptyAnchorsUpgradeSetUp is BaoTest {
             address[][] memory depositors;
             TakenSail[][] memory taken;
             (markets, depositors, taken) = name == keccak256("GOLD") ? goldMarkets() : silverMarkets();
-            emptying.empty(emptying.read(peg, markets, depositors, taken));
+            emptying.build(emptying.read(peg, markets, depositors, taken));
+            emptying.execute(peg);
         } else {
             markets = _markets(peg);
         }

@@ -172,9 +172,13 @@ def test_a_step_that_fails_stops_the_steps_after_it(tmp_path):
 
 
 def test_each_campaign_rehearses_a_peg_by_its_script_its_check_and_its_filter(tmp_path):
+    # the emptying's check names its reads by the listing of the local node's state files
+    local_state = (
+        "--state deployments/local/mainnet/harbor_v1.state.json --state lib/bao-base/deployments/mainnet/state.json"
+    )
     cases = (
-        ("gold-silver-emptying-executed/rehearse", "GOLD", "EmptyMarkets_GOLD_mainnet", "GOLD_EMPTYING", "--match-contract Gold -vv"),
-        ("gold-silver-emptying-executed/rehearse", "SILVER", "EmptyMarkets_SILVER_mainnet", "SILVER_EMPTYING", "--match-contract Silver -vv"),
+        ("gold-silver-emptying-executed/rehearse", "GOLD", "EmptyMarkets_GOLD_mainnet", "GOLD_EMPTYING", f"{local_state} --match-contract Gold -vv"),
+        ("gold-silver-emptying-executed/rehearse", "SILVER", "EmptyMarkets_SILVER_mainnet", "SILVER_EMPTYING", f"{local_state} --match-contract Silver -vv"),
         ("empty-markets-to-v4-executed/rehearse", "GOLD", "UpgradeMarketsToV4_GOLD_mainnet", "GOLD_UPGRADE", "--match-test ^test_gold_ -vv"),
         ("empty-markets-to-v4-executed/rehearse", "USD", "UpgradeMarketsToV4_USD_mainnet", "USD_UPGRADE", "--match-test ^test_usd_ -vv"),
     )  # fmt: skip
@@ -192,14 +196,17 @@ def test_each_campaign_rehearses_a_peg_by_its_script_its_check_and_its_filter(tm
 
 
 def test_a_peg_the_campaign_has_not_is_refused(tmp_path):
-    for script, peg in (("gold-silver-emptying-executed/rehearse", "MCAP"), ("empty-markets-to-v4-executed/rehearse", "EUR")):
+    for script, peg in (
+        ("gold-silver-emptying-executed/rehearse", "MCAP"),
+        ("empty-markets-to-v4-executed/rehearse", "EUR"),
+    ):
         case = tmp_path / peg
         case.mkdir()
         done, commands = rehearse(case, script, "--peg", peg, environment=A_NODE)
 
         assert done.returncode == 1
         assert commands == []
-        assert f"❌ --peg takes " in done.stderr and f"not '{peg}'" in done.stderr, done.stderr
+        assert "❌ --peg takes " in done.stderr and f"not '{peg}'" in done.stderr, done.stderr
 
 
 # ── rehearse-second-genesis ─────────────────────────────────────────────────────────────────────────

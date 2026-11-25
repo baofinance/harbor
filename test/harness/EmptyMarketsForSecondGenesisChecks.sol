@@ -8,7 +8,9 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {HarborPauser_v1} from "@bao/HarborPauser_v1.sol";
+import {DeploymentTypes} from "@bao-script/deployment/DeploymentTypes.sol";
 import {BaoTest} from "@bao-test/BaoTest.sol";
+import {DeploymentSnapLib} from "@bao-test/snap/DeploymentSnapLib.sol";
 
 import {IGenesis} from "@harbor/interfaces/IGenesis.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
@@ -37,6 +39,9 @@ import {AnchorEmptyingRun, BEFORE_THE_EMPTYING} from "@harbor-test/harness/Ancho
 ///      (script/verify/gold-silver-emptying-executed/). Each needs archival access to mainnet at the capture's block,
 ///      which the emptying reads.
 abstract contract EmptyMarketsForSecondGenesisChecks is BaoTest {
+    /// @dev The pauser the emptied contracts are left on, by its type.
+    string internal constant PAUSER_TYPE = "BaoPauser_v1";
+
     /// @dev What the pauser reverts every call with.
     string internal constant PAUSED_MESSAGE = "Contract is paused and all functions are disabled";
 
@@ -56,7 +61,7 @@ abstract contract EmptyMarketsForSecondGenesisChecks is BaoTest {
         _fork();
         run = new AnchorEmptyingRun();
         vm.makePersistent(address(run));
-        pauser = pauserNamed("mainnet", "BaoPauser_v1");
+        pauser = pauserNamed("mainnet", PAUSER_TYPE);
     }
 
     /// @dev Select the fork the checks start on, which holds the state before the batch.
@@ -116,9 +121,9 @@ abstract contract EmptyMarketsForSecondGenesisChecks is BaoTest {
 ///         beneficiary paid what its market's own Minter_v2 redeems for its tokens, the rest with the multisig, each
 ///         holding taken refunded, every pool empty by the v3 upgrade's test, every genesis as one before its first
 ///         deposit, and every contract paused.
-/// @dev Each check reads the emptying and the state before the batch on the fork the checks start on, then reaches the
-///      state after it through `_afterTheBatch`, which executes the batch here unless a test reads where it already
-///      ran.
+/// @dev Each check reads the emptying and the state before the batch on the fork the checks start on, then builds the
+///      batch (`_buildTheBatch`) and reaches the state after it (`_runTheBatch`): here by building and executing it,
+///      unless a test reads where it already ran.
 abstract contract AnchorEmptiedChecks is EmptyMarketsForSecondGenesisChecks {
     /// @dev What a check compares across the batch, read before it.
     struct Before {
@@ -139,20 +144,36 @@ abstract contract AnchorEmptiedChecks is EmptyMarketsForSecondGenesisChecks {
     /// @dev Whom the redeeming market's minter pays. The anchor's other market pays nobody.
     function _beneficiaries() internal pure virtual returns (address[] memory);
 
+    /// @dev Build the batch: here, as the script builds it, deploying the emptiers on the fork. Returns the
+    ///      implementations the build deployed, which no state file names.
+    function _buildTheBatch(
+        EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input
+    ) internal virtual returns (DeploymentSnapLib.Implementation[] memory deployed) {
+        DeploymentTypes.State memory state = run.build(input);
+        deployed = new DeploymentSnapLib.Implementation[](state.implementations.length);
+        for (uint256 i = 0; i < state.implementations.length; ++i) {
+            deployed[i] = DeploymentSnapLib.Implementation(
+                state.implementations[i].implementation,
+                state.implementations[i].contractType
+            );
+        }
+    }
+
     /// @dev Reach the state after the batch: here, by executing it as the multisig executes it.
-    function _afterTheBatch(EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input) internal virtual {
-        run.empty(input);
+    function _runTheBatch(EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input) internal virtual {
+        run.execute(input.anchor);
     }
 
     /// @dev The anchor's emptying and the state before the batch, read on the fork the checks start on, then the
-    ///      state after it selected.
+    ///      batch built and the state after it selected.
     function _emptied()
         internal
         returns (EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input, Before memory before)
     {
         input = _read(_anchor());
         before = _before(input);
-        _afterTheBatch(input);
+        _buildTheBatch(input);
+        _runTheBatch(input);
     }
 
     function _before(

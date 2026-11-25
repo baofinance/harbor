@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rehearse one anchor's emptying on the local node: its script, its batch, then this campaign's check of it where it
-# ran. ../rehearse-batch says how, and what the node must be.
+# ran, its reads named by the listing of the state files the script's run wrote on the node. ../rehearse-batch says
+# how, and what the node must be.
 #
 # Usage, from anywhere:
 #   script/verify/gold-silver-emptying-executed/rehearse --peg GOLD|SILVER
@@ -23,4 +24,5 @@ case "$2" in
 esac
 
 exec "$here/../rehearse-batch" "EmptyMarkets_$2_mainnet" script/verify/gold-silver-emptying-executed "$2_EMPTYING" \
+  --state deployments/local/mainnet/harbor_v1.state.json --state lib/bao-base/deployments/mainnet/state.json \
   --match-contract "$contract" -vv
