@@ -77,8 +77,8 @@ megaeth = { key = "${ETHERSCAN_API_KEY}", url = "${MEGAETH_ETHERSCAN_API_URL}" }
 [rpc_endpoints]
 sepolia = "${SEPOLIA_RPC_URL}"
 # A fork a test or script creates names this entry by its alias and takes the retries here: a refusal (HTTP 429, a
-# rate limit) is retried up to 100 times, 5 seconds apart. forge ignores the command line's --fork-retries for such
-# a fork, and ignores the entry's when the fork is given the URL vm.rpcUrl returns (foundry issue 18071).
+# rate limit) is retried up to 100 times, 5 seconds apart. These win over the command line's --fork-retries. A fork
+# given the URL vm.rpcUrl returns takes them only when every entry at that URL agrees.
 mainnet = { endpoint = "${MAINNET_RPC_URL}", retries = 100, retry_backoff = 5000 }
 arbitrum = "${ARBITRUM_RPC_URL}"
 base = "${BASE_RPC_URL}"
