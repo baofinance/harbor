@@ -63,7 +63,9 @@ The batch built for mainnet can be executed on a local node before the signers e
 mainnet, fork it (`lib/bao-base/run anvil --network mainnet --block latest --state copy`), then run steps 2 and 3 with
 `--local`, on the mainnet file.
 
-`script/verify/rehearse-second-genesis` runs the three steps on a local node for both anchors' emptying and the 1.4
-upgrade's four anchors, then this campaign and the 1.4 one ([run-rehearsal](../run-rehearsal)).
+[rehearse](rehearse) `--peg GOLD` (or `SILVER`) runs the three steps on the local node for one anchor, each step
+handing the next the file it wrote ([rehearse-batch](../rehearse-batch)).
+[rehearse-second-genesis](../rehearse-second-genesis) starts a node and runs them for both anchors' emptying and the
+1.4 upgrade's four anchors, in mainnet order.
 
 A check fails when the transactions given are not the batch's: the state after is then not an emptied market's.

@@ -141,8 +141,9 @@ SILVER's configs pass the new loader. The campaign in
 [script/verify/empty-markets-to-v4/](../script/verify/empty-markets-to-v4/README.md) runs the same checks at the
 chain's head, before the batches are built, and
 [script/verify/empty-markets-to-v4-executed/](../script/verify/empty-markets-to-v4-executed/README.md) runs them where
-the batches ran. `script/verify/rehearse-second-genesis` runs, on a local node, each of the emptying's scripts and the
-upgrade's, then each batch it saved by `script/run-batch`, then both checks of where the batches ran.
+the batches ran. `script/verify/rehearse-second-genesis` starts a local node forked from mainnet and runs, in mainnet
+order, each of the emptying's scripts and the upgrade's, each followed by its batch, executed by `run-batch`, and its
+check where it ran.
 
 The same upgrade serves MCAP's two markets and USD's four, which never opened: their storage already reads as a
 fresh deploy's, and none of them goes live on anything earlier than 1.4.

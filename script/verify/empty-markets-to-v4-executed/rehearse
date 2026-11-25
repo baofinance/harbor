@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Rehearse one anchor's 1.4 upgrade on the local node: its script, its batch, then this campaign's checks of it where
+# it ran. GOLD's and SILVER's need their emptying on the node first. ../rehearse-batch says how, and what the node must
+# be.
+#
+# Usage, from anywhere:
+#   script/verify/empty-markets-to-v4-executed/rehearse --peg GOLD|SILVER|MCAP|USD
+
+set -euo pipefail
+
+here=$(dirname "${BASH_SOURCE[0]}")
+
+if [[ $# -ne 2 || "$1" != "--peg" ]]; then
+  echo "❌ usage: script/verify/empty-markets-to-v4-executed/rehearse --peg GOLD|SILVER|MCAP|USD" >&2
+  exit 1
+fi
+case "$2" in
+  GOLD | SILVER | MCAP | USD) ;;
+  *)
+    echo "❌ --peg takes GOLD, SILVER, MCAP or USD, not '$2'" >&2
+    exit 1
+    ;;
+esac
+
+# each check's test is named for its anchor: test_gold_..., test_usd_...
+exec "$here/../rehearse-batch" "UpgradeMarketsToV4_$2_mainnet" script/verify/empty-markets-to-v4-executed \
+  "$2_UPGRADE" --match-test "^test_${2,,}_" -vv

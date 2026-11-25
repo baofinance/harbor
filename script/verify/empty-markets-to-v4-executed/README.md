@@ -47,8 +47,10 @@ read each anchor's markets after its upgrade's transactions, `GOLD_UPGRADE`, `SI
 they read no state from before the upgrade. `--match-test gold` (or `silver`, `mcap`, `usd`) runs one anchor's checks;
 without it all four run, and all four anchors' transactions are needed.
 
-`script/verify/rehearse-second-genesis` runs the three steps on a local node for the emptying's two anchors and this
-upgrade's four, then this campaign and the emptying's ([run-rehearsal](../run-rehearsal)).
+[rehearse](rehearse) `--peg GOLD` (or `SILVER`, `MCAP`, `USD`) runs the three steps on the local node for one anchor,
+each step handing the next the file it wrote ([rehearse-batch](../rehearse-batch)); GOLD's and SILVER's need their
+emptying on the node first. [rehearse-second-genesis](../rehearse-second-genesis) starts a node and runs them for the
+emptying's two anchors and this upgrade's four, in mainnet order.
 
 A check fails when the transactions given are not its anchor's upgrade: its minter is then still paused, and its
 genesis is the first one, ended.

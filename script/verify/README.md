@@ -18,13 +18,18 @@ node or mainnet, by the same command: `run-campaign-test <campaign> <log> --netw
 <NAME>=<hash>[,<hash>...]... <forge arguments>`. Its checks fork at the batch's first transaction, the state before it,
 and replay the batch's transactions (`WhereTheBatchRan.sol`). On a local node `lib/bao-base/run run-batch` prints a
 batch's transactions; on mainnet the batch is the Safe's one transaction.
-[run-rehearsal](run-rehearsal) runs, on the local node, each script by `script/run-script --local`, each batch it saved
-by `script/run-batch`, then such campaigns with every window; [rehearse-second-genesis](rehearse-second-genesis) does
-so for GOLD's and SILVER's emptying and the 1.4 upgrade.
+
+[rehearse-batch](rehearse-batch) runs one batch on the local node by the three commands that run it on mainnet:
+`run-script --local --broadcast`, `run-batch`, then its executed campaign with the batch's transactions, each handing
+the next the file it wrote. Each executed campaign's `rehearse --peg <PEG>` names its script, its check and its filter
+for an anchor. [rehearse-second-genesis](rehearse-second-genesis) starts a node forked from mainnet, runs GOLD's and
+SILVER's emptying and the 1.4 upgrade's four anchors through them in mainnet order, and stops the node.
 
 Campaigns whose operation has been carried out - the Minter v1→v2 and StabilityPool v1→v2 upgrades, the ETH::fxUSD SPL
 remediation, the live markets' upgrade to Minter_v3, StabilityPool_v3 and StabilityPoolManager_v2 - are kept, no longer
-compiled, under `deprecated/script/verify/`. The v3 upgrade's rehearsal tests are kept under `deprecated/tests/toolchain/`.
+compiled, under `deprecated/script/verify/`, and so is the StabilityPool v3 accumulator force-migration
+(`sp-v3-migration`, with its script `deprecated/script/Remediate_Accumulators.s.sol`). The v3 upgrade's rehearsal tests
+are kept under `deprecated/tests/toolchain/`.
 
 ## Campaigns
 
@@ -58,13 +63,6 @@ holder capture.
 - `StabilityPoolMigrationPreflight.t.sol` — measures each pool's ledger gap against a holder capture, which must be
   within rounding either side of zero (the rule the upgrade applies), and its supply against the ceiling v3 enforces
 - `run-migration-preflight --holders-dir <capture>` — runs it (needs `MAINNET_RPC_URL`, archival at the capture's block)
-
-### [sp-v3-migration/](sp-v3-migration/)
-
-StabilityPool v3 upgrade and accumulator force-migration.
-
-- `SPv3MigrationTest.t.sol` — mainnet fork migration test
-- [sp-v3-upgrade.md](sp-v3-migration/sp-v3-upgrade.md) — upgrade documentation
 
 Holder captures, which the v3 pre-flight, the v3 upgrade and the incident reports read, are taken with
 [`script/holders/capture-holders`](../holders/capture-holders) and read with

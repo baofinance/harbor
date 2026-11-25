@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Rehearse one Safe batch on the local node by the three commands that run it on mainnet, `--local` the difference:
+#   1. lib/bao-base/run run-script <Script> --salt harbor_v1 --network mainnet --local --broadcast deploys and saves the
+#      batch, and executes nothing;
+#   2. lib/bao-base/run run-batch <the batch> executes it as its signer would, its calls mined into one block;
+#   3. lib/bao-base/run run-campaign-test <campaign> <log> --network mainnet --local --transactions <NAME>=<its
+#      transactions> checks it where it ran, forking before its first transaction and replaying them.
+# The commands hand each other files: run-script writes the batches it saved, run-batch the transactions it mined.
+# The script must save exactly one batch, as <NAME> names one batch's transactions. A step that fails stops the steps
+# after it. Each step's output goes to tmp/rehearsal/<Script>-<time>/.
+#
+# On mainnet the same commands run by hand, without --local, the signers executing the batch in the Safe app in place
+# of step 2, and step 3 given the Safe's transaction.
+#
+# Usage, from anywhere, on a local node forked from mainnet at foundry.toml's local alias (LOCAL_URL), as
+# `lib/bao-base/run anvil --network mainnet --block latest --state copy` starts one:
+#   script/verify/rehearse-batch <Script> <campaign> <NAME> [<forge test arguments>...]
+
+set -euo pipefail
+
+here=$(dirname "${BASH_SOURCE[0]}")
+cd "$here/../.."
+
+if [[ $# -lt 3 ]]; then
+  echo "❌ usage: script/verify/rehearse-batch <Script> <campaign> <NAME> [<forge test arguments>...]" >&2
+  exit 1
+fi
+script_name=$1
+campaign=$2
+name=$3
+shift 3
+
+if ! cast block-number --rpc-url local >/dev/null 2>&1; then
+  echo "❌ no node answers at foundry.toml's local alias (LOCAL_URL): start one with" >&2
+  echo "   lib/bao-base/run anvil --network mainnet --block latest --state copy" >&2
+  exit 1
+fi
+
+started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+logs="tmp/rehearsal/$script_name-$started"
+mkdir -p "$logs"
+
+echo "== 1. deploy: $script_name ($logs/deploy.log)" >&2
+lib/bao-base/run run-script "$script_name" --salt harbor_v1 --network mainnet --local --broadcast \
+  --batches-file "$logs/batches.txt" 2>&1 | tee "$logs/deploy.log"
+mapfile -t batches <"$logs/batches.txt"
+if [[ ${#batches[@]} -ne 1 ]]; then
+  echo "❌ $script_name saved ${#batches[@]} batches, not one: see $logs/deploy.log" >&2
+  exit 1
+fi
+
+echo "== 2. batch: ${batches[0]} ($logs/batch.log)" >&2
+lib/bao-base/run run-batch "${batches[0]}" --transactions-file "$logs/transactions.txt" 2>&1 | tee "$logs/batch.log"
+transactions=$(<"$logs/transactions.txt")
+
+echo "== 3. check: $campaign ($logs/check.log)" >&2
+lib/bao-base/run run-campaign-test "$campaign" "$logs/check.log" --network mainnet --local \
+  --transactions "$name=$transactions" "$@"
