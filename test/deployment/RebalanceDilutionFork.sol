@@ -192,8 +192,7 @@ contract OpenWindowWithdrawer {
 
 /// @notice A market as it stood immediately before an exploit of 2026-10-16, on a fork at the exploit's transaction,
 ///         with that transaction, a rebuilt attacker to run against it, and the mitigations to put in its way. The
-///         tests in `RebalanceDilution.t.sol` and the figures campaign in `script/verify/incidents/` both stand on it,
-///         so a mitigation is installed the same way wherever it is measured. A derived contract names the incident.
+///         tests in `RebalanceDilution.t.sol` stand on it. A derived contract names the incident.
 abstract contract RebalanceDilutionFork is DeployedMarket {
     /// @dev The incident's directory: the hand-written explanation, each exploited market's generated files, and the
     ///      holder capture at each exploit's block, `holders-<block>/`, written by `script/holders/capture-holders`.
@@ -245,17 +244,13 @@ abstract contract RebalanceDilutionFork is DeployedMarket {
         assertEq(overrideLabel(), "_v3", "the V3 rule is installed");
         Config_MinterMarket[] memory markets = new Config_MinterMarket[](1);
         markets[0] = exploitedMarket;
-        new RuleMarketUpgradeRun(ruleUnderTest, markets, _captureDirectory()).run(SALT_PREFIX);
+        string memory captureAtTheExploit = string.concat(DIRECTORY, "holders-", vm.toString(block.number), "/");
+        new RuleMarketUpgradeRun(ruleUnderTest, markets, captureAtTheExploit).run(SALT_PREFIX);
         reader = new MarketReaderV3Lineage();
         actions = new MarketActions(market.minter, reader);
 
         (uint256 recorded, uint256 held) = IMinter_v3(market.minter).impairment();
         assertLe(recorded, held, "the upgraded market is not halted by an impairment");
-    }
-
-    /// @dev The holder capture at the exploit's block.
-    function _captureDirectory() internal view returns (string memory) {
-        return string.concat(DIRECTORY, "holders-", vm.toString(block.number), "/");
     }
 
     /// @dev Refuses leveraged redemptions below `floor` through the owner's `updateConfig`: band 0, below the first

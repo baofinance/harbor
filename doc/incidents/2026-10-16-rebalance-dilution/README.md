@@ -7,8 +7,9 @@ Two markets were exploited the same way on 2026-10-16, 124 blocks apart, by diff
 | BTC::stETH | [BTC-stETH-figures.md](BTC-stETH-figures.md) | [BTC-stETH-accounts.csv](BTC-stETH-accounts.csv) | [BTC-stETH-new-contracts.md](BTC-stETH-new-contracts.md) | [BTC-stETH-holders.md](BTC-stETH-holders.md) |
 | EUR::stETH | [EUR-stETH-figures.md](EUR-stETH-figures.md) | [EUR-stETH-accounts.csv](EUR-stETH-accounts.csv) | [EUR-stETH-new-contracts.md](EUR-stETH-new-contracts.md) | [EUR-stETH-holders.md](EUR-stETH-holders.md) |
 
-Every figure is in those files. They are generated from the chain by
-`script/verify/incidents/run-rebalance-dilution-report`, which checks a market's files before writing them. It reads
+Every figure is in those files. They are generated from the chain by `run-rebalance-dilution-report`, which checks a
+market's files before writing them. It and the compensation tests are parked, no longer compiled, in
+[deprecated/script/verify/incidents/](../../../deprecated/script/verify/incidents/README.md). It reads
 the holder captures at each exploit's block and at the pause (`holders-<block>/`, written by
 `script/holders/capture-holders`), and the logs of each market's contracts from the exploits to the pause
 (`logs-<from block>-<to block>/`, written by `script/holders/capture-logs`). This page explains the figures and carries
@@ -249,14 +250,13 @@ made"); the figures per wallet are the two compensation files, written by the re
   writes the payout as queued to [phase1.md](phase1.md). The runbook's compensation section is in
   [deprecated/script/verify/v3-upgrade/README.md](../../../deprecated/script/verify/v3-upgrade/README.md).
 - **Phase 2** is the remainder of each debt, what the exploits paid out; its form is to be settled.
-- **The tests:** `script/verify/incidents/CompensateRebalanceDilution.t.sol`, run by
-  `script/verify/incidents/run-compensation-test`, size the payout as the minter prices it and run both markets'
-  compensated batches on a fork at the block after the pause, checking every amount against the minter's events.
+- **The tests:** `CompensateRebalanceDilution.t.sol`, run by `run-compensation-test`, size the payout as the minter
+  prices it and run both markets' compensated batches on a fork at the block after the pause, checking every amount
+  against the minter's events. They are parked with the figures' report.
 
 ## Reproducing
 
-- The tests: `forge test --no-dynamic-test-linking --deny never --match-path test/deployment/RebalanceDilution.t.sol -vv`
-- The figures: `script/verify/incidents/run-rebalance-dilution-report`
-- The compensation: `script/verify/incidents/run-compensation-test`
-
-All need `MAINNET_RPC_URL` on an archival node.
+- The tests: `forge test --no-dynamic-test-linking --deny never --match-path test/deployment/RebalanceDilution.t.sol -vv`,
+  which needs `MAINNET_RPC_URL` on an archival node.
+- The figures and the compensation tests ran from `script/verify/incidents/`, through `run-rebalance-dilution-report`
+  and `run-compensation-test`. To run them again, move the folder back there from `deprecated/script/verify/incidents/`.
