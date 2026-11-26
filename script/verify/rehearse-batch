@@ -3,11 +3,12 @@
 #   1. lib/bao-base/run run-script <Script> --salt harbor_v1 --network mainnet --local --broadcast deploys and saves the
 #      batch, and executes nothing;
 #   2. lib/bao-base/run run-batch <the batch> executes it as its signer would, its calls mined into one block;
-#   3. lib/bao-base/run run-campaign-test <campaign> <log> --network mainnet --local --transactions <NAME>=<its
-#      transactions> checks it where it ran, forking before its first transaction and replaying them.
+#   3. lib/bao-base/run run-verify <campaign> --out <folder> --network mainnet --local --transactions <NAME>=<its
+#      transactions> checks it where it ran, forking before its first transaction and replaying them. The campaign is
+#      named by its folder in script/verify/.
 # The commands hand each other files: run-script writes the batches it saved, run-batch the transactions it mined.
 # The script must save exactly one batch, as <NAME> names one batch's transactions. A step that fails stops the steps
-# after it. Each step's output goes to tmp/rehearsal/<Script>-<time>/.
+# after it. Each step's output, and the check's listing, results and reads, go to tmp/rehearsal/<Script>-<time>/.
 #
 # On mainnet the same commands run by hand, without --local, the signers executing the batch in the Safe app in place
 # of step 2, and step 3 given the Safe's transaction.
@@ -54,5 +55,5 @@ lib/bao-base/run run-batch "${batches[0]}" --transactions-file "$logs/transactio
 transactions=$(<"$logs/transactions.txt")
 
 echo "== 3. check: $campaign ($logs/check.log)" >&2
-lib/bao-base/run run-campaign-test "$campaign" "$logs/check.log" --network mainnet --local \
-  --transactions "$name=$transactions" "$@"
+lib/bao-base/run run-verify "$campaign" --out "$logs" --network mainnet --local \
+  --transactions "$name=$transactions" "$@" 2>&1 | tee "$logs/check.log"

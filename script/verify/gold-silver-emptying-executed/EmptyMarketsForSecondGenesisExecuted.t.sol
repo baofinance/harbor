@@ -11,7 +11,7 @@ import {GoldEmptyingClaims, SilverEmptyingClaims} from "@harbor-script/verify/go
 /// @notice GOLD's markets after their batch, where it already ran: forked at the batch's first transaction, the state
 ///         before it, then the batch's transactions (`GOLD_EMPTYING_TRANSACTIONS`) replayed, and every change they make
 ///         claimed.
-/// @dev Run with `lib/bao-base/run run-campaign-test script/verify/gold-silver-emptying-executed <log> --network <net>
+/// @dev Run with `lib/bao-base/run run-verify gold-silver-emptying-executed --network <net>
 ///      [--local] --transactions GOLD_EMPTYING=<hash>[,<hash>...] --state <file>... --match-contract Gold` (README.md).
 ///      The script's run deployed the emptiers on the chain, and the state files it wrote name them, so the build
 ///      here deploys nothing.

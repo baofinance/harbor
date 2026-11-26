@@ -3,8 +3,10 @@
 `script/verify/rehearse-batch <Script> <campaign> <NAME> [<forge arguments>...]` runs, on the node at foundry.toml's
 local alias: `lib/bao-base/run run-script <Script> ... --local --broadcast --batches-file <file>`, which saves the
 script's batch; `lib/bao-base/run run-batch <the batch> --transactions-file <file>`, which executes it as its signer;
-then `lib/bao-base/run run-campaign-test <campaign> <log> --network mainnet --local --transactions <NAME>=<hashes>`,
-the check where it ran. Each campaign's `rehearse --peg <PEG>` names its script, its check and its filter for a peg.
+then `lib/bao-base/run run-verify <campaign> --out <folder> --network mainnet --local --transactions
+<NAME>=<hashes>`, the check where it ran, the campaign named by its folder in script/verify/. Each step's output is
+saved in the rehearsal's folder. Each campaign's `rehearse --peg <PEG>` names its script, its check and its filter for
+a peg.
 `script/verify/rehearse-second-genesis [--port <n>]` starts a node, runs the six batches in mainnet order through
 them, and stops the node.
 
@@ -46,8 +48,9 @@ case "$1" in
     [[ "$2" != *"${STUB_FAILING:-none}"* ]] || exit 4
     echo "$STUB_TRANSACTIONS" > "$(option --transactions-file "$@")"
     ;;
-  run-campaign-test)
+  run-verify)
     [[ "$2" != "${STUB_FAILING:-none}" ]] || exit 5
+    echo "the check ran"
     ;;
   anvil)
     trap 'touch "$STUB_DIR/node-stopped"; exit 0' TERM
@@ -102,8 +105,10 @@ def rehearse(
 A_NODE = {"STUB_NODE": "yes"}
 
 
-def _check_log(command: str) -> str:
-    return command.split()[2]
+def _logs(command: str) -> str:
+    """The folder a rehearsal writes in: the one its check's --out names."""
+    words = command.split()
+    return words[words.index("--out") + 1]
 
 
 # ── rehearse-batch ──────────────────────────────────────────────────────────────────────────────────
@@ -111,13 +116,13 @@ def _check_log(command: str) -> str:
 
 def test_runs_the_script_then_its_batch_then_the_check_given_its_transactions(tmp_path):
     done, commands = rehearse(
-        tmp_path, "rehearse-batch", "EmptyA_mainnet", "script/verify/a-executed", "A_EMPTYING", "--mc", "A", "-vv",
+        tmp_path, "rehearse-batch", "EmptyA_mainnet", "a-executed", "A_EMPTYING", "--mc", "A", "-vv",
         environment=A_NODE,
     )  # fmt: skip
 
     assert done.returncode == 0, done.stdout + done.stderr
     deploy, batch, check = commands
-    logs = str(Path(_check_log(check)).parent)
+    logs = _logs(check)
     assert deploy == (
         f"run-script EmptyA_mainnet --salt harbor_v1 --network mainnet --local --broadcast --batches-file {logs}/batches.txt"
     )
@@ -125,14 +130,16 @@ def test_runs_the_script_then_its_batch_then_the_check_given_its_transactions(tm
         f"run-batch deployments/local/mainnet/batch/EmptyA_mainnet_1.json --transactions-file {logs}/transactions.txt"
     )
     assert check == (
-        f"run-campaign-test script/verify/a-executed {logs}/check.log --network mainnet --local "
+        f"run-verify a-executed --out {logs} --network mainnet --local "
         f"--transactions A_EMPTYING={TRANSACTION_A},{TRANSACTION_B} --mc A -vv"
     )
     assert logs.startswith("tmp/rehearsal/EmptyA_mainnet-"), logs
+    # each step's output is saved beside the files it hands on, the check's as the others' are
+    assert (tmp_path / "harbor" / logs / "check.log").read_text() == "the check ran\n"
 
 
 def test_refuses_where_no_node_answers(tmp_path):
-    done, commands = rehearse(tmp_path, "rehearse-batch", "EmptyA_mainnet", "script/verify/a-executed", "A_EMPTYING")
+    done, commands = rehearse(tmp_path, "rehearse-batch", "EmptyA_mainnet", "a-executed", "A_EMPTYING")
 
     assert done.returncode == 1
     assert commands == []
@@ -145,7 +152,7 @@ def test_a_script_that_saved_other_than_one_batch_stops_before_the_batch(tmp_pat
         case = tmp_path / count
         case.mkdir()
         done, commands = rehearse(
-            case, "rehearse-batch", "EmptyA_mainnet", "script/verify/a-executed", "A_EMPTYING",
+            case, "rehearse-batch", "EmptyA_mainnet", "a-executed", "A_EMPTYING",
             environment={**A_NODE, "STUB_BATCHES": count},
         )  # fmt: skip
 
@@ -155,12 +162,18 @@ def test_a_script_that_saved_other_than_one_batch_stops_before_the_batch(tmp_pat
 
 
 def test_a_step_that_fails_stops_the_steps_after_it(tmp_path):
-    # the deploy, then the batch: each one's failure is the rehearsal's
-    for failing, ran in (("EmptyA_mainnet", ["run-script"]), ("EmptyA_mainnet_1", ["run-script", "run-batch"])):
-        case = tmp_path / failing
+    # the deploy, the batch, then the check: each one's failure is the rehearsal's, its output saved or not
+    for number, (failing, ran) in enumerate(
+        (
+            ("EmptyA_mainnet", ["run-script"]),
+            ("EmptyA_mainnet_1", ["run-script", "run-batch"]),
+            ("a-executed", ["run-script", "run-batch", "run-verify"]),
+        )
+    ):
+        case = tmp_path / str(number)
         case.mkdir()
         done, commands = rehearse(
-            case, "rehearse-batch", "EmptyA_mainnet", "script/verify/a-executed", "A_EMPTYING",
+            case, "rehearse-batch", "EmptyA_mainnet", "a-executed", "A_EMPTYING",
             environment={**A_NODE, "STUB_FAILING": failing},
         )  # fmt: skip
 
@@ -190,8 +203,8 @@ def test_each_campaign_rehearses_a_peg_by_its_script_its_check_and_its_filter(tm
         assert done.returncode == 0, done.stdout + done.stderr
         deploy, _, check = commands
         assert deploy.split()[1] == deployed, deploy
-        campaign = f"script/verify/{script.split('/')[0]}"
-        assert check.startswith(f"run-campaign-test {campaign} "), check
+        campaign = script.split("/")[0]
+        assert check.startswith(f"run-verify {campaign} "), check
         assert check.endswith(f"--transactions {name}={TRANSACTION_A},{TRANSACTION_B} {filters}"), check
 
 
@@ -226,7 +239,7 @@ def test_the_second_genesis_runs_each_batch_in_mainnet_order_on_a_node_it_starts
         "UpgradeMarketsToV4_MCAP_mainnet",
         "UpgradeMarketsToV4_USD_mainnet",
     ]
-    assert len([command for command in commands if command.startswith("run-campaign-test ")]) == 6
+    assert len([command for command in commands if command.startswith("run-verify ")]) == 6
     assert (tmp_path / "node-stopped").exists()
 
 

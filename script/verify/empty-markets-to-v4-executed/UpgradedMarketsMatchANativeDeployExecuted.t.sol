@@ -10,7 +10,7 @@ import {UpgradedMarketsMatchANativeDeployChecks} from "@harbor-test/harness/Upgr
 /// @notice Each of the ten markets not live, where its 1.4 upgrade already ran (forked at the upgrade's first
 ///         transaction, then its transactions, `<PEG>_UPGRADE_TRANSACTIONS`, replayed), holds the settings a native 1.4
 ///         deploy of the same markets, made beside it, holds.
-/// @dev Run with `lib/bao-base/run run-campaign-test script/verify/empty-markets-to-v4-executed <log> --network <net>
+/// @dev Run with `lib/bao-base/run run-verify empty-markets-to-v4-executed --network <net>
 ///      [--local] --transactions <PEG>_UPGRADE=<hash>[,<hash>...]...` (README.md).
 contract UpgradedMarketsMatchANativeDeployExecutedTest is UpgradedMarketsMatchANativeDeployChecks, WhereTheBatchRan {
     function _fork() internal override {

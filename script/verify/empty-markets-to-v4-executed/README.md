@@ -19,38 +19,27 @@ nothing is sent to it:
 
 ## Running it
 
-Each anchor's upgrade is three steps, by the same commands on a local node and on mainnet: `--local` is the
-difference, and step 2, which on mainnet is the signers'.
-
-On a local node, started fresh in a terminal of its own
-(`lib/bao-base/run anvil --network mainnet --block latest --state copy`), after GOLD's emptying:
+The steps of a batch, on a local node and on mainnet, with the optional checks between them, are in
+[../README.md](../README.md). This campaign is step 4 for each anchor's upgrade. After GOLD's batch on a local node,
+which follows GOLD's emptying there:
 
 ```
-lib/bao-base/run run-script UpgradeMarketsToV4_GOLD_mainnet --salt harbor_v1 --network mainnet --local --broadcast
-lib/bao-base/run run-batch <each file it names>
-lib/bao-base/run run-campaign-test script/verify/empty-markets-to-v4-executed tmp/v4-executed/gold.log \
+lib/bao-base/run run-verify empty-markets-to-v4-executed \
   --network mainnet --local --transactions GOLD_UPGRADE=<the transactions run-batch prints> --match-test gold -vv
 ```
 
-On mainnet:
+On mainnet, after the signers execute the batch: the same command without `--local`, with
+`GOLD_UPGRADE=<the Safe's transaction>`.
 
-```
-lib/bao-base/run run-script UpgradeMarketsToV4_GOLD_mainnet --salt harbor_v1 --network mainnet --broadcast --account <name>
-# the signers execute the file it names in the Safe app: one transaction
-lib/bao-base/run run-campaign-test script/verify/empty-markets-to-v4-executed tmp/v4-executed/gold.log \
-  --network mainnet --transactions GOLD_UPGRADE=<the Safe's transaction> --match-test gold -vv
-```
+The output goes to the terminal. To keep it, add `2>&1 | tee <file>`.
 
-Step 1 deploys and saves the batch, and executes nothing; it ends by naming each batch it saved. On a local node,
-`run-batch` sends each call as the multisig, mines them into one block, and prints the batch's transactions. The checks
-read each anchor's markets after its upgrade's transactions, `GOLD_UPGRADE`, `SILVER_…`, `MCAP_…` or `USD_…`, replayed:
-they read no state from before the upgrade. `--match-test gold` (or `silver`, `mcap`, `usd`) runs one anchor's checks;
-without it all four run, and all four anchors' transactions are needed.
+The checks read each anchor's markets after its upgrade's transactions, `GOLD_UPGRADE`, `SILVER_…`, `MCAP_…` or
+`USD_…`, replayed. They read no state from before the upgrade. `--match-test gold` (or `silver`, `mcap`, `usd`) runs
+one anchor's checks. Without it all four run, and all four anchors' transactions are needed.
 
-[rehearse](rehearse) `--peg GOLD` (or `SILVER`, `MCAP`, `USD`) runs the three steps on the local node for one anchor,
-each step handing the next the file it wrote ([rehearse-batch](../rehearse-batch)); GOLD's and SILVER's need their
-emptying on the node first. [rehearse-second-genesis](../rehearse-second-genesis) starts a node and runs them for the
-emptying's two anchors and this upgrade's four, in mainnet order.
+[rehearse](rehearse) `--peg GOLD` (or `SILVER`, `MCAP`, `USD`) runs steps 2 to 4 on a running node for one anchor, each
+step handing the next the file it wrote ([rehearse-batch](../rehearse-batch)). GOLD's and SILVER's need their emptying
+on the node first.
 
 A check fails when the transactions given are not its anchor's upgrade: its minter is then still paused, and its
 genesis is the first one, ended.

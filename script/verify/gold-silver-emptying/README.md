@@ -28,7 +28,7 @@ it takes.
 ## Running it
 
 ```
-lib/bao-base/run run-campaign-test script/verify/gold-silver-emptying tmp/gold-silver-emptying/campaign.log \
+lib/bao-base/run run-verify gold-silver-emptying \
   --state deployments/mainnet/harbor_v1.state.json --state lib/bao-base/deployments/mainnet/state.json \
   --type Minter_v2_Emptier --type StabilityPool_v2_Emptier --type Genesis_v1_Emptier \
   --type MintableBurnableERC20_v1_Burner -vv
@@ -36,11 +36,12 @@ lib/bao-base/run run-campaign-test script/verify/gold-silver-emptying tmp/gold-s
 
 It forks mainnet at the chain's head, and at the capture's block, so it needs archival access. `-vv` shows each
 payment the read finds and the gas each batch's execution takes in the test. Run it before the batches are built and
-executed.
+executed. The output goes to the terminal: to keep it, add `2>&1 | tee <file>`.
 
-`--state` writes the listing the claims name each change by, beside the log, from harbor's and bao-base's state files.
-`--type` adds the four emptiers, which the test deploys and no state file names. Each anchor's reads before and after
-the batch, its changes and what claims each, are written to `tmp/gold-silver-emptying/campaign.checks/<ANCHOR>/`.
+`--state` writes the listing the claims name each change by, `tmp/gold-silver-emptying/listing.tsv`, from harbor's and
+bao-base's state files. `--type` adds the four emptiers, which the test deploys and no state file names. Each anchor's
+reads before and after the batch, its changes and what claims each, are written to
+`tmp/gold-silver-emptying/checks/<ANCHOR>/`.
 
 - `EmptyMarketsForSecondGenesisAtHead.t.sol` — the checks in `test/harness/EmptyMarketsForSecondGenesisChecks.sol`, at
   the chain's head, one test contract per anchor: each anchor's batch as the script builds it, executed as the

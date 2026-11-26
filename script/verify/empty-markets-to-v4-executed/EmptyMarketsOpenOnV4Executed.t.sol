@@ -10,7 +10,7 @@ import {EmptyMarketsOpenOnV4Checks} from "@harbor-test/harness/EmptyMarketsOpenO
 /// @notice The ten markets not live, checked open and working where their 1.4 upgrade already ran: each anchor's
 ///         markets forked at its upgrade's first transaction, then its transactions (`<PEG>_UPGRADE_TRANSACTIONS`)
 ///         replayed.
-/// @dev Run with `lib/bao-base/run run-campaign-test script/verify/empty-markets-to-v4-executed <log> --network <net>
+/// @dev Run with `lib/bao-base/run run-verify empty-markets-to-v4-executed --network <net>
 ///      [--local] --transactions <PEG>_UPGRADE=<hash>[,<hash>...]...` (README.md).
 contract EmptyMarketsOpenOnV4ExecutedTest is EmptyMarketsOpenOnV4Checks, WhereTheBatchRan {
     function _fork() internal override {

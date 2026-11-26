@@ -23,5 +23,5 @@ case "$2" in
 esac
 
 # each check's test is named for its anchor: test_gold_..., test_usd_...
-exec "$here/../rehearse-batch" "UpgradeMarketsToV4_$2_mainnet" script/verify/empty-markets-to-v4-executed \
-  "$2_UPGRADE" --match-test "^test_${2,,}_" -vv
+exec "$here/../rehearse-batch" "UpgradeMarketsToV4_$2_mainnet" empty-markets-to-v4-executed "$2_UPGRADE" \
+  --match-test "^test_${2,,}_" -vv

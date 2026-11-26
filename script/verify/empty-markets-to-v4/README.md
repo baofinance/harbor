@@ -22,10 +22,11 @@ before its pause.
 ## Running it
 
 ```
-lib/bao-base/run run-campaign-test script/verify/empty-markets-to-v4 tmp/empty-markets-to-v4/campaign.log -vv
+lib/bao-base/run run-verify empty-markets-to-v4 -vv
 ```
 
-It forks mainnet at the chain's head, and at the capture's block, so it needs archival access. Run it before the
+The output goes to the terminal: to keep it, add `2>&1 | tee <file>`. It forks mainnet at the chain's head, and at the
+capture's block, so it needs archival access. Run it before the
 batches are built and executed. It runs, at the chain's head, the checks in `test/harness/`, whose setup
 (`EmptyAnchorsUpgradeSetUp.sol`) empties each anchor's markets first where they hold anything, then upgrades them.
 GOLD's emptying takes its wallet's leveraged token against a refund, as the batch does.

@@ -9,7 +9,7 @@ import {DeploymentCheckLib} from "@bao-test/snap/DeploymentCheckLib.sol";
 /// @notice The chain a batch already ran on, and its transactions there, for a campaign that checks the batch where it
 ///         ran (`script/verify/*-executed/`): such a check forks before the batch and replays it, where a check at the
 ///         chain's head executes it.
-/// @dev `lib/bao-base/run run-campaign-test` gives both: `--network <net> [--local]` as `EXECUTED_ON`, a foundry.toml
+/// @dev `lib/bao-base/run run-verify` gives both: `--network <net> [--local]` as `EXECUTED_ON`, a foundry.toml
 ///      alias, `local` or `mainnet`; each `--transactions <NAME>=<hash>[,<hash>...]` as `<NAME>_TRANSACTIONS`, the
 ///      batch's transactions in the order they ran. On mainnet a batch is the Safe's one transaction; on a local node,
 ///      the transactions run-batch mined into one block, which it prints. Each is read through a virtual function.

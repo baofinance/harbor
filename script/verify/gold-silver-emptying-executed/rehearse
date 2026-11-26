@@ -23,6 +23,6 @@ case "$2" in
     ;;
 esac
 
-exec "$here/../rehearse-batch" "EmptyMarkets_$2_mainnet" script/verify/gold-silver-emptying-executed "$2_EMPTYING" \
+exec "$here/../rehearse-batch" "EmptyMarkets_$2_mainnet" gold-silver-emptying-executed "$2_EMPTYING" \
   --state deployments/local/mainnet/harbor_v1.state.json --state lib/bao-base/deployments/mainnet/state.json \
   --match-contract "$contract" -vv

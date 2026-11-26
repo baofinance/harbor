@@ -8,7 +8,7 @@ import {GoldEmptyingClaims, SilverEmptyingClaims} from "@harbor-script/verify/go
 /// @title EmptyMarketsForSecondGenesisGoldAtHeadTest
 /// @notice GOLD's markets after their batch, built and executed on a fork of mainnet at the chain's head: what the
 ///         batch meets when it is built and executed, and every change it makes claimed.
-/// @dev Run with `lib/bao-base/run run-campaign-test script/verify/gold-silver-emptying <log> --state <file>...
+/// @dev Run with `lib/bao-base/run run-verify gold-silver-emptying --state <file>...
 ///      --type <emptier>...` (README.md).
 contract EmptyMarketsForSecondGenesisGoldAtHeadTest is GoldEmptyingClaims {
     function _fork() internal override {

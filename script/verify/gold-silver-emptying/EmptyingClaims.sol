@@ -25,7 +25,7 @@ import {
 ///      A claim names each contract by its own key, so a contract that misses its change fails it. Where whether a
 ///      value changes depends on the market's state before the batch, which a paused market's views do not show, the
 ///      claim names the anchor's contracts of the kind by a pattern instead (`GOLD::*::minter`).
-///      The run needs the listing and the folder `run-campaign-test --state` names (README.md).
+///      The run needs the listing and the folder `run-verify --state` names (README.md).
 abstract contract AnchorEmptyingClaims is AnchorEmptiedChecks {
     /// @dev Minter_v2's leverage ratio when nothing is minted: its `_LEVERAGE_RATIO_CAP`, which is private.
     uint256 internal constant MINTER_V2_LEVERAGE_RATIO_CAP = 20 ether;
@@ -40,12 +40,12 @@ abstract contract AnchorEmptyingClaims is AnchorEmptiedChecks {
         uint256 count;
     }
 
-    /// @dev The listing of the deployment's contracts `run-campaign-test --state` wrote.
+    /// @dev The listing of the deployment's contracts `run-verify --state` wrote.
     function _listing() internal view virtual returns (string memory) {
         return vm.envString(DeploymentCheckLib.LISTING);
     }
 
-    /// @dev The folder `run-campaign-test` names for the checks' files.
+    /// @dev The folder `run-verify` names for the checks' files.
     function _checksFolder() internal view virtual returns (string memory) {
         return vm.envString(DeploymentCheckLib.FOLDER);
     }

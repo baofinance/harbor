@@ -1,45 +1,176 @@
 # Verification Scripts
 
-One-shot verification tests for deployments, upgrades, and remediations.
-These are NOT regression tests — they validate specific operations and are run
-manually before executing the corresponding deployment/upgrade scripts.
+The tests of a deployment, upgrade or remediation about to be performed, run by hand before it. They are not
+regression tests: harbor's permanent suite in `test/` runs on every change. Each campaign is a folder here, and its
+README says what it checks.
 
-Each subdirectory corresponds to a campaign (deployment or upgrade operation).
-Documentation that was previously in `doc/fixes/` lives alongside the
-verification scripts it relates to.
+## Running a campaign
 
-The campaigns sit outside forge's test directory, where `forge test --match-path` finds nothing and still exits 0. The
-campaigns run through bao-base's `lib/bao-base/run run-campaign-test <campaign> <log> <forge arguments>`, which points
-forge at the campaign, builds into `out/_campaign` and `cache/_campaign` so the main build's artifacts stay the main
-build's, and fails unless at least one test ran.
+```
+lib/bao-base/run run-verify <campaign> [--out <folder>] [<where the batch ran>] <forge arguments>
+```
 
-A campaign whose name ends `-executed` checks a batch's end state on the chain where the batch already ran, a local
-node or mainnet, by the same command: `run-campaign-test <campaign> <log> --network <net> [--local] --transactions
-<NAME>=<hash>[,<hash>...]... <forge arguments>`. Its checks fork at the batch's first transaction, the state before it,
-and replay the batch's transactions (`WhereTheBatchRan.sol`). On a local node `lib/bao-base/run run-batch` prints a
-batch's transactions; on mainnet the batch is the Safe's one transaction.
+- `<campaign>` is the campaign's folder name here: `gold-silver-emptying`, not `script/verify/gold-silver-emptying`.
+- forge runs tests only from its test directory: a filter outside it finds nothing and exits 0. `run-verify` points
+  forge's test directory at the campaign's folder, and fails unless a test ran.
+- It builds into `out/_campaign` and `cache/_campaign`. forge starts its cache afresh when the test directory changes,
+  so one shared build would be recompiled in full each time a test run and a campaign run follow each other.
+- Its files go in `tmp/<campaign>/`, or the folder `--out` names: forge's results, the listing `--state` writes, and
+  each check's reads.
+- Its output goes to the terminal. To keep it, add `2>&1 | tee <file>`.
 
-[rehearse-batch](rehearse-batch) runs one batch on the local node by the three commands that run it on mainnet:
-`run-script --local --broadcast`, `run-batch`, then its executed campaign with the batch's transactions, each handing
-the next the file it wrote. Each executed campaign's `rehearse --peg <PEG>` names its script, its check and its filter
-for an anchor. [rehearse-second-genesis](rehearse-second-genesis) starts a node forked from mainnet, runs GOLD's and
-SILVER's emptying and the 1.4 upgrade's four anchors through them in mainnet order, and stops the node.
+A campaign whose name ends `-executed` checks a batch on the chain where the batch already ran: a local node or
+mainnet. It is told where: `--network <net> [--local] --transactions <NAME>=<hash>[,<hash>...]`. Its checks fork at the
+batch's first transaction, the state before it, and replay the batch's transactions (`WhereTheBatchRan.sol`).
 
-Campaigns whose operation has been carried out are kept, no longer compiled, under `deprecated/script/verify/`:
-- the Minter v1→v2 and StabilityPool v1→v2 upgrades;
-- the ETH::fxUSD SPL remediation;
-- the live markets' upgrade to Minter_v3, StabilityPool_v3 and StabilityPoolManager_v2, and its pre-flight
-  (`sp-v3-reward-divisor-migration`);
-- the figures and the compensation tests of the 2026-10-16 rebalance dilution exploits (`incidents`);
-- the check of the roles each market's StabilityPoolManager and genesis hold on its minter (`roles`).
+## A batch on a local node, step by step
 
-The StabilityPool v3 accumulator force-migration (`sp-v3-migration`, with its script
-`deprecated/script/Remediate_Accumulators.s.sol`) is kept there too. The v3 upgrade's rehearsal tests are kept under
-`deprecated/tests/toolchain/`.
+Each step is one command. The optional checks between them show what a step did. A step's output names the file the
+next step takes.
 
-Holder captures, which the emptying and the 1.4 upgrade read, are taken with
-[`script/holders/capture-holders`](../holders/capture-holders) and read with
-[`HolderCaptureLib.sol`](../holders/HolderCaptureLib.sol) beside it.
+### 0. Before the node: the in-memory checks (optional)
+
+Neither needs a node. Each builds the batch with the builder in `script/src/` that the script calls, then executes it
+as the multisig on a fork held in memory.
+
+```
+yarn test --match-path 'test/upgrade/*'
+lib/bao-base/run run-verify <campaign> <its options>
+```
+
+- The first runs harbor's permanent tests of the upgrade, at a pinned block, as CI does.
+- The second runs the campaign at the chain's head. The campaign's README gives its options.
+
+### 1. Start the node
+
+In a terminal of its own:
+
+```
+lib/bao-base/run anvil --network mainnet --block latest --state copy
+```
+
+- It forks mainnet at its head and impersonates every account.
+- `--state copy` makes `deployments/local/mainnet/` a copy of `deployments/mainnet/`'s state files, and empties its
+  batch folder.
+- It listens on port 8545. foundry.toml's `local` alias reads `LOCAL_URL`, which must name it: `http://localhost:8545`.
+- A wallet or a UI can connect to it there, chain id 1, at any step.
+- Ctrl-C stops it, and what it held is gone. The next node starts again at step 1.
+
+### 2. Deploy and save the batch
+
+Optional, a dry run first: the same command without `--broadcast`.
+
+```
+lib/bao-base/run run-script <Script> --salt harbor_v1 --network mainnet --local
+```
+
+- forge simulates the run on the node and deploys nothing.
+- It saves the batch in `deployments/local/mainnet/batch/`, for review only: its calls can target contracts that were
+  never deployed.
+- It still prepares the node, as every local run does: it sends BaoFactory's owner 1 ETH, and makes anvil's first
+  account a BaoFactory operator.
+
+Then the deploy:
+
+```
+lib/bao-base/run run-script <Script> --salt harbor_v1 --network mainnet --local --broadcast
+```
+
+- It deploys what the batch needs and saves the batch. It executes nothing.
+- It writes `deployments/local/mainnet/harbor_v1.state.json`, which names each contract it deployed.
+- forge records the deploy's transactions in `broadcast/<Script>.s.sol/1/run-latest.json`.
+- It ends by naming each batch file it saved, in the `run-batch` command that executes them.
+
+Optional, what it deployed:
+- The state file's new entries give each contract's address and type.
+- `cast code <address> --rpc-url local` shows the code at an address.
+- The batch file is what the signers load in the Safe app: each call's `to`, `value` and `data`.
+
+### 3. Execute the batch
+
+```
+lib/bao-base/run run-batch <the batch file step 2 names>
+```
+
+- It sends each call as the multisig, then mines them all into one block. The batch lands whole or not at all.
+- It prints the batch's transactions, comma-separated, as step 4 takes them.
+
+Optional: the node now holds the state after the batch. Read it with `cast call <address> <signature> --rpc-url local`,
+or through a UI.
+
+### 4. Check the batch where it ran
+
+```
+lib/bao-base/run run-verify <campaign>-executed --network mainnet --local \
+  --transactions <NAME>=<the transactions step 3 printed> [--state <file>...] [--out <folder>] <filter> -vv
+```
+
+- `--network mainnet --local` names the node as the chain the checks read.
+- `--transactions` gives the batch's transactions, under the name the checks read them by.
+- `--state` names the state files whose listing names each change the claims cover. Only the emptying's checks take it.
+- `<filter>` runs one anchor's checks.
+
+### 5. The next batch
+
+Run steps 2 to 4 for each batch, on the same node, in the order the batches run on mainnet:
+
+| Batch | Script | Campaign of step 4 | `<NAME>` | Filter | `--state` |
+|---|---|---|---|---|---|
+| SILVER's emptying | `EmptyMarkets_SILVER_mainnet` | `gold-silver-emptying-executed` | `SILVER_EMPTYING` | `--match-contract Silver` | both files |
+| GOLD's emptying | `EmptyMarkets_GOLD_mainnet` | `gold-silver-emptying-executed` | `GOLD_EMPTYING` | `--match-contract Gold` | both files |
+| GOLD's 1.4 upgrade | `UpgradeMarketsToV4_GOLD_mainnet` | `empty-markets-to-v4-executed` | `GOLD_UPGRADE` | `--match-test gold` | none |
+| SILVER's 1.4 upgrade | `UpgradeMarketsToV4_SILVER_mainnet` | `empty-markets-to-v4-executed` | `SILVER_UPGRADE` | `--match-test silver` | none |
+| MCAP's 1.4 upgrade | `UpgradeMarketsToV4_MCAP_mainnet` | `empty-markets-to-v4-executed` | `MCAP_UPGRADE` | `--match-test mcap` | none |
+| USD's 1.4 upgrade | `UpgradeMarketsToV4_USD_mainnet` | `empty-markets-to-v4-executed` | `USD_UPGRADE` | `--match-test usd` | none |
+
+- "Both files" is `--state deployments/local/mainnet/harbor_v1.state.json --state
+  lib/bao-base/deployments/mainnet/state.json`.
+- Give each anchor its own `--out` folder, such as `tmp/emptying-executed/gold`: a run removes the checks' reads in its
+  folder first.
+- A 1.4 upgrade's build refuses a market that holds anything. So GOLD's and SILVER's need their emptying on the node
+  first.
+
+## A batch on mainnet
+
+The same steps, without `--local`, with the signers in place of step 3.
+
+1. Optional: step 0's in-memory checks, and a dry run on mainnet, `run-script <Script> --salt harbor_v1 --network
+   mainnet`. A mainnet dry run saves its batch in `deployments/mainnet/batch/`, which git tracks: delete the file after
+   review.
+2. Deploy and save the batch:
+   ```
+   lib/bao-base/run run-script <Script> --salt harbor_v1 --network mainnet --broadcast --account <name>
+   ```
+   It writes `deployments/mainnet/harbor_v1.state.json` and saves the batch in `deployments/mainnet/batch/`.
+   `git diff deployments/mainnet/` shows what the state file gained.
+3. The signers execute the batch file in the Safe app: one transaction.
+4. Check the batch where it ran:
+   ```
+   lib/bao-base/run run-verify <campaign>-executed --network mainnet \
+     --transactions <NAME>=<the Safe's transaction> [--state <file>...] [--out <folder>] <filter> -vv
+   ```
+   For the emptying, "both files" is `--state deployments/mainnet/harbor_v1.state.json --state
+   lib/bao-base/deployments/mainnet/state.json`.
+
+## Deployed on mainnet, executed first on a local node
+
+A batch saved on mainnet can be executed on a node before the signers execute it:
+
+1. On mainnet, step 2: the deploy.
+2. A fresh node, forked after the deploy: step 1. `--state copy` copies the state files the deploy wrote.
+3. On the node, step 3 with the mainnet batch file: `lib/bao-base/run run-batch deployments/mainnet/batch/<file>`.
+4. On the node, step 4.
+5. After the signers execute the batch on mainnet, step 4 against mainnet.
+
+GOLD's and SILVER's 1.4 deploys are refused on mainnet until their emptying has been executed there. Before that,
+rehearse a 1.4 upgrade wholly on the node, after the emptying: steps 2 to 4.
+
+## The rehearsals
+
+[rehearse-batch](rehearse-batch) runs steps 2 to 4 for one batch on a running node, without the optional checks. Each
+step hands the next the file it wrote. Each `-executed` campaign's `rehearse --peg <PEG>` gives it that anchor's
+script, name and filter. [rehearse-second-genesis](rehearse-second-genesis) starts a node, rehearses the six batches in
+the order above, and stops the node.
 
 ## Campaigns
 
@@ -63,4 +194,27 @@ it: [gold-silver-emptying/README.md](gold-silver-emptying/README.md).
 ### [gold-silver-emptying-executed/](gold-silver-emptying-executed/)
 
 The same emptying's end state, read where the batch already ran: a local node after `run-batch`, or mainnet after
-the Safe batch is executed. The three steps, on each: [gold-silver-emptying-executed/README.md](gold-silver-emptying-executed/README.md).
+the Safe batch is executed: [gold-silver-emptying-executed/README.md](gold-silver-emptying-executed/README.md).
+
+### [deployment-state/](deployment-state/)
+
+Every proxy address `deployments/mainnet/harbor_v1.state.json` records is the address its salt derives to, read from
+BaoFactory at a pinned block: `lib/bao-base/run run-verify deployment-state`.
+
+## Retired campaigns
+
+Campaigns whose operation has been carried out are kept, no longer compiled, under `deprecated/script/verify/`:
+- the Minter v1→v2 and StabilityPool v1→v2 upgrades;
+- the ETH::fxUSD SPL remediation;
+- the live markets' upgrade to Minter_v3, StabilityPool_v3 and StabilityPoolManager_v2, and its pre-flight
+  (`sp-v3-reward-divisor-migration`);
+- the figures and the compensation tests of the 2026-10-16 rebalance dilution exploits (`incidents`);
+- the check of the roles each market's StabilityPoolManager and genesis hold on its minter (`roles`).
+
+The StabilityPool v3 accumulator force-migration (`sp-v3-migration`, with its script
+`deprecated/script/Remediate_Accumulators.s.sol`) is kept there too. The v3 upgrade's rehearsal tests are kept under
+`deprecated/tests/toolchain/`.
+
+Holder captures, which the emptying and the 1.4 upgrade read, are taken with
+[`script/holders/capture-holders`](../holders/capture-holders) and read with
+[`HolderCaptureLib.sol`](../holders/HolderCaptureLib.sol) beside it.
