@@ -35,11 +35,8 @@ The output goes to the terminal. To keep it, add `2>&1 | tee <file>`.
 
 The checks read each anchor's markets after its upgrade's transactions, `GOLD_UPGRADE`, `SILVER_…`, `MCAP_…` or
 `USD_…`, replayed. They read no state from before the upgrade. `--match-test gold` (or `silver`, `mcap`, `usd`) runs
-one anchor's checks. Without it all four run, and all four anchors' transactions are needed.
-
-[rehearse](rehearse) `--peg GOLD` (or `SILVER`, `MCAP`, `USD`) runs steps 2 to 4 on a running node for one anchor, each
-step handing the next the file it wrote ([rehearse-batch](../rehearse-batch)). GOLD's and SILVER's need their emptying
-on the node first.
+one anchor's checks. Without it all four run, and all four anchors' transactions are needed. On a local node, GOLD's
+and SILVER's upgrade needs their emptying there first.
 
 A check fails when the transactions given are not its anchor's upgrade: its minter is then still paused, and its
 genesis is the first one, ended.

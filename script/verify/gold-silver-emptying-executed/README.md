@@ -57,7 +57,4 @@ Each anchor has its own transactions, because each anchor is its own batch. `--m
 
 The reads at the capture's block are made on mainnet, so `mainnet` needs archival access, on a local node too.
 
-[rehearse](rehearse) `--peg GOLD` (or `SILVER`) runs steps 2 to 4 on a running node for one anchor, each step
-handing the next the file it wrote ([rehearse-batch](../rehearse-batch)).
-
 A check fails when the transactions given are not the batch's: the state after is then not an emptied market's.

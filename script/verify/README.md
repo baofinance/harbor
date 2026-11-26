@@ -162,15 +162,8 @@ A batch saved on mainnet can be executed on a node before the signers execute it
 4. On the node, step 4.
 5. After the signers execute the batch on mainnet, step 4 against mainnet.
 
-GOLD's and SILVER's 1.4 deploys are refused on mainnet until their emptying has been executed there. Before that,
-rehearse a 1.4 upgrade wholly on the node, after the emptying: steps 2 to 4.
-
-## The rehearsals
-
-[rehearse-batch](rehearse-batch) runs steps 2 to 4 for one batch on a running node, without the optional checks. Each
-step hands the next the file it wrote. Each `-executed` campaign's `rehearse --peg <PEG>` gives it that anchor's
-script, name and filter. [rehearse-second-genesis](rehearse-second-genesis) starts a node, rehearses the six batches in
-the order above, and stops the node.
+GOLD's and SILVER's 1.4 deploys are refused on mainnet until their emptying has been executed there. Before that, run
+a 1.4 upgrade wholly on the node, after the emptying: steps 2 to 4.
 
 ## Campaigns
 
