@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {IBaoRoles} from "@bao/interfaces/IBaoRoles.sol";
 import {DeploymentState} from "@bao-script/deployment/DeploymentState.sol";
 import {DeploymentTypes} from "@bao-script/deployment/DeploymentTypes.sol";
@@ -21,7 +22,7 @@ import {ReservePool_v2} from "@harbor/minter/ReservePool_v2.sol";
 ///      prefix of the same list instead of a different function. Asserting that a prefix works BY ITSELF is the
 ///      only thing that distinguishes this from a set of calls that merely happen to run in order — were the
 ///      contracts still entangled, stopping early would revert or leave what was deployed unusable.
-abstract contract PartialDeploySetUp is BaoTest, Deploy_ETH_Minter {
+abstract contract PartialDeploySetUp is BaoForkTest, HarborForkBlocks, Deploy_ETH_Minter {
     Config_MinterMarket internal market;
 
     /// @dev Deploys the peg's shared pegged token, then the market's leveraged token, reserve pool and minter —
@@ -29,7 +30,7 @@ abstract contract PartialDeploySetUp is BaoTest, Deploy_ETH_Minter {
     ///      carry on: the struct holds dynamic arrays, which the legacy pipeline cannot copy into storage, so
     ///      it has to stay a memory value passed hand to hand.
     function _deployMinter(string memory saltPrefix) internal returns (DeploymentTypes.State memory state) {
-        forkMainnetWithBaoFactory();
+        forkMainnetWithBaoFactory(AFTER_THE_DEPLOYMENTS);
 
         (ConfigPeg peg, Config_MinterMarket[] memory mktConfigs) = createETHMintersConfig();
         market = mktConfigs[0];

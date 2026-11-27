@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {IBaoRoles} from "@bao/interfaces/IBaoRoles.sol";
 import {ethMintersConfig} from "@harbor-script/src/Deploy_ETH_Minter.sol";
 import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
@@ -18,7 +19,7 @@ import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.
 /// @title Common deployment setup for ETH::fxUSD market tests.
 /// @dev Deploys a full ETH::fxUSD market via production deployment scripts.
 ///      Inherit this instead of rolling your own deployment setup.
-abstract contract DeployETHfxUSDSetUp is BaoTest {
+abstract contract DeployETHfxUSDSetUp is BaoForkTest, HarborForkBlocks {
     /// @dev The deploy run that stands the market up, held rather than inherited (see `HarborDeployRun`).
     HarborDeployRun internal deployRun;
 
@@ -33,7 +34,7 @@ abstract contract DeployETHfxUSDSetUp is BaoTest {
     MockWrappedPriceOracle mockOracle;
 
     function setUp() public virtual {
-        createSelectFork("mainnet");
+        createSelectFork("mainnet", AFTER_THE_DEPLOYMENTS);
         deployRun = new HarborDeployRun(
             HARBOR_MULTISIG,
             HARBOR_MULTISIG,

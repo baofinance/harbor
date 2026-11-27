@@ -2,15 +2,16 @@
 pragma solidity >=0.8.28 <0.9.0;
 
 import {console} from "forge-std/Test.sol";
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 
-contract SetWstETHBalanceTest is BaoTest {
+contract SetWstETHBalanceTest is BaoForkTest, HarborForkBlocks {
     address constant WSTETH = 0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0;
     address constant DEV = 0xAE7Dbb17bc40D53A6363409c6B1ED88d3cFdc31e;
     uint256 constant AMOUNT = 1000 * 1e18;
 
     function testSetBalance() external {
-        createSelectFork("mainnet");
+        createSelectFork("mainnet", AFTER_THE_DEPLOYMENTS);
         // Calculate storage slot for balance mapping
         // balanceOf[address] is at keccak256(abi.encode(address, slot))
         // For ERC20, balances are typically at slot 0

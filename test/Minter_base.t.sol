@@ -4,7 +4,8 @@ pragma solidity >=0.8.28 <0.9.0;
 import {UnsafeUpgrades} from "openzeppelin-foundry-upgrades/Upgrades.sol";
 import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 
 import {Initializable} from "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
@@ -52,7 +53,7 @@ import {IReservePool} from "@harbor/interfaces/IReservePool.sol";
 
 /// @dev The deploy framework is HELD, not inherited: `deployRun` is the one contract that carries it, compiled
 ///      once, and each test contract built on this base carries only its tests. See `MinterDeployRun`.
-contract TestMinterSetUp is BaoTest, Array, ConfigFile {
+contract TestMinterSetUp is BaoForkTest, HarborForkBlocks, Array, ConfigFile {
     /// @dev Who owns every proxy the run deploys, and where its fees go: this test's identities, handed to the
     ///      run so the test can prank as them. Two addresses, so a balance measures one thing.
     address private immutable _owner;
@@ -373,7 +374,7 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile {
     }
 
     function setUpFork() internal virtual {
-        createSelectFork("mainnet");
+        createSelectFork("mainnet", AFTER_THE_DEPLOYMENTS);
 
         feeReceiver = treasury();
 

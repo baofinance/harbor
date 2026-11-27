@@ -3,7 +3,8 @@ pragma solidity >=0.8.28 <0.9.0;
 
 import {UnsafeUpgrades} from "openzeppelin-foundry-upgrades/Upgrades.sol";
 
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 
 import {Initializable} from "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
@@ -24,7 +25,7 @@ import {MarketDeployRun} from "@harbor-test/harness/MarketDeployRun.sol";
 
 /// @dev The reserve pool comes from the deploy, cut to the minter: the minter is the one requester the deploy grants,
 ///      so the requests here are made as it.
-contract TestReservePoolSetUp is BaoTest {
+contract TestReservePoolSetUp is BaoForkTest, HarborForkBlocks {
     address token1 = Deployed.BaoUSD;
     address token2 = Deployed.wstETH;
     address tokenNotERC20 = makeAddr("tokenNotERC20"); // not an ERC20 token
@@ -38,7 +39,7 @@ contract TestReservePoolSetUp is BaoTest {
     MarketDeployRun internal deployRun;
 
     function setUpFork() internal virtual {
-        createSelectFork("mainnet");
+        createSelectFork("mainnet", AFTER_THE_DEPLOYMENTS);
         owner = makeAddr("owner");
         bonusReceiver = makeAddr("bonusReceiver");
         treasury = makeAddr("treasury");

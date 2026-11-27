@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {ERC1967Utils} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Utils.sol";
 import {LibString} from "@solady/utils/LibString.sol";
 
@@ -14,7 +15,7 @@ import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
 
 /// @notice The pausers bao-base has deployed, read from its deployment state, and what makes a market frozen: its minter
 ///         running one of them.
-contract PausersTest is BaoTest {
+contract PausersTest is BaoForkTest, HarborForkBlocks {
     function pauserNamedFromOutside(string memory network, string memory contractType) external view returns (address) {
         return pauserNamed(network, contractType);
     }

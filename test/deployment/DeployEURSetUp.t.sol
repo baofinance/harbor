@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {IBaoRoles} from "@bao/interfaces/IBaoRoles.sol";
 import {eurMintersConfig} from "@harbor-script/src/Deploy_EUR_Minter.sol";
 import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
@@ -19,7 +20,7 @@ import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.
 ///      stability pools and their manager.
 ///      Forks mainnet at a pinned block, deploys all market infrastructure via production scripts,
 ///      grants test contract free-mint and reward-depositor roles, sets mock oracles to price=rate=1.
-abstract contract DeployEURSetUp is BaoTest {
+abstract contract DeployEURSetUp is BaoForkTest, HarborForkBlocks {
     /// @dev The deploy run that stands the peg's markets up, held rather than inherited (see `HarborDeployRun`).
     HarborDeployRun internal deployRun;
 
@@ -32,7 +33,7 @@ abstract contract DeployEURSetUp is BaoTest {
     address pegged; // haEUR - shared across markets
 
     function setUp() public virtual {
-        createSelectFork("mainnet");
+        createSelectFork("mainnet", AFTER_THE_DEPLOYMENTS);
         deployRun = new HarborDeployRun(
             HARBOR_MULTISIG,
             HARBOR_MULTISIG,

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {IBaoRoles} from "@bao/interfaces/IBaoRoles.sol";
 import {ethMintersConfig} from "@harbor-script/src/Deploy_ETH_Minter.sol";
 import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
@@ -18,7 +19,7 @@ import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.
 import {Array} from "@bao-test/utils/Array.sol";
 
 /// @title Reward system tests — accumulator, distributor — using deployment framework
-contract RewardSystemSetUp is BaoTest, Array {
+contract RewardSystemSetUp is BaoForkTest, HarborForkBlocks, Array {
     /// @dev The deploy run that stands the market up, held rather than inherited (see `HarborDeployRun`).
     HarborDeployRun internal deployRun;
 
@@ -33,7 +34,7 @@ contract RewardSystemSetUp is BaoTest, Array {
     MockWrappedPriceOracle mockOracle;
 
     function setUp() public virtual {
-        createSelectFork("mainnet");
+        createSelectFork("mainnet", AFTER_THE_DEPLOYMENTS);
         deployRun = new HarborDeployRun(
             HARBOR_MULTISIG,
             HARBOR_MULTISIG,

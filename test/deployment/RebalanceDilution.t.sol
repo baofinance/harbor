@@ -14,7 +14,6 @@ import {ConfigMarket_BTC_stETH_mainnet} from "@harbor-script/config/markets/Conf
 
 import {V3Rule} from "@harbor-test/harness/MarketRule.sol";
 import {
-    BTC_STETH_EXPLOIT,
     OpenWindowWithdrawer,
     RebalanceDilutionAttacker,
     RebalanceDilutionFork

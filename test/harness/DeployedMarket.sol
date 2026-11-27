@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
@@ -55,7 +56,7 @@ import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.
 ///     market as the fixed deploy builds it, rather than one whose rebalance is disabled by an ordering
 ///     accident. It would be needed at ANY block, including the deployment block: the grant was missing from
 ///     the deploy itself.
-abstract contract DeployedMarket is BaoTest, MarketUnderTest {
+abstract contract DeployedMarket is BaoForkTest, HarborForkBlocks, MarketUnderTest {
     /// @dev The production run, re-created for its identity alone: the salt prefix that makes its address
     ///      predictions the deployed addresses. It never deploys here, so it has no owner or treasury of its own.
     HarborDeployRun internal productionRun;
@@ -83,8 +84,8 @@ abstract contract DeployedMarket is BaoTest, MarketUnderTest {
         // The market runs the code deployed behind its proxies, so a rule installed here would be measured nowhere.
         assertEq(overrideLabel(), "", "the deployed market runs no rule but its own");
         _requireHoldersOutsidePools(collateralPoolShare, leveragedPoolShare);
-        // The block test/fork-blocks.toml lists for these measurements.
-        createSelectFork("mainnet", "mcap-fxusd-measured");
+        // The block harbor's fork-block registry holds for these measurements.
+        createSelectFork("mainnet", MCAP_FXUSD_MEASURED);
         // After the fork is selected, which would otherwise discard it.
         productionRun = new HarborDeployRun(address(0), address(0), SALT_PREFIX, "mainnet", HarborDeployRun.Cut.Whole);
 

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {IBaoOwnable} from "@bao/interfaces/IBaoOwnable.sol";
 import {IHarborOwnable} from "@bao/interfaces/IHarborOwnable.sol";
 import {DeploymentTypes} from "@bao-script/deployment/DeploymentTypes.sol";
@@ -14,11 +15,11 @@ import {IMinter} from "@harbor/interfaces/IMinter.sol";
 /// @dev What the sequence guarantees is that the phases AROUND phase 2 happen whatever phase 2 chose to
 ///      deploy — a run cannot end with contracts still owned by the deployer, and cannot configure after it
 ///      has given ownership away. Each test below drives the real `deployHarborForPeg`, overriding one phase.
-abstract contract DeployRunSetUp is BaoTest, Deploy_ETH_Minter {
+abstract contract DeployRunSetUp is BaoForkTest, HarborForkBlocks, Deploy_ETH_Minter {
     Config_MinterMarket internal market;
 
     function _run(string memory saltPrefix) internal {
-        forkMainnetWithBaoFactory();
+        forkMainnetWithBaoFactory(AFTER_THE_DEPLOYMENTS);
 
         (ConfigPeg peg, Config_MinterMarket[] memory mktConfigs) = createETHMintersConfig();
         market = mktConfigs[0];

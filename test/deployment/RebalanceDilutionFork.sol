@@ -24,8 +24,6 @@ import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {MarketReaderV2Lineage, MarketReaderV3Lineage} from "@harbor-test/harness/MarketReader.sol";
 import {RuleMarketUpgradeRun} from "@harbor-test/harness/RuleMarketUpgradeRun.sol";
 
-/// @dev The exploit of BTC::stETH on 2026-10-16.
-bytes32 constant BTC_STETH_EXPLOIT = 0xb8701591c0fa3ee44a9f42379d167261f70e0532f7c0cea6fcda26ef999df3db;
 /// @dev The exploit of EUR::stETH on 2026-10-16, 124 blocks later, by another sender.
 bytes32 constant EUR_STETH_EXPLOIT = 0x14ce80309b26d251b5e1e71c8aa03df677917cd627cf35b825767c97b3fcb84f;
 

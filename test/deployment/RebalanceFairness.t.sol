@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {ethMintersConfig} from "@harbor-script/src/Deploy_ETH_Minter.sol";
 import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
 import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
@@ -26,7 +27,7 @@ import {Array} from "@bao-test/utils/Array.sol";
 /// @notice Worked example from doc/ideas/rebalance-fairness.md using real contract code
 /// deployed via the production deployment scripts. Simulates all actors through
 /// rebalance scenarios to measure the exact income redistribution.
-contract RebalanceFairnessSetUp is BaoTest, Array {
+contract RebalanceFairnessSetUp is BaoForkTest, HarborForkBlocks, Array {
     using MinterMarketConfigLib for Config_MinterMarket;
 
     /// @dev The deploy run that stands the market up, held rather than inherited (see `HarborDeployRun`).
@@ -57,7 +58,7 @@ contract RebalanceFairnessSetUp is BaoTest, Array {
 
     function setUp() public virtual {
         // Fork mainnet so real token contracts (fxSAVE, fxUSD, etc.) exist; the run stands the factory up on it
-        createSelectFork("mainnet");
+        createSelectFork("mainnet", AFTER_THE_DEPLOYMENTS);
         deployRun = new HarborDeployRun(
             HARBOR_MULTISIG,
             HARBOR_MULTISIG,

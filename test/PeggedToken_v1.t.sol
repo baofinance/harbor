@@ -10,7 +10,8 @@ import {Initializable} from "@openzeppelin/contracts-upgradeable/proxy/utils/Ini
 import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {MockERC20} from "@bao-test/mocks/MockERC20.sol";
 import {IHarborOwnable} from "@bao/interfaces/IHarborOwnable.sol";
 import {IToken} from "@bao/interfaces/IToken.sol";
@@ -29,7 +30,7 @@ import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
 import {MockPeggedTokenMarket} from "@harbor-test/mocks/MockPeggedTokenMarket.sol";
 
 /// @notice A pegged token deployed by the deploy script, its markets at their predicted minter addresses.
-abstract contract PeggedTokenSetUp is BaoTest {
+abstract contract PeggedTokenSetUp is BaoForkTest, HarborForkBlocks {
     HarborDeployRun internal run;
     address internal token;
     /// @dev The markets, in the order of the token's list, each a `MockPeggedTokenMarket`.
@@ -46,7 +47,7 @@ abstract contract PeggedTokenSetUp is BaoTest {
     /// @dev Deploys `peg`'s pegged token with `markets` as its markets, then puts a mock market at each predicted
     ///      minter address, after the deploy, as production's minters arrive after the token.
     function _deploy(ConfigPeg peg, Config_MinterMarket[] memory markets) internal {
-        createSelectFork("mainnet");
+        createSelectFork("mainnet", AFTER_THE_DEPLOYMENTS);
         run = new HarborDeployRun(
             HARBOR_MULTISIG,
             makeAddr("treasury"),

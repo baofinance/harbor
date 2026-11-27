@@ -3,7 +3,8 @@ pragma solidity >=0.8.28 <0.9.0;
 
 import {UnsafeUpgrades} from "openzeppelin-foundry-upgrades/Upgrades.sol";
 
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 
 import {Initializable} from "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
@@ -22,7 +23,7 @@ import {Deployed} from "@bao/Deployed.sol";
 
 import {Array} from "@bao-test/utils/Array.sol";
 
-contract TestTokenDistributorSetUp is BaoTest, Array {
+contract TestTokenDistributorSetUp is BaoForkTest, HarborForkBlocks, Array {
     address tokenDistributor;
 
     address owner;
@@ -38,7 +39,7 @@ contract TestTokenDistributorSetUp is BaoTest, Array {
     address recipient3;
 
     function setUpFork() internal virtual {
-        createSelectFork("mainnet");
+        createSelectFork("mainnet", AFTER_THE_DEPLOYMENTS);
 
         owner = makeAddr("owner");
         claimer = makeAddr("claimer");

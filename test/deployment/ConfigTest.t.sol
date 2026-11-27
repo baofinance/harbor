@@ -2,7 +2,8 @@
 pragma solidity >=0.8.28 <0.9.0;
 
 import {Test} from "forge-std/Test.sol";
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {LibString} from "@solady/utils/LibString.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {MinterValuationLib} from "@harbor/minter/library/MinterValuationLib.sol";
@@ -281,7 +282,7 @@ contract ConfigTest is Test {
 ///         with no decimals handling, so an oracle whose scale is wrong for its collateral fails here by many orders of
 ///         magnitude.
 /// @dev Forked at the latest block listed: the default predates the USD markets' oracles.
-contract ConfigAtTheLiveOracleTest is BaoTest {
+contract ConfigAtTheLiveOracleTest is BaoForkTest, HarborForkBlocks {
     using MinterMarketConfigLib for Config_MinterMarket;
 
     /// @dev How far a dollar of collateral may buy from a dollar of pegged. Each is stated by hand, roughly, so a
@@ -290,7 +291,7 @@ contract ConfigAtTheLiveOracleTest is BaoTest {
 
     /// Every production market but one passes. USD::wBTC is the exception, which the next test holds to its reason.
     function test_aboutADollarOfCollateralIsAboutADollarOfPegged_atTheLiveOracle() public {
-        createSelectFork("mainnet", FORK_LATEST);
+        createSelectFork("mainnet", LATEST);
         HarborDeployRun addresses = _liveAddresses();
         Config_MinterMarket[] memory markets = allMintersConfig();
         assertGt(markets.length, 1, "fixture: more than one market");
@@ -308,7 +309,7 @@ contract ConfigAtTheLiveOracleTest is BaoTest {
     /// USD::wBTC's oracle answers at a scale wrong for its 8-decimal collateral, so its dollar buys far too much. The fix
     /// belongs to its aggregator: a pin past that fix fails this test, and the exception above then goes.
     function test_theUSDwBTCOracle_failsThePriceScaleCheck() public {
-        createSelectFork("mainnet", FORK_LATEST);
+        createSelectFork("mainnet", LATEST);
         HarborDeployRun addresses = _liveAddresses();
         Config_MinterMarket market = new ConfigMarket_USD_wBTC_mainnet();
         assertGt(

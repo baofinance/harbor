@@ -3,7 +3,7 @@ pragma solidity >=0.8.28 <0.9.0;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
 
 import {IGenesis} from "@harbor/interfaces/IGenesis.sol";
 
@@ -21,7 +21,8 @@ import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {UpgradeMarketToV4} from "@harbor-script/src/UpgradeMarketToV4.sol";
 import {FROZEN_MARKETS_CAPTURE} from "@harbor-script/Upgrade_MarketsToV3_mainnet.s.sol";
 
-import {AnchorEmptyingRun, BEFORE_THE_EMPTYING} from "@harbor-test/harness/AnchorEmptyingRun.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
+import {AnchorEmptyingRun} from "@harbor-test/harness/AnchorEmptyingRun.sol";
 
 /// @notice The 1.4 upgrade of an anchor whose markets hold nothing, held by a test: its two steps, the batch then
 ///         executed as the multisig executes it.
@@ -50,7 +51,7 @@ contract EmptyAnchorUpgradeRun is UpgradeMarketToV4 {
 /// @dev Forked at `BEFORE_THE_EMPTYING` by the tests in `test/upgrade/`, at the chain's head by the 1.4 campaign
 ///      (`script/verify/empty-markets-to-v4/`), or, where the batches already ran, at the block after each anchor's
 ///      (`script/verify/empty-markets-to-v4-executed/`).
-abstract contract EmptyAnchorsUpgradeSetUp is BaoTest {
+abstract contract EmptyAnchorsUpgradeSetUp is BaoForkTest, HarborForkBlocks {
     /// @dev What a genesis depositor puts in, and what a retail user trades with, in dollars of wrapped collateral.
     uint256 internal constant DOLLARS_IN_GENESIS = 100_000;
     uint256 internal constant DOLLARS_RETAIL = 1_000;

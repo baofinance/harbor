@@ -7,6 +7,8 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 
 import {IBaoFactory} from "@bao-factory/IBaoFactory.sol";
 import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {IBaoOwnable} from "@bao/interfaces/IBaoOwnable.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
@@ -167,9 +169,9 @@ contract HarborDeployRunTest is BaoTest, Deploy_ETH_Minter {
 /// @dev The end-to-end composition path, and the reason `deploy` is public — an internal entry point can only
 ///      be reached by inheritance, which would leave a composed instance constructible but unusable. The run
 ///      registers ITSELF as the factory operator, so it deploys on its own account rather than the test's.
-contract ComposedHarborDeployRunTest is BaoTest, Deploy_ETH_Minter {
+contract ComposedHarborDeployRunTest is BaoForkTest, HarborForkBlocks, Deploy_ETH_Minter {
     function test_aComposedRunDeploysOnItsOwnAccountAndHandsOver() public {
-        forkMainnetWithBaoFactory();
+        forkMainnetWithBaoFactory(AFTER_THE_DEPLOYMENTS);
 
         address runOwner = makeAddr("composedRunOwner");
         HarborDeployRun run = new HarborDeployRun(
@@ -200,12 +202,12 @@ contract ComposedHarborDeployRunTest is BaoTest, Deploy_ETH_Minter {
 /// What a run reports about a market it deployed - its addresses - and the mock it stands in for the one dependency
 /// it does not deploy, the price oracle.
 /// @dev Forked, because the run deploys through the mainnet BaoFactory, as the composed test above does.
-contract HarborDeployRunReportsTest is BaoTest, Deploy_ETH_Minter {
+contract HarborDeployRunReportsTest is BaoForkTest, HarborForkBlocks, Deploy_ETH_Minter {
     HarborDeployRun private deployRun;
     Config_MinterMarket private config;
 
     function setUp() public {
-        forkMainnetWithBaoFactory();
+        forkMainnetWithBaoFactory(AFTER_THE_DEPLOYMENTS);
         deployRun = new HarborDeployRun(
             makeAddr("reportsRunOwner"),
             makeAddr("reportsRunTreasury"),
@@ -340,7 +342,7 @@ contract HarborDeployRunReportsTest is BaoTest, Deploy_ETH_Minter {
 /// @dev Forked, deploying ETH::fxUSD through the mainnet BaoFactory as the composed test does. What a cut put down is
 ///      read from the factory's own `Deployed` events rather than from the run: a contract the run deployed without
 ///      naming it would never show through the run's address resolvers, and the factory reports everything it deploys.
-contract HarborDeployRunCutsTest is BaoTest, Deploy_ETH_Minter {
+contract HarborDeployRunCutsTest is BaoForkTest, HarborForkBlocks, Deploy_ETH_Minter {
     /// @dev A contract a cut should deploy, named for the failure that reports it missing.
     struct Expected {
         string name;
@@ -352,7 +354,7 @@ contract HarborDeployRunCutsTest is BaoTest, Deploy_ETH_Minter {
     Config_MinterMarket private market;
 
     function setUp() public {
-        forkMainnetWithBaoFactory();
+        forkMainnetWithBaoFactory(AFTER_THE_DEPLOYMENTS);
         Config_MinterMarket[] memory mktConfigs;
         (peg, mktConfigs) = createETHMintersConfig();
         ethMarkets = mktConfigs;

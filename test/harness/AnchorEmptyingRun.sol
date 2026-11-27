@@ -10,10 +10,6 @@ import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {EmptyMarketsForSecondGenesis, TakenSail} from "@harbor-script/src/EmptyMarketsForSecondGenesis.sol";
 import {FROZEN_MARKETS_CAPTURE} from "@harbor-script/Upgrade_MarketsToV3_mainnet.s.sol";
 
-/// @dev The block, listed in test/fork-blocks.toml, the emptying's and the 1.4 upgrade's tests fork at: after the
-///      markets' pause and the USD markets' oracles, before GOLD's and SILVER's emptying.
-string constant BEFORE_THE_EMPTYING = "usd-oracles-live";
-
 /// @notice The emptying as the scripts run it, held by a test: its read and its build, then the batch executed as the
 ///         multisig executes it.
 contract AnchorEmptyingRun is EmptyMarketsForSecondGenesis {

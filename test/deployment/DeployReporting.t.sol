@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {Deploy_ETH_Minter} from "@harbor-script/src/Deploy_ETH_Minter.sol";
 import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
@@ -10,14 +11,14 @@ import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 ///         merely using the deploy to arrange a fixture, and available when a test asks for it.
 /// @dev Asserted on the predicate itself rather than on captured output — forge offers no way to read
 ///      console output back, so scraping stdout would test the harness rather than the layer.
-abstract contract DeployReportingSetUp is BaoTest, Deploy_ETH_Minter {
+abstract contract DeployReportingSetUp is BaoForkTest, HarborForkBlocks, Deploy_ETH_Minter {
     /// @dev The shipped predicate, reached from a test. Not a copy of it — it calls the real one.
     function shouldReport() public view returns (bool) {
         return _shouldReport();
     }
 
     function _deployETHfxUSD(string memory saltPrefix) internal {
-        forkMainnetWithBaoFactory();
+        forkMainnetWithBaoFactory(AFTER_THE_DEPLOYMENTS);
 
         (ConfigPeg peg, Config_MinterMarket[] memory mktConfigs) = createETHMintersConfig();
         Config_MinterMarket[] memory toDeploy = new Config_MinterMarket[](1);

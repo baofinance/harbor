@@ -3,7 +3,8 @@ pragma solidity >=0.8.28 <0.9.0;
 
 import {Test} from "forge-std/Test.sol";
 
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {MockERC20} from "@bao-test/mocks/MockERC20.sol";
 import {Token} from "@bao/Token.sol";
 import {Minter_v3} from "@harbor/minter/Minter_v3.sol";
@@ -254,7 +255,7 @@ contract MarketVerificationTest is Test {
 ///         change that wires a contract to another's address, fails here rather than in a production deploy.
 /// @dev Forked, because the run deploys through the mainnet BaoFactory and the markets take mainnet's collateral. One
 ///      test per peg, so each stays within a test's gas.
-contract MarketVerificationOfEveryMarketTest is BaoTest {
+contract MarketVerificationOfEveryMarketTest is BaoForkTest, HarborForkBlocks {
     /// The BTC markets deploy wired as their addresses resolve.
     function test_theBTCMarkets_deployWired() public {
         _deployAndCheck(0);
@@ -293,7 +294,7 @@ contract MarketVerificationOfEveryMarketTest is BaoTest {
     /// @dev Deploy the peg at `pegIndex` of `allPegsConfig`, with every market of it, then check each market: its wiring,
     ///      and that its pools charge its config's fee and pay the treasury.
     function _deployAndCheck(uint256 pegIndex) private {
-        forkMainnetWithBaoFactory();
+        forkMainnetWithBaoFactory(AFTER_THE_DEPLOYMENTS);
         (ConfigPeg[7] memory pegs, Config_MinterMarket[][7] memory marketsByPeg) = allPegsConfig();
         Config_MinterMarket[] memory markets = marketsByPeg[pegIndex];
         HarborDeployRun deployRun = new HarborDeployRun(

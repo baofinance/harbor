@@ -9,7 +9,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {HarborPauser_v1} from "@bao/HarborPauser_v1.sol";
 import {DeploymentTypes} from "@bao-script/deployment/DeploymentTypes.sol";
-import {BaoTest} from "@bao-test/BaoTest.sol";
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
 import {DeploymentSnapLib} from "@bao-test/snap/DeploymentSnapLib.sol";
 
 import {IGenesis} from "@harbor/interfaces/IGenesis.sol";
@@ -29,7 +29,8 @@ import {
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {pauserNamed} from "@harbor-script/src/Pausers.sol";
 
-import {AnchorEmptyingRun, BEFORE_THE_EMPTYING} from "@harbor-test/harness/AnchorEmptyingRun.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
+import {AnchorEmptyingRun} from "@harbor-test/harness/AnchorEmptyingRun.sol";
 
 /// @title EmptyMarketsForSecondGenesisChecks
 /// @notice What the checks of GOLD's and SILVER's emptying share: the run that reads and builds the batch as the
@@ -38,7 +39,7 @@ import {AnchorEmptyingRun, BEFORE_THE_EMPTYING} from "@harbor-test/harness/Ancho
 ///      chain's head (script/verify/gold-silver-emptying/), or where the batch ran, at the block before it
 ///      (script/verify/gold-silver-emptying-executed/). Each needs archival access to mainnet at the capture's block,
 ///      which the emptying reads.
-abstract contract EmptyMarketsForSecondGenesisChecks is BaoTest {
+abstract contract EmptyMarketsForSecondGenesisChecks is BaoForkTest, HarborForkBlocks {
     /// @dev The pauser the emptied contracts are left on, by its type.
     string internal constant PAUSER_TYPE = "BaoPauser_v1";
 
