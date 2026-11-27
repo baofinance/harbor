@@ -79,11 +79,9 @@ One multisig batch per anchor. In order:
 
 The one-off contracts are in `script/EmptyMarket_v2/`. The batches are built by
 `script/EmptyMarkets_SILVER_mainnet.s.sol` and `script/EmptyMarkets_GOLD_mainnet.s.sol`. They are tested against mainnet
-state on every change, forked at a block before the emptying (`test/upgrade/EmptyMarketsForSecondGenesis.t.sol`),
-and at the chain's head before they are built, by the campaign in
-[script/verify/gold-silver-emptying/](../script/verify/gold-silver-emptying/README.md). Where a batch has run, on a
-local node or on mainnet, its end state is checked by
-[script/verify/gold-silver-emptying-executed/](../script/verify/gold-silver-emptying-executed/README.md).
+state on every change, forked at a block before the emptying (`test/upgrade/EmptyMarketsForSecondGenesis.t.sol`).
+Each script's deploy and each batch is checked on the node it ran on, a local node or mainnet, by the checks in
+[script/verify/gold-silver-emptying/](../script/verify/gold-silver-emptying/README.md).
 
 Decided (2026-11-18):
 

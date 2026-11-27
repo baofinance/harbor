@@ -119,7 +119,7 @@ batches and executes none; on a local node bao-base's `run-batch` executes each 
 
 ```sh
 $ lib/bao-base/run run-script Deploy_StabilityPool_v2_mainnet --network mainnet --salt harbor_v1 --broadcast --local
-$ lib/bao-base/run run-batch <each batch file the run names>
+$ lib/bao-base/run run-batch <each batch file the run names> --network mainnet --local
 ```
 
 `script/check-blockchain` validates deployed contracts against the state file (salt prediction, deployed code, UUPS proxy, owner, implementation, stub):

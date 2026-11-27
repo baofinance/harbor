@@ -13,7 +13,7 @@ import {StabilityPoolManager} from "@harbor-script/src/contracts/StabilityPoolMa
 ///      its `aboutADollarInWrappedCollateral` assumes.
 ///      Rehearse on a local node, the batch executed by run-batch as the multisig would, then save it for the multisig:
 ///        lib/bao-base/run run-script UpdateHarvestAndRebalanceConfig_AllMarkets --salt harbor_v1 --network mainnet --broadcast --local
-///        lib/bao-base/run run-batch <the file it names>
+///        lib/bao-base/run run-batch <the file it names> --network mainnet --local
 ///        lib/bao-base/run run-script UpdateHarvestAndRebalanceConfig_AllMarkets --salt harbor_v1 --network mainnet
 contract UpdateHarvestAndRebalanceConfig_AllMarkets is Script, StabilityPoolManager {
     function build() internal override {

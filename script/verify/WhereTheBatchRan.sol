@@ -22,7 +22,7 @@ abstract contract WhereTheBatchRan is CommonBase {
         return vm.envString("EXECUTED_ON");
     }
 
-    /// @dev The transactions of the batch named `name` (`GOLD_EMPTYING`, `USD_UPGRADE`), in the order they ran.
+    /// @dev The transactions of the batch named `name` (`GOLD_UPGRADE`, `USD_UPGRADE`), in the order they ran.
     function _batchTransactions(string memory name) internal view virtual returns (bytes32[] memory transactions) {
         transactions = DeploymentCheckLib.transactions(
             vm.envString(string.concat(name, DeploymentCheckLib.TRANSACTIONS))

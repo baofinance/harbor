@@ -1,8 +1,8 @@
 # Verification Scripts
 
-The tests of a deployment, upgrade or remediation about to be performed, run by hand before it. They are not
-regression tests: harbor's permanent suite in `test/` runs on every change. Each campaign is a folder here, and its
-README says what it checks.
+The tests of a deployment, upgrade or remediation about to be performed, and the checks of its deploy and its batch
+where they ran, each run by hand. They are not regression tests: harbor's permanent suite in `test/` runs on every
+change. Each campaign is a folder here, and its README says what it checks.
 
 ## Running a campaign
 
@@ -10,7 +10,7 @@ README says what it checks.
 lib/bao-base/run run-verify <campaign> [--out <folder>] [<where the batch ran>] <forge arguments>
 ```
 
-- `<campaign>` is the campaign's folder name here: `gold-silver-emptying`, not `script/verify/gold-silver-emptying`.
+- `<campaign>` is the campaign's folder name here: `empty-markets-to-v4`, not `script/verify/empty-markets-to-v4`.
 - forge runs tests only from its test directory: a filter outside it finds nothing and exits 0. `run-verify` points
   forge's test directory at the campaign's folder, and fails unless a test ran.
 - It builds into `out/_campaign` and `cache/_campaign`. forge starts its cache afresh when the test directory changes,
@@ -22,6 +22,25 @@ lib/bao-base/run run-verify <campaign> [--out <folder>] [<where the batch ran>] 
 A campaign whose name ends `-executed` checks a batch on the chain where the batch already ran: a local node or
 mainnet. It is told where: `--network <net> [--local] --transactions <NAME>=<hash>[,<hash>...]`. Its checks fork at the
 batch's first transaction, the state before it, and replay the batch's transactions (`WhereTheBatchRan.sol`).
+
+## The checks of a script
+
+A script whose deploy and batch have checks of their own names them after itself, `<Script>_Deploy` and
+`<Script>_Batch`, anywhere in this folder. Each reads the node the deploy or the batch ran on, and deploys, builds and
+executes nothing:
+
+```
+lib/bao-base/run verify-script <Script> --salt harbor_v1 --network mainnet [--local] <forge arguments>
+lib/bao-base/run verify-batch <batch file> --network mainnet [--local] --block <n> <forge arguments>
+```
+
+- `verify-script` runs `<Script>_Deploy` at the node's head, with the newest batch file the script saved there.
+- `verify-batch` runs `<Script>_Batch` at block n. It first checks that block n holds the batch file's calls, and
+  writes the transfers their execution logged to `transfers.tsv`.
+- Each writes the listing of the node's state files, forge's results and each check's readings in
+  `tmp/verify/<check>/`, and fails unless a test ran.
+
+GOLD's and SILVER's emptying have them: [gold-silver-emptying/](gold-silver-emptying/README.md).
 
 ## A batch on a local node, step by step
 
@@ -39,7 +58,8 @@ lib/bao-base/run run-verify <campaign> <its options>
 ```
 
 - The first runs harbor's permanent tests of the upgrade, at a pinned block, as CI does.
-- The second runs the campaign at the chain's head. The campaign's README gives its options.
+- The second runs a campaign at the chain's head, where the operation has one: the 1.4 upgrade's
+  `empty-markets-to-v4`. The campaign's README gives its options.
 
 ### 1. Start the node
 
@@ -85,48 +105,56 @@ Optional, what it deployed:
 - The state file's new entries give each contract's address and type.
 - `cast code <address> --rpc-url local` shows the code at an address.
 - The batch file is what the signers load in the Safe app: each call's `to`, `value` and `data`.
+- Where the script has checks, the deploy's: `lib/bao-base/run verify-script <Script> --salt harbor_v1 --network
+  mainnet --local -vv`.
 
 ### 3. Execute the batch
 
 ```
-lib/bao-base/run run-batch <the batch file step 2 names>
+lib/bao-base/run run-batch <the batch file step 2 names> --network mainnet --local
 ```
 
 - It sends each call as the multisig, then mines them all into one block. The batch lands whole or not at all.
-- It prints the batch's transactions, comma-separated, as step 4 takes them.
+- It prints the block, the batch's transactions, comma-separated, as a campaign's `--transactions` takes them, and the
+  `verify-batch` command that checks the batch at that block.
 
 Optional: the node now holds the state after the batch. Read it with `cast call <address> <signature> --rpc-url local`,
 or through a UI.
 
 ### 4. Check the batch where it ran
 
+Where the script has checks, at the block step 3 printed:
+
+```
+lib/bao-base/run verify-batch <the batch file step 2 names> --network mainnet --local --block <n> -vv
+```
+
+Otherwise, the operation's campaign of the batch where it ran:
+
 ```
 lib/bao-base/run run-verify <campaign>-executed --network mainnet --local \
-  --transactions <NAME>=<the transactions step 3 printed> [--state <file>...] [--out <folder>] <filter> -vv
+  --transactions <NAME>=<the transactions step 3 printed> [--out <folder>] <filter> -vv
 ```
 
 - `--network mainnet --local` names the node as the chain the checks read.
 - `--transactions` gives the batch's transactions, under the name the checks read them by.
-- `--state` names the state files whose listing names each change the claims cover. Only the emptying's checks take it.
 - `<filter>` runs one anchor's checks.
 
 ### 5. The next batch
 
 Run steps 2 to 4 for each batch, on the same node, in the order the batches run on mainnet:
 
-| Batch | Script | Campaign of step 4 | `<NAME>` | Filter | `--state` |
-|---|---|---|---|---|---|
-| SILVER's emptying | `EmptyMarkets_SILVER_mainnet` | `gold-silver-emptying-executed` | `SILVER_EMPTYING` | `--match-contract Silver` | both files |
-| GOLD's emptying | `EmptyMarkets_GOLD_mainnet` | `gold-silver-emptying-executed` | `GOLD_EMPTYING` | `--match-contract Gold` | both files |
-| GOLD's 1.4 upgrade | `UpgradeMarketsToV4_GOLD_mainnet` | `empty-markets-to-v4-executed` | `GOLD_UPGRADE` | `--match-test gold` | none |
-| SILVER's 1.4 upgrade | `UpgradeMarketsToV4_SILVER_mainnet` | `empty-markets-to-v4-executed` | `SILVER_UPGRADE` | `--match-test silver` | none |
-| MCAP's 1.4 upgrade | `UpgradeMarketsToV4_MCAP_mainnet` | `empty-markets-to-v4-executed` | `MCAP_UPGRADE` | `--match-test mcap` | none |
-| USD's 1.4 upgrade | `UpgradeMarketsToV4_USD_mainnet` | `empty-markets-to-v4-executed` | `USD_UPGRADE` | `--match-test usd` | none |
+| Batch | Script | Step 2's check | Step 4's check |
+|---|---|---|---|
+| SILVER's emptying | `EmptyMarkets_SILVER_mainnet` | `verify-script` | `verify-batch` |
+| GOLD's emptying | `EmptyMarkets_GOLD_mainnet` | `verify-script` | `verify-batch` |
+| GOLD's 1.4 upgrade | `UpgradeMarketsToV4_GOLD_mainnet` | none | `empty-markets-to-v4-executed`, `GOLD_UPGRADE`, `--match-test gold` |
+| SILVER's 1.4 upgrade | `UpgradeMarketsToV4_SILVER_mainnet` | none | `empty-markets-to-v4-executed`, `SILVER_UPGRADE`, `--match-test silver` |
+| MCAP's 1.4 upgrade | `UpgradeMarketsToV4_MCAP_mainnet` | none | `empty-markets-to-v4-executed`, `MCAP_UPGRADE`, `--match-test mcap` |
+| USD's 1.4 upgrade | `UpgradeMarketsToV4_USD_mainnet` | none | `empty-markets-to-v4-executed`, `USD_UPGRADE`, `--match-test usd` |
 
-- "Both files" is `--state deployments/local/mainnet/harbor_v1.state.json --state
-  lib/bao-base/deployments/mainnet/state.json`.
-- Give each anchor its own `--out` folder, such as `tmp/emptying-executed/gold`: a run removes the checks' reads in its
-  folder first.
+- Give each run of a campaign its own `--out` folder, such as `tmp/upgrade-executed/gold`: a run removes the checks'
+  reads in its folder first. `verify-script` and `verify-batch` write to a folder named after the check.
 - A 1.4 upgrade's build refuses a market that holds anything. So GOLD's and SILVER's need their emptying on the node
   first.
 
@@ -142,15 +170,18 @@ The same steps, without `--local`, with the signers in place of step 3.
    lib/bao-base/run run-script <Script> --salt harbor_v1 --network mainnet --broadcast --account <name>
    ```
    It writes `deployments/mainnet/harbor_v1.state.json` and saves the batch in `deployments/mainnet/batch/`.
-   `git diff deployments/mainnet/` shows what the state file gained.
+   `git diff deployments/mainnet/` shows what the state file gained. Where the script has checks, the deploy's:
+   `lib/bao-base/run verify-script <Script> --salt harbor_v1 --network mainnet -vv`.
 3. The signers execute the batch file in the Safe app: one transaction.
-4. Check the batch where it ran:
+4. Check the batch where it ran. Where the script has checks, at the block of the Safe's execution:
+   ```
+   lib/bao-base/run verify-batch <the batch file> --network mainnet --block <n> -vv
+   ```
+   Otherwise, the operation's campaign:
    ```
    lib/bao-base/run run-verify <campaign>-executed --network mainnet \
-     --transactions <NAME>=<the Safe's transaction> [--state <file>...] [--out <folder>] <filter> -vv
+     --transactions <NAME>=<the Safe's transaction> [--out <folder>] <filter> -vv
    ```
-   For the emptying, "both files" is `--state deployments/mainnet/harbor_v1.state.json --state
-   lib/bao-base/deployments/mainnet/state.json`.
 
 ## Deployed on mainnet, executed first on a local node
 
@@ -158,7 +189,8 @@ A batch saved on mainnet can be executed on a node before the signers execute it
 
 1. On mainnet, step 2: the deploy.
 2. A fresh node, forked after the deploy: step 1. `--state copy` copies the state files the deploy wrote.
-3. On the node, step 3 with the mainnet batch file: `lib/bao-base/run run-batch deployments/mainnet/batch/<file>`.
+3. On the node, step 3 with the mainnet batch file: `lib/bao-base/run run-batch deployments/mainnet/batch/<file>
+   --network mainnet --local`.
 4. On the node, step 4.
 5. After the signers execute the batch on mainnet, step 4 against mainnet.
 
@@ -181,13 +213,9 @@ Safe batches are executed: [empty-markets-to-v4-executed/README.md](empty-market
 ### [gold-silver-emptying/](gold-silver-emptying/)
 
 The emptying of GOLD's and SILVER's paused markets for a second genesis, one Safe batch per anchor, by
-`script/EmptyMarkets_SILVER_mainnet.s.sol` and `script/EmptyMarkets_GOLD_mainnet.s.sol`. What it checks and how to run
-it: [gold-silver-emptying/README.md](gold-silver-emptying/README.md).
-
-### [gold-silver-emptying-executed/](gold-silver-emptying-executed/)
-
-The same emptying's end state, read where the batch already ran: a local node after `run-batch`, or mainnet after
-the Safe batch is executed: [gold-silver-emptying-executed/README.md](gold-silver-emptying-executed/README.md).
+`script/EmptyMarkets_SILVER_mainnet.s.sol` and `script/EmptyMarkets_GOLD_mainnet.s.sol`: the checks of each script's
+deploy and of its batch, read on the node they ran on. What they check and how to run them:
+[gold-silver-emptying/README.md](gold-silver-emptying/README.md).
 
 ### [deployment-state/](deployment-state/)
 

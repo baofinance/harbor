@@ -2,18 +2,19 @@
 pragma solidity >=0.8.28 <0.9.0;
 
 import {
-    GoldEmptiedChecks,
     GoldEmptyingBuildChecks,
-    SilverEmptiedChecks
+    GoldPaymentChecks,
+    SilverPaymentChecks
 } from "@harbor-test/harness/EmptyMarketsForSecondGenesisChecks.sol";
 
 /// @title EmptyMarketsForSecondGenesisGoldTest
-/// @notice GOLD's markets after their batch, executed on a fork of mainnet at `BEFORE_THE_EMPTYING`.
-contract EmptyMarketsForSecondGenesisGoldTest is GoldEmptiedChecks {}
+/// @notice GOLD's markets after their batch, executed on a fork of mainnet at `BEFORE_THE_EMPTYING`, and what it pays.
+contract EmptyMarketsForSecondGenesisGoldTest is GoldPaymentChecks {}
 
 /// @title EmptyMarketsForSecondGenesisSilverTest
-/// @notice SILVER's markets after their batch, executed on a fork of mainnet at `BEFORE_THE_EMPTYING`.
-contract EmptyMarketsForSecondGenesisSilverTest is SilverEmptiedChecks {}
+/// @notice SILVER's markets after their batch, executed on a fork of mainnet at `BEFORE_THE_EMPTYING`, and what it
+///         pays.
+contract EmptyMarketsForSecondGenesisSilverTest is SilverPaymentChecks {}
 
 /// @title EmptyMarketsForSecondGenesisGoldBuildTest
 /// @notice What GOLD's batch is built from, on a fork of mainnet at `BEFORE_THE_EMPTYING`.

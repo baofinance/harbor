@@ -1,6 +1,6 @@
 # GOLD and SILVER emptied for a second genesis
 
-The campaign for the batches that empty GOLD's and SILVER's paused markets, built by
+The checks of the batches that empty GOLD's and SILVER's paused markets, built by
 `script/EmptyMarkets_SILVER_mainnet.s.sol` and `script/EmptyMarkets_GOLD_mainnet.s.sol` through
 `script/src/EmptyMarketsForSecondGenesis.sol`. What the work is for, and what remains after it:
 [doc/gold-silver-second-genesis.md](../../../doc/gold-silver-second-genesis.md).
@@ -25,42 +25,57 @@ head:
 The build refuses while a token of the market is held outside the market's contracts, the multisig and the holdings
 it takes.
 
-## Running it
+## What the checks read
+
+Each check reads the node the deploy or the batch ran on, and compares it with mainnet at `BEFORE_THE_EMPTYING`. It
+deploys, builds and executes nothing. The anchor's contracts are paused from `FROZEN_MARKETS_PAUSED` on, so what they
+hold and record at that block is what they hold and record until the batch. Each check first reads the emptying as
+the script reads it, at the capture's block on mainnet, so `mainnet` needs archival access, for a local node too.
+
+`EmptyMarkets_<ANCHOR>_mainnet_Deploy`, at the node's head after the deploy:
+- nothing of the anchor's contracts differs from `BEFORE_THE_EMPTYING`, storage and account facts, and each
+  implementation the batch installs is the build's code of its type;
+- the batch installs the three emptiers, and the burner where it takes a holding, each owned by the multisig;
+- each minter, pool and manager is on the pauser, each genesis on its Genesis_v1, and the read the batch is built from
+  passes there: each genesis and pool holds what it held at the capture, every token of the anchor is held by its
+  contracts or the multisig, and each holder whose leveraged token is taken holds some.
+
+`EmptyMarkets_<ANCHOR>_mainnet_Batch`, at the block the batch ran in:
+- the end state of `test/harness/EmptyMarketsForSecondGenesisChecks.sol` (`AnchorEmptiedChecks`): every supply, count
+  and record at zero, each holding taken gone from its holder, every pool empty by the v3 upgrade's test, every
+  genesis as one before its first deposit, and every contract paused;
+- every change to the anchor's contracts claimed with the value it ends with (`EmptyingChecks.sol`): each genesis on
+  the pauser with the records of one before its first deposit, each pool's supply recorded empty and its holders'
+  records and reward stream records deleted, each minter's record zero, every balance and supply of the anchor's
+  tokens zero, and the views that follow from them;
+- every transfer of the anchor's tokens, and into or out of its contracts and the multisig, in the batch's execution
+  expected, each amount read at `BEFORE_THE_EMPTYING`: all each contract held, to its receiver; each payment, what
+  its minter's own Minter_v2 redeems at the capture's block; each refund, from the multisig's list.
+
+A view also reads the block's time and other contracts, such as an oracle: its change between the two blocks needs no
+claim. A claim on a view is checked as any other.
+
+The checks write each anchor's readings at both blocks, its changes and what claims each, to
+`tmp/verify/<check>/checks/<ANCHOR>/`, beside the listing and, for a batch, the transfers its execution logged.
+
+## Running them
+
+The steps of a batch, on a local node and on mainnet, are in [../README.md](../README.md). After SILVER's deploy on a
+local node:
 
 ```
-lib/bao-base/run run-verify gold-silver-emptying \
-  --state deployments/mainnet/harbor_v1.state.json --state lib/bao-base/deployments/mainnet/state.json \
-  --type Minter_v2_Emptier --type StabilityPool_v2_Emptier --type Genesis_v1_Emptier \
-  --type MintableBurnableERC20_v1_Burner -vv
+lib/bao-base/run verify-script EmptyMarkets_SILVER_mainnet --salt harbor_v1 --network mainnet --local -vv
 ```
 
-It forks mainnet at the chain's head, and at the capture's block, so it needs archival access. `-vv` shows each
-payment the read finds and the gas each batch's execution takes in the test. Run it before the batches are built and
-executed. The output goes to the terminal: to keep it, add `2>&1 | tee <file>`.
+After its batch, at the block `run-batch` prints:
 
-`--state` writes the listing the claims name each change by, `tmp/gold-silver-emptying/listing.tsv`, from harbor's and
-bao-base's state files. `--type` adds the four emptiers, which the test deploys and no state file names. Each anchor's
-reads before and after the batch, its changes and what claims each, are written to
-`tmp/gold-silver-emptying/checks/<ANCHOR>/`.
+```
+lib/bao-base/run verify-batch <the batch file> --network mainnet --local --block <n> -vv
+```
 
-- `EmptyMarketsForSecondGenesisAtHead.t.sol` — the checks in `test/harness/EmptyMarketsForSecondGenesisChecks.sol`, at
-  the chain's head, one test contract per anchor: each anchor's batch as the script builds it, executed as the
-  multisig, leaves every supply, count and record at zero, each beneficiary paid, the excess with the multisig, each
-  holding taken refunded, every pool empty by the v3 upgrade's test, every genesis as one before its first deposit,
-  and every contract paused. A third contract checks what GOLD's batch is built from: the build is refused without
-  the take while the wallet holds its leveraged token, and the refund is the collateral the GOLD::fxUSD genesis put
-  behind the holding.
-- `EmptyingClaims.sol` — every change each anchor's batch makes to its deployment, claimed with the value it ends
-  with (`test_claimsEveryChange`), checked by bao-base's `DeploymentCheckLib` around the batch's execution: each
-  genesis back on the pauser with the records of one before its first deposit, each pool's supply recorded empty and
-  its holders' records and reward stream records deleted, each minter's record zero, and the views that follow from
-  them. The check fails on any change no claim covers, any claim that covers nothing, any value other than the one
-  claimed, and any token that moved other than by its `Transfer` logs. The at-head contracts and the executed ones
-  derive from it, so both check the same claims.
+On mainnet, the same commands without `--local`, and `--block` the block of the Safe's execution. The output goes to
+the terminal: to keep it, add `2>&1 | tee <file>`.
 
-The same end-state checks read where the batch already ran - a local node after `run-batch`, or mainnet after the
-Safe batch is executed - by [gold-silver-emptying-executed/](../gold-silver-emptying-executed/README.md).
-
-harbor's permanent suite runs the same checks on every change, forked at a pinned block before the emptying
-(`test/upgrade/EmptyMarketsForSecondGenesis.t.sol`), and the burner's unit tests
-(`test/MintableBurnableERC20_v1_Burner.t.sol`).
+harbor's permanent suite runs the end-state checks, and what each batch pays by the balances it changes, on every
+change, forked at a pinned block before the emptying (`test/upgrade/EmptyMarketsForSecondGenesis.t.sol`), and the
+burner's unit tests (`test/MintableBurnableERC20_v1_Burner.t.sol`).
