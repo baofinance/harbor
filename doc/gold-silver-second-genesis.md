@@ -139,5 +139,11 @@ SILVER's configs pass the new loader. [script/verify/README.md](../script/verify
 each batch on a local node forked from mainnet, in mainnet order: its script, its batch executed by `run-batch`, and
 the checks of each where it ran.
 
+MCAP's and USD's deploy and batch are checked on the node they ran on by
+[script/verify/upgrade-to-v4/](../script/verify/upgrade-to-v4/README.md), compared with mainnet at
+`BEFORE_THE_UPGRADE`: the batch check runs the end-state tests above at the batch's block, and claims every change
+with the value it ends with. Both were rehearsed with their checks on a local fork of mainnet on 2026-11-27. GOLD's
+and SILVER's get theirs once their emptying has executed on mainnet, against a block registered after it.
+
 The same upgrade serves MCAP's two markets and USD's four, which never opened: their storage already reads as a
 fresh deploy's, and none of them goes live on anything earlier than 1.4.

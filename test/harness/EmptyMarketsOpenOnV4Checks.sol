@@ -19,28 +19,32 @@ import {EmptyAnchorsUpgradeSetUp} from "@harbor-test/harness/EmptyAnchorsUpgrade
 import {MarketHarvestCheck} from "@harbor-test/harness/MarketHarvestCheck.sol";
 
 /// @title EmptyMarketsOpenOnV4Checks
-/// @notice The ten markets not live, upgraded to release 1.4 (`EmptyAnchorsUpgradeSetUp`): each refuses retail before
-///         its genesis ends, opens through its genesis, then mints and redeems each of its tokens and harvests at its
-///         config's terms.
-/// @dev Run by `EmptyMarketsOpenOnV4Test`, and at the chain's head by the 1.4 campaign. Either needs archival access to
-///      mainnet at the capture's block.
+/// @notice An anchor's markets not live, upgraded to release 1.4 (`EmptyAnchorsUpgradeSetUp`): each refuses retail
+///         before its genesis ends, opens through its genesis, then mints and redeems each of its tokens and harvests at
+///         its config's terms.
+/// @dev Run by test/upgrade/EmptyMarketsOpenOnV4.t.sol, one contract per anchor, and on a node at the batch's block by
+///      the upgrade's batch check (script/verify/upgrade-to-v4/). Either needs archival access to mainnet at the
+///      capture's block.
 abstract contract EmptyMarketsOpenOnV4Checks is EmptyAnchorsUpgradeSetUp, MarketHarvestCheck {
     address internal keeper;
 
-    function setUp() public override {
+    function setUp() public virtual override {
         super.setUp();
         // The harvest check resolves each market's contracts by the deploy's own address functions, here.
         _setSaltPrefix("harbor_v1");
         keeper = makeAddr("keeper");
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // The checks, for each anchor
-    // ═══════════════════════════════════════════════════════════════════════
+    /// @dev Give the minter `amount` more wrapped collateral than its record needs, which is what yield is to its
+    ///      harvestable. A rate that had grown would do the same, and a fork's clock cannot grow it.
+    function _addYield(MarketAddresses memory a, uint256 amount) internal {
+        deal(a.wrappedCollateral, a.minter, IERC20(a.wrappedCollateral).balanceOf(a.minter) + amount);
+    }
 
-    /// @dev Each upgraded market refuses a retail mint of either token: empty, it reads a collateral ratio of one,
-    ///      under the minimum.
-    function _assertClosedToRetail(Config_MinterMarket[] memory markets) internal {
+    // Each upgraded market refuses a retail mint of either token: empty, it reads a collateral ratio of one, under the
+    // minimum.
+    function test_refusesRetailBeforeTheGenesis() public {
+        Config_MinterMarket[] memory markets = _upgraded();
         for (uint256 i = 0; i < markets.length; ++i) {
             MarketAddresses memory a = upgrade.marketAddresses(markets[i]);
             address stranger = makeAddr(string.concat("stranger ", vm.toString(i)));
@@ -61,9 +65,10 @@ abstract contract EmptyMarketsOpenOnV4Checks is EmptyAnchorsUpgradeSetUp, Market
         }
     }
 
-    /// @dev Each upgraded market opens through its genesis: the genesis ends, its depositor claims both tokens, and the
-    ///      anchor token counts what the market minted.
-    function _assertOpensThroughItsGenesis(Config_MinterMarket[] memory markets) internal {
+    // Each upgraded market opens through its genesis: the genesis ends, its depositor claims both tokens, and the
+    // anchor token counts what the market minted.
+    function test_opensThroughItsGenesis() public {
+        Config_MinterMarket[] memory markets = _upgraded();
         for (uint256 i = 0; i < markets.length; ++i) {
             MarketAddresses memory a = upgrade.marketAddresses(markets[i]);
             address genesis = upgrade.genesisAddress(markets[i]);
@@ -79,9 +84,10 @@ abstract contract EmptyMarketsOpenOnV4Checks is EmptyAnchorsUpgradeSetUp, Market
         }
     }
 
-    /// @dev Each opened market mints both tokens to a retail user, and redeems both: the leveraged token through the
-    ///      minter, the anchor through its token.
-    function _assertMintsAndRedeems(Config_MinterMarket[] memory markets) internal {
+    // Each opened market mints both tokens to a retail user, and redeems both: the leveraged token through the minter,
+    // the anchor through its token.
+    function test_mintsAndRedeems() public {
+        Config_MinterMarket[] memory markets = _upgraded();
         for (uint256 i = 0; i < markets.length; ++i) {
             _open(markets[i]);
         }
@@ -112,11 +118,12 @@ abstract contract EmptyMarketsOpenOnV4Checks is EmptyAnchorsUpgradeSetUp, Market
         }
     }
 
-    /// @dev Each opened market harvests by its config's terms in each of the three cases it can meet: no pool holding a
-    ///      deposit, so the treasury takes what the pools would; pools holding deposits, which receive what the
-    ///      config's bounty and cut leave; and a harvest large enough that the bounty stops at the config's ceiling,
-    ///      denominated in the market's own collateral.
-    function _assertHarvestsAtItsConfigsTerms(Config_MinterMarket[] memory markets) internal {
+    // Each opened market harvests by its config's terms in each of the three cases it can meet: no pool holding a
+    // deposit, so the treasury takes what the pools would; pools holding deposits, which receive what the config's
+    // bounty and cut leave; and a harvest large enough that the bounty stops at the config's ceiling, denominated in
+    // the market's own collateral.
+    function test_harvestsAtItsConfigsTerms() public {
+        Config_MinterMarket[] memory markets = _upgraded();
         for (uint256 i = 0; i < markets.length; ++i) {
             MarketAddresses memory a = upgrade.marketAddresses(markets[i]);
             IHarborConfig config = IHarborConfig(address(markets[i]));
@@ -165,95 +172,5 @@ abstract contract EmptyMarketsOpenOnV4Checks is EmptyAnchorsUpgradeSetUp, Market
             _addYield(a, 4 * yieldBelowTheCeiling);
             assertEq(_harvestAtItsConfigsTerms(markets[i], keeper), ceiling, "at the ceiling");
         }
-    }
-
-    /// @dev Give the minter `amount` more wrapped collateral than its record needs, which is what yield is to its
-    ///      harvestable. A rate that had grown would do the same, and a fork's clock cannot grow it.
-    function _addYield(MarketAddresses memory a, uint256 amount) internal {
-        deal(a.wrappedCollateral, a.minter, IERC20(a.wrappedCollateral).balanceOf(a.minter) + amount);
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // Tests
-    // ═══════════════════════════════════════════════════════════════════════
-
-    // GOLD's markets, emptied then upgraded, refuse retail before their genesis ends.
-    function test_gold_refusesRetailBeforeTheGenesis() public {
-        _assertClosedToRetail(_upgraded("GOLD"));
-    }
-
-    // GOLD's markets, emptied then upgraded, open through their genesis.
-    function test_gold_opensThroughItsGenesis() public {
-        _assertOpensThroughItsGenesis(_upgraded("GOLD"));
-    }
-
-    // GOLD's markets, opened, mint and redeem both tokens.
-    function test_gold_mintsAndRedeems() public {
-        _assertMintsAndRedeems(_upgraded("GOLD"));
-    }
-
-    // GOLD's markets, opened, harvest at their configs' terms.
-    function test_gold_harvestsAtItsConfigsTerms() public {
-        _assertHarvestsAtItsConfigsTerms(_upgraded("GOLD"));
-    }
-
-    // SILVER's markets, emptied then upgraded, refuse retail before their genesis ends.
-    function test_silver_refusesRetailBeforeTheGenesis() public {
-        _assertClosedToRetail(_upgraded("SILVER"));
-    }
-
-    // SILVER's markets, emptied then upgraded, open through their genesis.
-    function test_silver_opensThroughItsGenesis() public {
-        _assertOpensThroughItsGenesis(_upgraded("SILVER"));
-    }
-
-    // SILVER's markets, opened, mint and redeem both tokens.
-    function test_silver_mintsAndRedeems() public {
-        _assertMintsAndRedeems(_upgraded("SILVER"));
-    }
-
-    // SILVER's markets, opened, harvest at their configs' terms.
-    function test_silver_harvestsAtItsConfigsTerms() public {
-        _assertHarvestsAtItsConfigsTerms(_upgraded("SILVER"));
-    }
-
-    // MCAP's markets, upgraded, refuse retail before their genesis ends.
-    function test_mcap_refusesRetailBeforeTheGenesis() public {
-        _assertClosedToRetail(_upgraded("MCAP"));
-    }
-
-    // MCAP's markets, upgraded, open through their genesis.
-    function test_mcap_opensThroughItsGenesis() public {
-        _assertOpensThroughItsGenesis(_upgraded("MCAP"));
-    }
-
-    // MCAP's markets, opened, mint and redeem both tokens.
-    function test_mcap_mintsAndRedeems() public {
-        _assertMintsAndRedeems(_upgraded("MCAP"));
-    }
-
-    // MCAP's markets, opened, harvest at their configs' terms.
-    function test_mcap_harvestsAtItsConfigsTerms() public {
-        _assertHarvestsAtItsConfigsTerms(_upgraded("MCAP"));
-    }
-
-    // USD's markets, upgraded, refuse retail before their genesis ends.
-    function test_usd_refusesRetailBeforeTheGenesis() public {
-        _assertClosedToRetail(_upgraded("USD"));
-    }
-
-    // USD's markets, upgraded, open through their genesis.
-    function test_usd_opensThroughItsGenesis() public {
-        _assertOpensThroughItsGenesis(_upgraded("USD"));
-    }
-
-    // USD's markets, opened, mint and redeem both tokens.
-    function test_usd_mintsAndRedeems() public {
-        _assertMintsAndRedeems(_upgraded("USD"));
-    }
-
-    // USD's markets, opened, harvest at their configs' terms.
-    function test_usd_harvestsAtItsConfigsTerms() public {
-        _assertHarvestsAtItsConfigsTerms(_upgraded("USD"));
     }
 }

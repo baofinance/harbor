@@ -26,7 +26,8 @@ lib/bao-base/run verify-batch <batch file> --network mainnet [--local] --block <
   `tmp/verify/<check>/`, or the folder `--out` names.
 - Its output goes to the terminal. To keep it, add `2>&1 | tee <file>`.
 
-GOLD's and SILVER's emptying have them: [gold-silver-emptying/](gold-silver-emptying/README.md).
+GOLD's and SILVER's emptying have them: [gold-silver-emptying/](gold-silver-emptying/README.md). So do MCAP's and
+USD's 1.4 upgrade: [upgrade-to-v4/](upgrade-to-v4/README.md).
 
 ## A batch on a local node, step by step
 
@@ -123,11 +124,13 @@ Run steps 2 to 4 for each batch, on the same node, in the order the batches run 
 | GOLD's emptying | `EmptyMarkets_GOLD_mainnet` | `verify-script` | `verify-batch` |
 | GOLD's 1.4 upgrade | `UpgradeMarketsToV4_GOLD_mainnet` | none | none |
 | SILVER's 1.4 upgrade | `UpgradeMarketsToV4_SILVER_mainnet` | none | none |
-| MCAP's 1.4 upgrade | `UpgradeMarketsToV4_MCAP_mainnet` | none | none |
-| USD's 1.4 upgrade | `UpgradeMarketsToV4_USD_mainnet` | none | none |
+| MCAP's 1.4 upgrade | `UpgradeMarketsToV4_MCAP_mainnet` | `verify-script` | `verify-batch` |
+| USD's 1.4 upgrade | `UpgradeMarketsToV4_USD_mainnet` | `verify-script` | `verify-batch` |
 
 - The two emptyings touch different contracts, and run in either order.
-- The 1.4 upgrade's batches have no checks of their own: CI tests the upgrade in memory (`test/upgrade/`).
+- GOLD's and SILVER's 1.4 batches have no checks yet: each check compares the node with a block of mainnet before its
+  activity, and theirs is a block after their emptying has executed on mainnet, which is registered then. CI tests
+  their upgrade in memory (`test/upgrade/`).
 - A 1.4 upgrade's build refuses a market that holds anything. So GOLD's and SILVER's need their emptying on the node
   first.
 
@@ -174,6 +177,13 @@ The emptying of GOLD's and SILVER's paused markets for a second genesis, one Saf
 `script/EmptyMarkets_SILVER_mainnet.s.sol` and `script/EmptyMarkets_GOLD_mainnet.s.sol`: the checks of each script's
 deploy and of its batch, read on the node they ran on. What they check and how to run them:
 [gold-silver-emptying/README.md](gold-silver-emptying/README.md).
+
+### [upgrade-to-v4/](upgrade-to-v4/)
+
+The upgrade of MCAP's two markets and USD's four to release 1.4, one Safe batch per anchor, by
+`script/UpgradeMarketsToV4_MCAP_mainnet.s.sol` and `script/UpgradeMarketsToV4_USD_mainnet.s.sol`: the checks of each
+script's deploy and of its batch, read on the node they ran on. What they check and how to run them:
+[upgrade-to-v4/README.md](upgrade-to-v4/README.md).
 
 ## Retired campaigns
 

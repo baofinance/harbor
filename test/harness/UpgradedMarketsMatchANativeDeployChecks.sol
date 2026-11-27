@@ -12,14 +12,16 @@ import {EmptyAnchorsUpgradeSetUp} from "@harbor-test/harness/EmptyAnchorsUpgrade
 import {MarketSettings} from "@harbor-test/harness/MarketSettings.sol";
 
 /// @title UpgradedMarketsMatchANativeDeployChecks
-/// @notice Each of the ten markets not live, upgraded to release 1.4 (`EmptyAnchorsUpgradeSetUp`), holds the settings a
-///         native 1.4 deploy of the same markets holds: those of its anchor token, its minter with its reserve pool and
-///         tokens, both its pools, its manager and its genesis - config, owners, roles, the addresses each names, limits,
-///         windows, reward tokens and listings. A market that passes behaves as a native market would.
-/// @dev The production deploy deploys each anchor's markets beside the upgraded ones, under a salt of its own, wired to
+/// @notice Each of an anchor's markets not live, upgraded to release 1.4 (`EmptyAnchorsUpgradeSetUp`), holds the
+///         settings a native 1.4 deploy of the same markets holds: those of its anchor token, its minter with its
+///         reserve pool and tokens, both its pools, its manager and its genesis - config, owners, roles, the addresses
+///         each names, limits, windows, reward tokens and listings. A market that passes behaves as a native market
+///         would.
+/// @dev The production deploy deploys the anchor's markets beside the upgraded ones, under a salt of its own, wired to
 ///      the live oracles and owned and paid as production's. `MarketSettings` reads both alike, and each address the
 ///      native deploy placed is read as the upgraded market's at the same deploy key. Every difference is logged before
-///      the test fails. Run by `UpgradedMarketsMatchANativeDeployTest`, and at the chain's head by the 1.4 campaign.
+///      the test fails. Run by test/upgrade/UpgradedMarketsMatchANativeDeploy.t.sol, one contract per anchor, and on a
+///      node at the batch's block by the upgrade's batch check (script/verify/upgrade-to-v4/).
 abstract contract UpgradedMarketsMatchANativeDeployChecks is EmptyAnchorsUpgradeSetUp {
     /// @dev The salt prefix the native deploy runs under, beside the live one.
     string private constant NATIVE_SALT_PREFIX = "native_v4";
@@ -34,12 +36,12 @@ abstract contract UpgradedMarketsMatchANativeDeployChecks is EmptyAnchorsUpgrade
         address[] upgradedAddresses;
     }
 
-    /// @dev `peg`'s markets, upgraded, and a native deploy of the same, every setting compared.
-    function _assertMatchesANativeDeploy(string memory pegName) internal {
+    // The anchor's markets, upgraded, hold the settings a native 1.4 deploy of the same markets holds.
+    function test_holdsANativeDeploysSettings() public {
         Comparison memory c;
-        Config_MinterMarket[] memory markets = _upgraded(pegName);
+        Config_MinterMarket[] memory markets = _upgraded();
         {
-            (ConfigPeg peg, Config_MinterMarket[] memory marketsOfThePeg) = pegNamed(pegName);
+            (ConfigPeg peg, Config_MinterMarket[] memory marketsOfThePeg) = pegNamed(_peg());
             OracleSaltDeployRun native = new OracleSaltDeployRun(
                 upgrade.owner(),
                 upgrade.treasury(),
@@ -179,25 +181,5 @@ abstract contract UpgradedMarketsMatchANativeDeployChecks is EmptyAnchorsUpgrade
                 ++count;
             }
         }
-    }
-
-    // GOLD's markets, emptied then upgraded, hold a native 1.4 deploy's settings.
-    function test_gold_holdsANativeDeploysSettings() public {
-        _assertMatchesANativeDeploy("GOLD");
-    }
-
-    // SILVER's markets, emptied then upgraded, hold a native 1.4 deploy's settings.
-    function test_silver_holdsANativeDeploysSettings() public {
-        _assertMatchesANativeDeploy("SILVER");
-    }
-
-    // MCAP's markets, upgraded, hold a native 1.4 deploy's settings.
-    function test_mcap_holdsANativeDeploysSettings() public {
-        _assertMatchesANativeDeploy("MCAP");
-    }
-
-    // USD's markets, upgraded, hold a native 1.4 deploy's settings.
-    function test_usd_holdsANativeDeploysSettings() public {
-        _assertMatchesANativeDeploy("USD");
     }
 }

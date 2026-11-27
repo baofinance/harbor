@@ -4,6 +4,7 @@
 | script/EmptyMarket_v2/MintableBurnableERC20_v1_Burner.sol                       | ✓ 100% (15/15)     | ✓ 100% (12/12)     | ✓ 100% (1/1)     | ✓ 100% (4/4)     |
 | script/EmptyMarket_v2/Minter_v2_Emptier.sol                                     | ✓ 100% (23/23)     | ✓ 100% (24/24)     | ✓ 100% (1/1)     | ✓ 100% (5/5)     |
 | script/EmptyMarket_v2/StabilityPool_v2_Emptier.sol                              | ✓ 100% (35/35)     | ✓ 100% (40/40)     | ✓ 100% (4/4)     | ✓ 100% (5/5)     |
+| script/HarborForkBlocks.sol                                                     | ✓ 100% (9/9)       | ✓ 100% (10/10)     | -  N/A (0/0)     | ✓ 100% (1/1)     |
 | script/UpgradeMinter_v2_v3/FrozenPriceOracle.sol                                | X   0% (0/7)       | X   0% (0/5)       | -  N/A (0/0)     | X   0% (0/2)     |
 | script/UpgradeMinter_v2_v3/Minter_v3_Upgrader.sol                               | X   0% (0/14)      | X   0% (0/13)      | X   0% (0/1)     | X   0% (0/4)     |
 | script/UpgradeStabilityPool_v2_v3/StabilityPool_v3_Upgrader.sol                 | X  73% (30/41)     | X  75% (36/48)     | X   0% (0/3)     | ✓ 100% (6/6)     |
@@ -101,4 +102,4 @@
 | src/util/ERC20MetadataLib_v1.sol                                                | ✓ 100% (24/24)     | ✓ 100% (22/22)     | ✓ 100% (4/4)     | ✓ 100% (4/4)     |
 | src/util/FmtLib.sol                                                             | X  89% (17/19)     | X  92% (24/26)     | X  75% (3/4)     | ✓ 100% (1/1)     |
 | src/util/WordCodec.sol                                                          | ✓ 100% (15/15)     | ✓ 100% (14/14)     | -  N/A (0/0)     | ✓ 100% (4/4)     |
-| Total                                                                           | X  76% (5139/6758) | X  76% (5699/7489) | X  58% (567/982) | X  78% (718/918) |
+| Total                                                                           | X  76% (5148/6767) | X  76% (5709/7499) | X  58% (567/982) | X  78% (719/919) |

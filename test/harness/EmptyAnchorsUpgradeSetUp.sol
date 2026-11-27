@@ -45,10 +45,12 @@ contract EmptyAnchorUpgradeRun is UpgradeMarketToV4 {
 }
 
 /// @title EmptyAnchorsUpgradeSetUp
-/// @notice The ten markets not live - GOLD's and SILVER's, emptied first, and MCAP's and USD's, which never opened -
+/// @notice An anchor whose markets are not live - GOLD or SILVER, emptied first, or MCAP or USD, which never opened -
 ///         upgraded to release 1.4 by the upgrade's own builder, on a fork of mainnet, for the tests to check. GOLD's
 ///         emptying takes its wallet's leveraged token against a refund, as its batch does.
-/// @dev Forked at `BEFORE_THE_EMPTYING` by the tests in `test/upgrade/`.
+/// @dev Forked at `BEFORE_THE_EMPTYING` by the tests in `test/upgrade/`, one contract per anchor. The checks of the
+///      upgrade on a node (script/verify/upgrade-to-v4/) reach the state after its batch by selecting the block it ran
+///      in (`_upgraded`).
 abstract contract EmptyAnchorsUpgradeSetUp is BaoForkTest, HarborForkBlocks {
     /// @dev What a genesis depositor puts in, and what a retail user trades with, in dollars of wrapped collateral.
     uint256 internal constant DOLLARS_IN_GENESIS = 100_000;
@@ -70,9 +72,12 @@ abstract contract EmptyAnchorsUpgradeSetUp is BaoForkTest, HarborForkBlocks {
         createSelectFork("mainnet", BEFORE_THE_EMPTYING);
     }
 
-    /// @dev `peg`'s markets, each a config object made here.
-    function _markets(string memory peg) internal returns (Config_MinterMarket[] memory markets) {
-        bytes32 name = keccak256(bytes(peg));
+    /// @dev The anchor upgraded.
+    function _peg() internal pure virtual returns (string memory);
+
+    /// @dev The anchor's markets, each a config object made here.
+    function _markets() internal returns (Config_MinterMarket[] memory markets) {
+        bytes32 name = keccak256(bytes(_peg()));
         if (name == keccak256("GOLD")) {
             (markets, , ) = goldMarkets();
         } else if (name == keccak256("SILVER")) {
@@ -90,9 +95,10 @@ abstract contract EmptyAnchorsUpgradeSetUp is BaoForkTest, HarborForkBlocks {
         }
     }
 
-    /// @dev `peg`'s markets after their 1.4 upgrade: here, emptied first where they hold anything, then upgraded by the
-    ///      batches as the scripts build them, executed as the multisig executes them.
-    function _upgraded(string memory peg) internal virtual returns (Config_MinterMarket[] memory markets) {
+    /// @dev The anchor's markets after their 1.4 upgrade: here, emptied first where they hold anything, then upgraded by
+    ///      the batches as the scripts build them, executed as the multisig executes them.
+    function _upgraded() internal virtual returns (Config_MinterMarket[] memory markets) {
+        string memory peg = _peg();
         bytes32 name = keccak256(bytes(peg));
         if (name == keccak256("GOLD") || name == keccak256("SILVER")) {
             address[][] memory depositors;
@@ -101,7 +107,7 @@ abstract contract EmptyAnchorsUpgradeSetUp is BaoForkTest, HarborForkBlocks {
             emptying.build(emptying.read(peg, markets, depositors, taken));
             emptying.execute(peg);
         } else {
-            markets = _markets(peg);
+            markets = _markets();
         }
         upgrade.upgrade(upgrade.read(peg, markets));
     }
