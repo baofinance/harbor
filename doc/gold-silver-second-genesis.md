@@ -135,12 +135,9 @@ rehearsed on a local fork of mainnet on 2026-11-18, each batch executed as the m
 harbor's permanent suite runs it on every change, on a fork of mainnet at a block before the emptying
 (`test/upgrade/`): each market refuses retail before its genesis ends, opens through its genesis, mints and redeems
 both its tokens, harvests at its config's terms, and holds the settings a native 1.4 deploy holds. GOLD's and
-SILVER's configs pass the new loader. The campaign in
-[script/verify/empty-markets-to-v4/](../script/verify/empty-markets-to-v4/README.md) runs the same checks at the
-chain's head, before the batches are built, and
-[script/verify/empty-markets-to-v4-executed/](../script/verify/empty-markets-to-v4-executed/README.md) runs them where
-the batches ran. [script/verify/README.md](../script/verify/README.md) gives the steps that run each batch on a local
-node forked from mainnet, in mainnet order: its script, its batch executed by `run-batch`, and its check where it ran.
+SILVER's configs pass the new loader. [script/verify/README.md](../script/verify/README.md) gives the steps that run
+each batch on a local node forked from mainnet, in mainnet order: its script, its batch executed by `run-batch`, and
+the checks of each where it ran.
 
 The same upgrade serves MCAP's two markets and USD's four, which never opened: their storage already reads as a
 fresh deploy's, and none of them goes live on anything earlier than 1.4.

@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {Test} from "forge-std/Test.sol";
 import {console2 as console} from "forge-std/console2.sol";
 
+import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
+
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 
-/// @title StateFileAddressConsistency
+/// @title StateFileAddressConsistencyTest
 /// @notice Every address recorded in the mainnet deployment state file is the address its salt actually derives to.
 ///
 ///         Two independent sources name the same contracts and nothing else compares them:
@@ -22,14 +24,12 @@ import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 ///         `address` is what that salt derives to. Covers every proxy entry, not just the stability pools.
 ///
 ///         Read-only. Needs MAINNET_RPC_URL (the derivation is an on-chain call to the factory).
-contract StateFileAddressConsistency is Test, HarborDeployer {
+contract StateFileAddressConsistencyTest is BaoForkTest, HarborForkBlocks, HarborDeployer {
     string internal constant STATE_FILE = "deployments/mainnet/harbor_v1.state.json";
-    /// @dev Any block at which the factory exists serves; pinned to the migration pre-flight's block so both are served
-    ///      from the same fork cache.
-    uint256 internal constant FORK_BLOCK = 25272609;
 
     function setUp() public {
-        vm.createSelectFork("mainnet", FORK_BLOCK);
+        // any block at which the factory exists serves: the one every suite shares, for its fork cache
+        createSelectFork("mainnet", SHARED_FORK_BLOCK);
         _setSaltPrefix("harbor_v1");
     }
 

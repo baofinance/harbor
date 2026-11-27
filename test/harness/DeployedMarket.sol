@@ -35,7 +35,7 @@ import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.
 /// / `stabilityPoolManagerAddress(config)` getters the deploy itself uses, so a deployed address cannot drift
 /// from the deploy that produced it and there is no second source of truth to keep in step.
 /// `deployments/mainnet/*.state.json` is a RECORD to check against by hand;
-/// `script/verify/deployment-state/StateFileAddressConsistency.t.sol` already proves the salts and the file
+/// `test/deployment/StateFileAddressConsistency.t.sol` already proves the salts and the file
 /// agree, which is what makes the salts trustworthy as the driver.
 ///
 /// WHY MCAP::fxUSD. A measurement needs a market with CLEAN STATE, and this one was deployed and never used:
