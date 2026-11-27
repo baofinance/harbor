@@ -11,7 +11,7 @@ contract SetWstETHBalanceTest is BaoForkTest, HarborForkBlocks {
     uint256 constant AMOUNT = 1000 * 1e18;
 
     function testSetBalance() external {
-        createSelectFork("mainnet", AFTER_THE_DEPLOYMENTS);
+        createSelectFork("mainnet", SHARED_FORK_BLOCK);
         // Calculate storage slot for balance mapping
         // balanceOf[address] is at keccak256(abi.encode(address, slot))
         // For ERC20, balances are typically at slot 0

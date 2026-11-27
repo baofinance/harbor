@@ -39,7 +39,7 @@ contract TestReservePoolSetUp is BaoForkTest, HarborForkBlocks {
     MarketDeployRun internal deployRun;
 
     function setUpFork() internal virtual {
-        createSelectFork("mainnet", AFTER_THE_DEPLOYMENTS);
+        createSelectFork("mainnet", SHARED_FORK_BLOCK);
         owner = makeAddr("owner");
         bonusReceiver = makeAddr("bonusReceiver");
         treasury = makeAddr("treasury");

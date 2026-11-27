@@ -16,7 +16,7 @@ abstract contract HarborForkBlocks is BaoForkBlocks {
     ///         the pause took effect: the tests take the capture's block from its manifest, plus one.
     uint256 internal constant FROZEN_MARKETS_PAUSED = 26_248_724;
 
-    /// @notice After the USD markets' oracles were deployed, which `AFTER_THE_DEPLOYMENTS` predates: the highest block
+    /// @notice After the USD markets' oracles were deployed, which `SHARED_FORK_BLOCK` predates: the highest block
     ///         harbor registers, and so `LATEST`, until a later one is registered.
     uint256 internal constant USD_ORACLES_LIVE = 26_308_489;
 

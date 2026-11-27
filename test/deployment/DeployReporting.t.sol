@@ -18,7 +18,7 @@ abstract contract DeployReportingSetUp is BaoForkTest, HarborForkBlocks, Deploy_
     }
 
     function _deployETHfxUSD(string memory saltPrefix) internal {
-        forkMainnetWithBaoFactory(AFTER_THE_DEPLOYMENTS);
+        forkMainnetWithBaoFactory(SHARED_FORK_BLOCK);
 
         (ConfigPeg peg, Config_MinterMarket[] memory mktConfigs) = createETHMintersConfig();
         Config_MinterMarket[] memory toDeploy = new Config_MinterMarket[](1);

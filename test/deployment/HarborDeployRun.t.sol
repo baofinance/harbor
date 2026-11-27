@@ -171,7 +171,7 @@ contract HarborDeployRunTest is BaoTest, Deploy_ETH_Minter {
 ///      registers ITSELF as the factory operator, so it deploys on its own account rather than the test's.
 contract ComposedHarborDeployRunTest is BaoForkTest, HarborForkBlocks, Deploy_ETH_Minter {
     function test_aComposedRunDeploysOnItsOwnAccountAndHandsOver() public {
-        forkMainnetWithBaoFactory(AFTER_THE_DEPLOYMENTS);
+        forkMainnetWithBaoFactory(SHARED_FORK_BLOCK);
 
         address runOwner = makeAddr("composedRunOwner");
         HarborDeployRun run = new HarborDeployRun(
@@ -207,7 +207,7 @@ contract HarborDeployRunReportsTest is BaoForkTest, HarborForkBlocks, Deploy_ETH
     Config_MinterMarket private config;
 
     function setUp() public {
-        forkMainnetWithBaoFactory(AFTER_THE_DEPLOYMENTS);
+        forkMainnetWithBaoFactory(SHARED_FORK_BLOCK);
         deployRun = new HarborDeployRun(
             makeAddr("reportsRunOwner"),
             makeAddr("reportsRunTreasury"),
@@ -354,7 +354,7 @@ contract HarborDeployRunCutsTest is BaoForkTest, HarborForkBlocks, Deploy_ETH_Mi
     Config_MinterMarket private market;
 
     function setUp() public {
-        forkMainnetWithBaoFactory(AFTER_THE_DEPLOYMENTS);
+        forkMainnetWithBaoFactory(SHARED_FORK_BLOCK);
         Config_MinterMarket[] memory mktConfigs;
         (peg, mktConfigs) = createETHMintersConfig();
         ethMarkets = mktConfigs;

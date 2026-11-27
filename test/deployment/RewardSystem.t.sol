@@ -34,7 +34,7 @@ contract RewardSystemSetUp is BaoForkTest, HarborForkBlocks, Array {
     MockWrappedPriceOracle mockOracle;
 
     function setUp() public virtual {
-        createSelectFork("mainnet", AFTER_THE_DEPLOYMENTS);
+        createSelectFork("mainnet", SHARED_FORK_BLOCK);
         deployRun = new HarborDeployRun(
             HARBOR_MULTISIG,
             HARBOR_MULTISIG,

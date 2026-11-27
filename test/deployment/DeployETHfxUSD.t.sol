@@ -34,7 +34,7 @@ abstract contract DeployETHfxUSDSetUp is BaoForkTest, HarborForkBlocks {
     MockWrappedPriceOracle mockOracle;
 
     function setUp() public virtual {
-        createSelectFork("mainnet", AFTER_THE_DEPLOYMENTS);
+        createSelectFork("mainnet", SHARED_FORK_BLOCK);
         deployRun = new HarborDeployRun(
             HARBOR_MULTISIG,
             HARBOR_MULTISIG,

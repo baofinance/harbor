@@ -374,7 +374,7 @@ contract TestMinterSetUp is BaoForkTest, HarborForkBlocks, Array, ConfigFile {
     }
 
     function setUpFork() internal virtual {
-        createSelectFork("mainnet", AFTER_THE_DEPLOYMENTS);
+        createSelectFork("mainnet", SHARED_FORK_BLOCK);
 
         feeReceiver = treasury();
 

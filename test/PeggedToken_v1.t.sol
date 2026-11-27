@@ -47,7 +47,7 @@ abstract contract PeggedTokenSetUp is BaoForkTest, HarborForkBlocks {
     /// @dev Deploys `peg`'s pegged token with `markets` as its markets, then puts a mock market at each predicted
     ///      minter address, after the deploy, as production's minters arrive after the token.
     function _deploy(ConfigPeg peg, Config_MinterMarket[] memory markets) internal {
-        createSelectFork("mainnet", AFTER_THE_DEPLOYMENTS);
+        createSelectFork("mainnet", SHARED_FORK_BLOCK);
         run = new HarborDeployRun(
             HARBOR_MULTISIG,
             makeAddr("treasury"),

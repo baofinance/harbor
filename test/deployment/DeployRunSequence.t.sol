@@ -19,7 +19,7 @@ abstract contract DeployRunSetUp is BaoForkTest, HarborForkBlocks, Deploy_ETH_Mi
     Config_MinterMarket internal market;
 
     function _run(string memory saltPrefix) internal {
-        forkMainnetWithBaoFactory(AFTER_THE_DEPLOYMENTS);
+        forkMainnetWithBaoFactory(SHARED_FORK_BLOCK);
 
         (ConfigPeg peg, Config_MinterMarket[] memory mktConfigs) = createETHMintersConfig();
         market = mktConfigs[0];

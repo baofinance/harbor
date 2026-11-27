@@ -30,7 +30,7 @@ abstract contract PartialDeploySetUp is BaoForkTest, HarborForkBlocks, Deploy_ET
     ///      carry on: the struct holds dynamic arrays, which the legacy pipeline cannot copy into storage, so
     ///      it has to stay a memory value passed hand to hand.
     function _deployMinter(string memory saltPrefix) internal returns (DeploymentTypes.State memory state) {
-        forkMainnetWithBaoFactory(AFTER_THE_DEPLOYMENTS);
+        forkMainnetWithBaoFactory(SHARED_FORK_BLOCK);
 
         (ConfigPeg peg, Config_MinterMarket[] memory mktConfigs) = createETHMintersConfig();
         market = mktConfigs[0];

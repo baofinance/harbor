@@ -39,7 +39,7 @@ contract TestTokenDistributorSetUp is BaoForkTest, HarborForkBlocks, Array {
     address recipient3;
 
     function setUpFork() internal virtual {
-        createSelectFork("mainnet", AFTER_THE_DEPLOYMENTS);
+        createSelectFork("mainnet", SHARED_FORK_BLOCK);
 
         owner = makeAddr("owner");
         claimer = makeAddr("claimer");
