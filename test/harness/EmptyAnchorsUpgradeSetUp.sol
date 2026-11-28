@@ -48,7 +48,7 @@ contract EmptyAnchorUpgradeRun is UpgradeMarketToV4 {
 /// @notice An anchor whose markets are not live - GOLD or SILVER, emptied first, or MCAP or USD, which never opened -
 ///         upgraded to release 1.4 by the upgrade's own builder, on a fork of mainnet, for the tests to check. GOLD's
 ///         emptying takes its wallet's leveraged token against a refund, as its batch does.
-/// @dev Forked at `BEFORE_THE_EMPTYING` by the tests in `test/upgrade/`, one contract per anchor. The checks of the
+/// @dev Forked at `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS` by the tests in `test/upgrade/`, one contract per anchor. The checks of the
 ///      upgrade on a node (script/verify/upgrade-to-v4/) reach the state after its batch by selecting the block it ran
 ///      in (`_upgraded`).
 abstract contract EmptyAnchorsUpgradeSetUp is BaoForkTest, HarborForkBlocks {
@@ -69,7 +69,7 @@ abstract contract EmptyAnchorsUpgradeSetUp is BaoForkTest, HarborForkBlocks {
 
     /// @dev Select the fork of mainnet the markets are upgraded on.
     function _fork() internal virtual {
-        createSelectFork("mainnet", BEFORE_THE_EMPTYING);
+        createSelectFork("mainnet", GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS);
     }
 
     /// @dev The anchor upgraded.

@@ -8,7 +8,14 @@ import {DeploymentCheckLib} from "@bao-test/snap/DeploymentCheckLib.sol";
 import {DeploymentSnapLib} from "@bao-test/snap/DeploymentSnapLib.sol";
 import {NodeCheck} from "@bao-test/snap/NodeCheck.sol";
 
+import {IBurnableRole} from "@bao/interfaces/IBurnableRole.sol";
+import {IMintableRole} from "@bao/interfaces/IMintableRole.sol";
+
+import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMinter_v3} from "@harbor/interfaces/IMinter_v3.sol";
+import {IMultipleRewardDistributor} from "@harbor/interfaces/IMultipleRewardDistributor.sol";
+import {IReservePool} from "@harbor/interfaces/IReservePool.sol";
+import {IStabilityPool_v3} from "@harbor/interfaces/IStabilityPool_v3.sol";
 import {Config_v3} from "@harbor/minter/library/Config_v3.sol";
 import {ConfigIncentiveLib} from "@harbor/minter/library/ConfigIncentiveLib.sol";
 
@@ -44,11 +51,12 @@ abstract contract UpgradeToV4NodeChecks is EmptyAnchorsUpgradeSetUp, NodeCheck {
         createSelectFork("mainnet", _referenceBlock());
     }
 
-    /// @dev The check of the proxies under the anchor's key with `claims`, read at the multisig's and the treasury's
-    ///      addresses beside those the check finds, the multisig's transfers checked, its readings in a folder named
-    ///      after the anchor. The upgrade moves no token.
+    /// @dev The check of the proxies under the anchor's key with `claims` and the role updates `roleUpdates`, read at the
+    ///      multisig's and the treasury's addresses beside those the check finds, the multisig's transfers checked, its
+    ///      readings in a folder named after the anchor. The upgrade moves no token.
     function _pointCheck(
-        DeploymentCheckLib.Claim[] memory claims
+        DeploymentCheckLib.Claim[] memory claims,
+        DeploymentCheckLib.RoleUpdate[] memory roleUpdates
     ) internal returns (DeploymentCheckLib.PointCheck memory) {
         address[] memory accounts = new address[](1);
         accounts[0] = upgrade.owner();
@@ -62,6 +70,7 @@ abstract contract UpgradeToV4NodeChecks is EmptyAnchorsUpgradeSetUp, NodeCheck {
                 claims: claims,
                 accounts: accounts,
                 transfers: new DeploymentCheckLib.Transfer[](0),
+                roleUpdates: roleUpdates,
                 folder: string.concat(_checksFolder(), "/", _peg())
             });
     }
@@ -112,9 +121,13 @@ abstract contract UpgradeToV4DeployChecks is UpgradeToV4NodeChecks {
     }
 
     // Nothing of the anchor's contracts differs from the reference block: the deploy writes none of them. Each
-    // implementation the batch installs is the build's code of its type, and so is each library it links.
+    // implementation the batch installs is the build's code of its type, and so is each library it links, as the node
+    // holds them.
     function test_changesNothingOfTheAnchorsContracts() public {
-        checkTheDeploy(_pointCheck(new DeploymentCheckLib.Claim[](0)), _referenceBlock());
+        checkTheDeploy(
+            _pointCheck(new DeploymentCheckLib.Claim[](0), new DeploymentCheckLib.RoleUpdate[](0)),
+            _referenceBlock()
+        );
     }
 
     // The batch upgrades each of the anchor's contracts once, in the order the builder queues them, each to an
@@ -147,13 +160,14 @@ abstract contract UpgradeToV4DeployChecks is UpgradeToV4NodeChecks {
 /// @title UpgradeToV4BatchChecks
 /// @notice An anchor's 1.4 upgrade executed, read at the batch's block on the node: the end state CI checks - each
 ///         market refuses retail before its genesis ends, opens through it, mints, redeems and harvests at its config's
-///         terms, and holds a native 1.4 deploy's settings - and every change to the anchor's contracts claimed with the
-///         value it ends with.
+///         terms, and holds a native 1.4 deploy's settings - every change to the anchor's contracts claimed with the
+///         value it ends with, the code it installs the build's, and every role it grants one the deploy grants.
 /// @dev verify-batch runs `UpgradeMarketsToV4_<PEG>_mainnet_Batch` (README.md). The end-state checks reach the state
 ///      after the batch by selecting the block it ran in (`_upgraded`). The claims are built at the reference block:
 ///      each proxy's implementation from the batch's upgrades, and each setting from the market's config through the
 ///      functions the deploy writes it with. The batch writes each setting whatever the contract holds, and a write of
-///      the value it holds changes nothing: a setting is claimed where the reference holds another value.
+///      the value it holds changes nothing: a setting is claimed where the reference holds another value. The role
+///      updates are built at the batch's block, where each role is read from its contract.
 abstract contract UpgradeToV4BatchChecks is
     EmptyMarketsOpenOnV4Checks,
     UpgradedMarketsMatchANativeDeployChecks,
@@ -181,9 +195,65 @@ abstract contract UpgradeToV4BatchChecks is
     }
 
     // Every change the batch makes to the anchor's contracts is claimed with the value it ends with, and every claim
-    // claims a change. No token moves.
+    // claims a change. Each implementation it installs is the build's code, with each library it links, as the node
+    // holds them. Every role its execution grants on the anchor's contracts is one the deploy's write functions grant,
+    // and each of those is granted. No token moves.
     function test_claimsEveryChange() public {
-        checkTheBatch(_pointCheck(_claims()), _referenceBlock());
+        DeploymentCheckLib.Claim[] memory claims = _claims();
+        DeploymentCheckLib.RoleUpdate[] memory roleUpdates = _roleUpdates();
+        checkTheBatch(_pointCheck(claims, roleUpdates), _referenceBlock());
+    }
+
+    /// @dev The role updates the batch's execution logs, as the deploy's write functions grant them, each role read from
+    ///      its contract at the batch's block as the deploy reads it from the implementation. A `RolesUpdated` gives the
+    ///      roles the holder has after the grant: a holder with other roles besides fails, as a fresh deploy's holds only
+    ///      those. Selects the batch's block.
+    function _roleUpdates() internal returns (DeploymentCheckLib.RoleUpdate[] memory updates) {
+        selectTheBatchBlock();
+        // made on the fork selected, the configs exist on it
+        (, Config_MinterMarket[] memory markets) = pegNamed(_peg());
+        updates = new DeploymentCheckLib.RoleUpdate[](6 * markets.length);
+        for (uint256 i = 0; i < markets.length; ++i) {
+            MarketAddresses memory a = upgrade.marketAddresses(markets[i]);
+            address reservePool = upgrade.reservePoolAddress(markets[i]);
+            uint256 at = 6 * i;
+            // writeLeveragedTokenSettings: the minter mints and burns the leveraged token
+            updates[at] = DeploymentCheckLib.RoleUpdate(
+                a.leveraged,
+                a.minter,
+                IMintableRole(a.leveraged).MINTER_ROLE() | IBurnableRole(a.leveraged).BURNER_ROLE()
+            );
+            // writeReservePoolSettings: the minter draws on the reserve pool
+            updates[at + 1] = DeploymentCheckLib.RoleUpdate(
+                reservePool,
+                a.minter,
+                IReservePool(reservePool).REQUESTER_ROLE()
+            );
+            // writeMinterSettings: the manager harvests and mints fee-free; the genesis mints fee-free
+            updates[at + 2] = DeploymentCheckLib.RoleUpdate(
+                a.minter,
+                a.manager,
+                IMinter(a.minter).HARVESTER_ROLE() | IMinter(a.minter).ZERO_FEE_ROLE()
+            );
+            updates[at + 3] = DeploymentCheckLib.RoleUpdate(
+                a.minter,
+                upgrade.genesisAddress(markets[i]),
+                IMinter(a.minter).ZERO_FEE_ROLE()
+            );
+            // writeStabilityPoolSettings: the manager rebalances into each pool and deposits its rewards
+            updates[at + 4] = DeploymentCheckLib.RoleUpdate(
+                a.collateralPool,
+                a.manager,
+                IStabilityPool_v3(a.collateralPool).REBALANCER_ROLE() |
+                    IMultipleRewardDistributor(a.collateralPool).REWARD_DEPOSITOR_ROLE()
+            );
+            updates[at + 5] = DeploymentCheckLib.RoleUpdate(
+                a.leveragedPool,
+                a.manager,
+                IStabilityPool_v3(a.leveragedPool).REBALANCER_ROLE() |
+                    IMultipleRewardDistributor(a.leveragedPool).REWARD_DEPOSITOR_ROLE()
+            );
+        }
     }
 
     /// @dev The claims of the batch, the reference block selected: each contract on the implementation the batch

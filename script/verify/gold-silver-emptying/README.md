@@ -27,13 +27,13 @@ it takes.
 
 ## What the checks read
 
-Each check reads the node the deploy or the batch ran on, and compares it with mainnet at `BEFORE_THE_EMPTYING`. It
-deploys, builds and executes nothing. The anchor's contracts are paused from `FROZEN_MARKETS_PAUSED` on, so what they
+Each check reads the node the deploy or the batch ran on, and compares it with mainnet at `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`. It
+deploys, builds and executes nothing. The anchor's contracts are paused from `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE` on, so what they
 hold and record at that block is what they hold and record until the batch. Each check first reads the emptying as
 the script reads it, at the capture's block on mainnet, so `mainnet` needs archival access, for a local node too.
 
 `EmptyMarkets_<ANCHOR>_mainnet_Deploy`, at the node's head after the deploy:
-- nothing of the anchor's contracts differs from `BEFORE_THE_EMPTYING`, storage and account facts, and each
+- nothing of the anchor's contracts differs from `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`, storage and account facts, and each
   implementation the batch installs is the build's code of its type;
 - the batch installs the three emptiers, and the burner where it takes a holding, each owned by the multisig;
 - each minter, pool and manager is on the pauser, each genesis on its Genesis_v1, and the read the batch is built from
@@ -41,6 +41,8 @@ the script reads it, at the capture's block on mainnet, so `mainnet` needs archi
   contracts or the multisig, and each holder whose leveraged token is taken holds some.
 
 `EmptyMarkets_<ANCHOR>_mainnet_Batch`, at the block the batch ran in:
+- each implementation the batch installs is the build's code of its type, as the deploy check finds it, and the
+  batch grants and removes no role on the anchor's contracts (their `RolesUpdated` logs);
 - the end state of `test/harness/EmptyMarketsForSecondGenesisChecks.sol` (`AnchorEmptiedChecks`): every supply, count
   and record at zero, each holding taken gone from its holder, every pool empty by the v3 upgrade's test, every
   genesis as one before its first deposit, and every contract paused;
@@ -49,14 +51,15 @@ the script reads it, at the capture's block on mainnet, so `mainnet` needs archi
   records and reward stream records deleted, each minter's record zero, every balance and supply of the anchor's
   tokens zero, and the views that follow from them;
 - every transfer of the anchor's tokens, and into or out of its contracts and the multisig, in the batch's execution
-  expected, each amount read at `BEFORE_THE_EMPTYING`: all each contract held, to its receiver; each payment, what
+  expected, each amount read at `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`: all each contract held, to its receiver; each payment, what
   its minter's own Minter_v2 redeems at the capture's block; each refund, from the multisig's list.
 
 A view also reads the block's time and other contracts, such as an oracle: its change between the two blocks needs no
 claim. A claim on a view is checked as any other.
 
 The checks write each anchor's readings at both blocks, its changes and what claims each, to
-`tmp/verify/<check>/checks/<ANCHOR>/`, beside the listing and, for a batch, the transfers its execution logged.
+`tmp/verify/<check>/checks/<ANCHOR>/`, beside the listing and, for a batch, the transfers and role updates its
+execution logged.
 
 ## Running them
 

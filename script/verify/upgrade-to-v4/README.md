@@ -20,19 +20,21 @@ genesis has ended.
 
 ## What the checks read
 
-Each check reads the node the deploy or the batch ran on, and compares it with mainnet at `BEFORE_THE_UPGRADE`
+Each check reads the node the deploy or the batch ran on, and compares it with mainnet at `MCAP_USD_BEFORE_RELEASE_1_4`
 (`script/HarborForkBlocks.sol`), a block before the upgrade at which MCAP's and USD's contracts read as they do until
 the batch. It deploys, builds and executes nothing. Each check first makes the read the batch is built from, as the
 script makes it, at the capture's block on mainnet, so `mainnet` needs archival access, for a local node too.
 
 `UpgradeMarketsToV4_<PEG>_mainnet_Deploy`, at the node's head after the deploy:
-- nothing of the anchor's contracts differs from `BEFORE_THE_UPGRADE`, storage and account facts, and each
+- nothing of the anchor's contracts differs from `MCAP_USD_BEFORE_RELEASE_1_4`, storage and account facts, and each
   implementation the batch installs is the build's code of its type, with each library it links;
 - the batch upgrades each of the anchor's contracts once, in the order the builder queues them, to an implementation
   the listing names by the contract's 1.4 type;
 - the read the batch is built from passes there: each market holds nothing, and its genesis has not ended.
 
 `UpgradeMarketsToV4_<PEG>_mainnet_Batch`, at the block the batch ran in:
+- each implementation the batch installs is the build's code of its type, with each library it links, as the deploy
+  check finds it;
 - the end state CI checks on a fork (`test/harness/EmptyMarketsOpenOnV4Checks.sol`,
   `test/harness/UpgradedMarketsMatchANativeDeployChecks.sol`): each market refuses retail before its genesis ends,
   opens through its genesis, mints and redeems both its tokens, harvests at its config's terms, and holds the settings
@@ -41,22 +43,26 @@ script makes it, at the capture's block on mainnet, so `mainnet` needs archival 
   on the implementation the batch installs in it, of its 1.4 type, and off the pauser where it was on it; the anchor
   token listing each market, allowed to mint; and each setting the deploy's functions write, from the market's config,
   the minter's incentive config as its own loader stores it. The batch writes each setting whatever the contract holds,
-  and a write of the value already held changes nothing: a setting is claimed where `BEFORE_THE_UPGRADE` holds
+  and a write of the value already held changes nothing: a setting is claimed where `MCAP_USD_BEFORE_RELEASE_1_4` holds
   another value;
+- every role the batch's execution grants on the anchor's contracts is one the deploy's write functions grant, and
+  each of those is granted, by the `RolesUpdated` logs: per market, the leveraged token's MINTER | BURNER to the
+  minter, the reserve pool's REQUESTER to the minter, the minter's HARVESTER | ZERO_FEE to the manager and ZERO_FEE to
+  the genesis, and each pool's REBALANCER | REWARD_DEPOSITOR to the manager. A log gives the roles the holder has
+  after the grant, so a holder with other roles besides fails, as a fresh deploy's holds only those;
 - no transfer of the anchor's tokens, and none into or out of its contracts and the multisig, in the batch's
   execution.
 
 A view also reads the block's time and other contracts, such as an oracle: its change between the two blocks needs no
-claim. The roles each contract grants are read by its `rolesOf` view, and the end state's native-deploy comparison
-checks them.
+claim. A holder's roles are kept where no storage layout names them, so they are checked by their logs.
+
+Each code is asked of the node (`eth_getCode`). The deploy places each library the minter links at the address
+forge's deterministic deployer (`0x4e59…`, salt zero) gives it, and forge places the build's copy of each library at
+that same address in the check's own environment; a fork holds that copy there, whatever the node holds.
 
 The checks write each anchor's readings at both blocks, its changes and what claims each, to
-`tmp/verify/<check>/checks/<PEG>/`, beside the listing and, for a batch, the transfers its execution logged.
-
-The deploy places each library the minter links at the address forge's deterministic deployer (`0x4e59…`, salt zero)
-gives it. forge places the build's copy of each library at the same address in the check's own environment, and the
-check reads that copy, not the node's: it cannot see whether the node holds the library. The address itself commits
-to the library's code wherever the node does.
+`tmp/verify/<check>/checks/<PEG>/`, beside the listing and, for a batch, the transfers and role updates its
+execution logged.
 
 ## Running them
 

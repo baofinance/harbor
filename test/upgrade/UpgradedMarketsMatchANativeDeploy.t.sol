@@ -5,7 +5,7 @@ import {UpgradedMarketsMatchANativeDeployChecks} from "@harbor-test/harness/Upgr
 
 /// @title UpgradedMarketsMatchANativeDeployGoldTest
 /// @notice GOLD's markets, emptied then upgraded to release 1.4, compared with a native 1.4 deploy on a fork of mainnet
-///         at `BEFORE_THE_EMPTYING`.
+///         at `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`.
 contract UpgradedMarketsMatchANativeDeployGoldTest is UpgradedMarketsMatchANativeDeployChecks {
     function _peg() internal pure override returns (string memory) {
         return "GOLD";
@@ -14,7 +14,7 @@ contract UpgradedMarketsMatchANativeDeployGoldTest is UpgradedMarketsMatchANativ
 
 /// @title UpgradedMarketsMatchANativeDeploySilverTest
 /// @notice SILVER's markets, emptied then upgraded to release 1.4, compared with a native 1.4 deploy on a fork of
-///         mainnet at `BEFORE_THE_EMPTYING`.
+///         mainnet at `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`.
 contract UpgradedMarketsMatchANativeDeploySilverTest is UpgradedMarketsMatchANativeDeployChecks {
     function _peg() internal pure override returns (string memory) {
         return "SILVER";
@@ -23,7 +23,7 @@ contract UpgradedMarketsMatchANativeDeploySilverTest is UpgradedMarketsMatchANat
 
 /// @title UpgradedMarketsMatchANativeDeployMcapTest
 /// @notice MCAP's markets, upgraded to release 1.4, compared with a native 1.4 deploy on a fork of mainnet at
-///         `BEFORE_THE_EMPTYING`.
+///         `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`.
 contract UpgradedMarketsMatchANativeDeployMcapTest is UpgradedMarketsMatchANativeDeployChecks {
     function _peg() internal pure override returns (string memory) {
         return "MCAP";
@@ -32,7 +32,7 @@ contract UpgradedMarketsMatchANativeDeployMcapTest is UpgradedMarketsMatchANativ
 
 /// @title UpgradedMarketsMatchANativeDeployUsdTest
 /// @notice USD's markets, upgraded to release 1.4, compared with a native 1.4 deploy on a fork of mainnet at
-///         `BEFORE_THE_EMPTYING`.
+///         `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`.
 contract UpgradedMarketsMatchANativeDeployUsdTest is UpgradedMarketsMatchANativeDeployChecks {
     function _peg() internal pure override returns (string memory) {
         return "USD";

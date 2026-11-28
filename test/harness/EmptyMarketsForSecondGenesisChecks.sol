@@ -33,7 +33,7 @@ import {AnchorEmptyingRun} from "@harbor-test/harness/AnchorEmptyingRun.sol";
 /// @title EmptyMarketsForSecondGenesisChecks
 /// @notice What the checks of GOLD's and SILVER's emptying share: the run that reads and builds the batch as the
 ///         scripts do, the fork the checks start on, and the reads.
-/// @dev The checks start forked at `BEFORE_THE_EMPTYING`: in CI (test/upgrade/EmptyMarketsForSecondGenesis.t.sol),
+/// @dev The checks start forked at `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`: in CI (test/upgrade/EmptyMarketsForSecondGenesis.t.sol),
 ///      which builds and executes the batch there in memory, and in the batch's check on a node
 ///      (script/verify/gold-silver-emptying/), which compares the node with that block. The deploy's check starts at
 ///      the node's head. Each needs archival access to mainnet at the capture's block, which the emptying reads.
@@ -65,7 +65,7 @@ abstract contract EmptyMarketsForSecondGenesisChecks is BaoForkTest, HarborForkB
 
     /// @dev Select the fork the checks start on.
     function _fork() internal virtual {
-        createSelectFork("mainnet", BEFORE_THE_EMPTYING);
+        createSelectFork("mainnet", GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS);
     }
 
     /// @dev The anchor checked.

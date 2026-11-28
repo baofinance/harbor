@@ -26,8 +26,8 @@ import {
 /// @title AnchorEmptyingNodeChecks
 /// @notice What the checks of an anchor's emptying read on a node share: the anchor's contracts, and the addresses
 ///         their entries are read at.
-/// @dev Each check compares the node with `BEFORE_THE_EMPTYING`, read on mainnet. The anchor's contracts are paused from
-///      `FROZEN_MARKETS_PAUSED` on, so what they hold and record there is what they hold and record until the batch, on
+/// @dev Each check compares the node with `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`, read on mainnet. The anchor's contracts are paused from
+///      `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE` on, so what they hold and record there is what they hold and record until the batch, on
 ///      mainnet and on a node forked after it. The read the batch is built from is made again where a check starts
 ///      (`_read`), as the script made it.
 abstract contract AnchorEmptyingNodeChecks is EmptyMarketsForSecondGenesisChecks, NodeCheck {
@@ -48,6 +48,8 @@ abstract contract AnchorEmptyingNodeChecks is EmptyMarketsForSecondGenesisChecks
                 claims: claims,
                 accounts: accounts,
                 transfers: transfers,
+                // the emptiers grant and remove no role
+                roleUpdates: new DeploymentCheckLib.RoleUpdate[](0),
                 folder: string.concat(_checksFolder(), "/", _anchor())
             });
     }
@@ -98,13 +100,13 @@ abstract contract AnchorEmptyingDeployChecks is AnchorEmptyingNodeChecks {
         selectTheNodeHead();
     }
 
-    // Nothing of the anchor's contracts differs from `BEFORE_THE_EMPTYING`: the deploy writes none of them. Each
+    // Nothing of the anchor's contracts differs from `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`: the deploy writes none of them. Each
     // implementation the batch installs is the build's code of its type.
     function test_changesNothingOfTheAnchorsContracts() public {
         EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input = _read(_anchor());
         checkTheDeploy(
             _pointCheck(input, new DeploymentCheckLib.Claim[](0), new DeploymentCheckLib.Transfer[](0)),
-            BEFORE_THE_EMPTYING
+            GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS
         );
     }
 
@@ -162,7 +164,7 @@ abstract contract AnchorEmptyingDeployChecks is AnchorEmptyingNodeChecks {
 /// @notice An anchor's emptying executed, read at the batch's block on the node: the end state (`AnchorEmptiedChecks`),
 ///         every change to the anchor's contracts claimed with the value it ends with, and every transfer of them and of
 ///         the multisig expected.
-/// @dev verify-batch runs `EmptyMarkets_<ANCHOR>_mainnet_Batch` (README.md). Each check starts at `BEFORE_THE_EMPTYING`,
+/// @dev verify-batch runs `EmptyMarkets_<ANCHOR>_mainnet_Batch` (README.md). Each check starts at `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`,
 ///      where it reads the emptying and states what it expects, then selects the batch's block.
 ///      The claims are built from the read the batch is built from (each market's implementations, the genesis
 ///      depositors and the pool holders it lists) and from the code of the one-shot emptiers that make each change. A
@@ -206,11 +208,11 @@ abstract contract AnchorEmptyingBatchChecks is AnchorEmptiedChecks, AnchorEmptyi
 
     // Every change the batch makes to the anchor's contracts is claimed with the value it ends with, and every claim
     // claims a change. Every transfer of the anchor's tokens, and into or out of its contracts and the multisig, in the
-    // batch's execution is one the emptying makes, its amount read at `BEFORE_THE_EMPTYING`.
+    // batch's execution is one the emptying makes, its amount read at `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`.
     function test_claimsEveryChangeAndEveryTransfer() public {
         EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input = _read(_anchor());
         DeploymentCheckLib.PointCheck memory check = _pointCheck(input, _claims(input), _transfers(input));
-        checkTheBatch(check, BEFORE_THE_EMPTYING);
+        checkTheBatch(check, GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS);
     }
 
     /// @dev The claims of `input`'s batch, the state before it read on the active fork.

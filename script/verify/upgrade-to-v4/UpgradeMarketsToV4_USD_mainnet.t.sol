@@ -15,7 +15,7 @@ contract UpgradeMarketsToV4_USD_mainnet_Deploy is UpgradeToV4DeployChecks {
     }
 
     function _referenceBlock() internal pure override returns (uint256) {
-        return BEFORE_THE_UPGRADE;
+        return MCAP_USD_BEFORE_RELEASE_1_4;
     }
 }
 
@@ -27,6 +27,6 @@ contract UpgradeMarketsToV4_USD_mainnet_Batch is UpgradeToV4BatchChecks {
     }
 
     function _referenceBlock() internal pure override returns (uint256) {
-        return BEFORE_THE_UPGRADE;
+        return MCAP_USD_BEFORE_RELEASE_1_4;
     }
 }

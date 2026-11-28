@@ -17,7 +17,9 @@ lib/bao-base/run verify-batch <batch file> --network mainnet [--local] --block <
 
 - `verify-script` runs `<Script>_Deploy` at the node's head, with the newest batch file the script saved there.
 - `verify-batch` runs `<Script>_Batch` at block n. It first checks that block n holds the batch file's calls, and
-  writes the transfers their execution logged to `transfers.tsv`.
+  writes the transfers their execution logged to `transfers.tsv`, and its role updates to `role-updates.tsv`.
+- Each compares the code of every implementation the batch installs, and of each library it links, with the build's,
+  each code asked of the node.
 - forge runs tests only from its test directory: a filter outside it finds nothing and exits 0. Each command points
   forge's test directory at this folder, and fails unless a test ran.
 - Each builds into `out/_verify` and `cache/_verify`. forge starts its cache afresh when the test directory changes,
