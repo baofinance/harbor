@@ -41,7 +41,7 @@ abstract contract Minter is HarborDeployer {
         impl = address(new Minter_v4(addresses.wrappedCollateral, addresses.pegged, addresses.leveraged));
         _reportImplementation(impl);
 
-        _recordImplementation(stateData, key, "@harbor/minter/Minter_v4.sol", "Minter_v4", impl);
+        _recordImplementation(stateData, key, impl);
     }
 
     /// @notice Deploy a fully wired Minter: impl+proxy, recorded in state and registered for ownership
@@ -121,7 +121,7 @@ abstract contract Minter is HarborDeployer {
         impl = address(new ReservePool_v2());
         _reportImplementation(impl);
 
-        _recordImplementation(stateData, key, "@harbor/minter/ReservePool_v2.sol", "ReservePool_v2", impl);
+        _recordImplementation(stateData, key, impl);
     }
 
     /// @notice Deploy ReservePool impl+proxy, record both in state, register for ownership transfer.

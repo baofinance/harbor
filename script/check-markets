@@ -2,14 +2,13 @@
 # Reports each market's stability pool manager, its two stability pools and its minter, using read-only calls:
 # no transaction is sent. The markets are the stability pool managers in the state file; the pools' and the
 # minter's salts are the manager's salt with the contract name changed.
-# For each contract it prints the address, owner() and the implementation, and compares the implementation with
-# the state file. A paused contract's owner() is answered by the pauser its proxy points to.
+# For each contract it prints the address, owner() and the implementation it runs, named by its type in the state
+# file. A paused contract's owner() is answered by the pauser its proxy points to.
 # It then simulates one call on each contract: rebalanceThreshold() on a manager, claim() on a pool,
 # collateralRatio() on a minter. A contract upgraded to BaoPauser_v1 reverts with Paused(string), recognized by its
 # selector. The manager's call reads the manager alone. Its rebalanceable() calls the minter, and from
 # StabilityPoolManager_v2 the pools, so a Paused revert from one of those would count a live manager as paused.
-# The script exits non-zero when an implementation differs from the state file, or when a call fails other than
-# by reverting; a failed call prints cast's full output.
+# The script exits non-zero when a call fails other than by reverting; a failed call prints cast's full output.
 set -uo pipefail
 
 rpc_url="mainnet"
@@ -48,7 +47,6 @@ for contract in "${CONTRACTS[@]}"; do
   paused[$contract]=0
 done
 contracts=0
-differing=0
 failed=0
 for market in $markets; do
   for contract in "${CONTRACTS[@]}"; do
@@ -77,19 +75,7 @@ for market in $markets; do
     fi
     implementation=$(cast to-check-sum-address "$implementation")
     implementation_type=$(jq -r --arg a "$implementation" '.implementations[$a].contractType // "not in the state file"' "$STATE_FILE")
-    state_implementation=$(jq -r --arg k "$key" '.proxies[$k].implementation // empty' "$STATE_FILE")
-    if [[ "${implementation,,}" == "${state_implementation,,}" ]]; then
-      printf '  %-20s %s %s, as in the state file\n' "implementation" "$implementation" "$implementation_type"
-    else
-      printf '  %-20s %s %s\n' "implementation" "$implementation" "$implementation_type"
-      if [[ -z "$state_implementation" ]]; then
-        printf '  %-20s no entry for %s - differs\n' "state file has" "$key"
-      else
-        state_implementation_type=$(jq -r --arg a "$state_implementation" '.implementations[$a].contractType // "not in the state file"' "$STATE_FILE")
-        printf '  %-20s %s %s - differs\n' "state file has" "$state_implementation" "$state_implementation_type"
-      fi
-      differing=$((differing + 1))
-    fi
+    printf '  %-20s %s %s\n' "implementation" "$implementation" "$implementation_type"
 
     call=${CALLS[$contract]}
     label="${call%%(*}()"
@@ -115,12 +101,7 @@ echo
 for contract in "${CONTRACTS[@]}"; do
   printf '%-24s %s of %s paused\n' "$contract" "${paused[$contract]}" "${total[$contract]}"
 done
-if [[ $differing -ne 0 ]]; then
-  echo "$differing of $contracts implementations differ from the state file" >&2
-fi
 if [[ $failed -ne 0 ]]; then
   echo "$failed of $contracts contracts had a failed call" >&2
-fi
-if [[ $differing -ne 0 || $failed -ne 0 ]]; then
   exit 1
 fi

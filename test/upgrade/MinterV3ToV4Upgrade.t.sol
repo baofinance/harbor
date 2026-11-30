@@ -40,7 +40,7 @@ contract MinterV3MarketDeployRun is MarketDeployRun {
         MarketAddresses memory addresses
     ) internal override returns (address impl) {
         impl = address(new Minter_v3(addresses.wrappedCollateral, addresses.pegged, addresses.leveraged));
-        _recordImplementation(stateData, key, "@harbor/minter/Minter_v3.sol", "Minter_v3", impl);
+        _recordImplementation(stateData, key, impl);
     }
 }
 

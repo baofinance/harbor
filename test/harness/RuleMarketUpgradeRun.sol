@@ -28,13 +28,7 @@ contract RuleMarketUpgradeRun is MarketUpgradeRun {
         MarketAddresses memory addresses
     ) internal override returns (address impl) {
         impl = _rule.buildMinter(addresses);
-        _recordImplementation(
-            stateData,
-            key,
-            "@harbor-test/harness/MarketRule.sol",
-            string.concat("minter of rule ", _rule.label()),
-            impl
-        );
+        _recordImplementation(stateData, key, impl);
     }
 
     function deployStabilityPoolManagerImplementation(
@@ -43,12 +37,6 @@ contract RuleMarketUpgradeRun is MarketUpgradeRun {
         MarketAddresses memory addresses
     ) internal override returns (address impl) {
         impl = _rule.buildManager(addresses);
-        _recordImplementation(
-            stateData,
-            key,
-            "@harbor-test/harness/MarketRule.sol",
-            string.concat("manager of rule ", _rule.label()),
-            impl
-        );
+        _recordImplementation(stateData, key, impl);
     }
 }

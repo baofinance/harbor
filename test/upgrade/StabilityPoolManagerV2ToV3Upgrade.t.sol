@@ -41,7 +41,7 @@ contract MinterV3ManagerV2MarketDeployRun is MockStabilityPoolMarketDeployRun {
         MarketAddresses memory addresses
     ) internal override returns (address impl) {
         impl = address(new Minter_v3(addresses.wrappedCollateral, addresses.pegged, addresses.leveraged));
-        _recordImplementation(stateData, key, "@harbor/minter/Minter_v3.sol", "Minter_v3", impl);
+        _recordImplementation(stateData, key, impl);
     }
 
     function deployStabilityPoolManagerImplementation(
@@ -59,13 +59,7 @@ contract MinterV3ManagerV2MarketDeployRun is MockStabilityPoolMarketDeployRun {
                 addresses.leveragedPool
             )
         );
-        _recordImplementation(
-            stateData,
-            key,
-            "@harbor/minter/StabilityPoolManager_v2.sol",
-            "StabilityPoolManager_v2",
-            impl
-        );
+        _recordImplementation(stateData, key, impl);
     }
 }
 

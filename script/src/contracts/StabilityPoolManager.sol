@@ -36,13 +36,7 @@ abstract contract StabilityPoolManager is HarborDeployer {
         );
         _reportImplementation(impl);
 
-        _recordImplementation(
-            stateData,
-            key,
-            "@harbor/minter/StabilityPoolManager_v3.sol",
-            "StabilityPoolManager_v3",
-            impl
-        );
+        _recordImplementation(stateData, key, impl);
     }
 
     /// @notice Deploy a fully configured StabilityPoolManager: impl+proxy, recorded in state, with its

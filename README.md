@@ -122,13 +122,6 @@ $ lib/bao-base/run run-script Deploy_StabilityPool_v2_mainnet --network mainnet 
 $ lib/bao-base/run run-batch <each batch file the run names> --network mainnet --local
 ```
 
-`script/check-blockchain` validates deployed contracts against the state file (salt prediction, deployed code, UUPS proxy, owner, implementation, stub):
-
-```sh
-$ script/check-blockchain --network mainnet --salt harbor_v1
-$ script/check-blockchain --network mainnet --salt harbor_v1 --since 2 days --check implementation,owner
-```
-
 `script/check-etherscan` generates an Etherscan verification report for all proxies and implementations:
 
 ```sh

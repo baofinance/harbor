@@ -64,6 +64,14 @@ get_proxy_info() {
   jq -r --arg key "$key" --arg field "$field" '.proxies[$key][$field] // "-"' "$state_file"
 }
 
+# The implementation a proxy runs: the last of the implementations its entry lists, or a schema-1 entry's one
+get_proxy_implementation() {
+  local state_file=$1
+  local key=$2
+  jq -r --arg key "$key" \
+    '.proxies[$key] | (.implementations[-1].address // .implementation // "-")' "$state_file"
+}
+
 check_project_root() {
   if [[ ! -f "foundry.toml" ]] || [[ ! -d "src" ]]; then
     echo "❌ Must be run from the project root (missing foundry.toml or src/)" >&2
@@ -298,7 +306,7 @@ impl_addrs=$(get_implementation_addresses "$STATE_FILE")
 # Build set of implementations currently used by proxies
 declare -A used_impls
 for key in $proxy_keys; do
-  impl=$(get_proxy_info "$STATE_FILE" "$key" implementation)
+  impl=$(get_proxy_implementation "$STATE_FILE" "$key")
   if [[ -n "$impl" && "$impl" != "-" ]]; then
     used_impls["${impl,,}"]=1
   fi
@@ -369,7 +377,7 @@ updated=$(date -u '+%Y-%m-%d %H:%M:%S UTC')
 
   for key in $proxy_keys; do
     proxy_addr=$(get_proxy_info "$STATE_FILE" "$key" address)
-    expected_impl=$(get_proxy_info "$STATE_FILE" "$key" implementation)
+    expected_impl=$(get_proxy_implementation "$STATE_FILE" "$key")
 
     if [[ -n "$expected_impl" && "$expected_impl" != "-" ]]; then
       pair="${proxy_addr,,}|${expected_impl,,}"

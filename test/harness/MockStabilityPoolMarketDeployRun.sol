@@ -54,6 +54,6 @@ contract MockStabilityPoolMarketDeployRun is MarketDeployRun {
             )
         );
 
-        _recordImplementation(stateData, key, "@harbor-test/mocks/MockStabilityPool.sol", "MockStabilityPool", impl);
+        _recordImplementation(stateData, key, impl);
     }
 }

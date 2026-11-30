@@ -62,7 +62,7 @@ abstract contract StabilityPool is HarborDeployer {
         _reportImplementation(impl);
         _reportToken(tokenName, tokenSymbol);
 
-        _recordImplementation(stateData, key, "@harbor/minter/StabilityPool_v3.sol", "StabilityPool_v3", impl);
+        _recordImplementation(stateData, key, impl);
     }
 
     /// @notice Deploy one of a market's two stability pools: impl+proxy, its reward tokens, its roles.

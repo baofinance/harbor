@@ -25,7 +25,7 @@ abstract contract PeggedToken is HarborDeployer {
         impl = address(new PeggedToken_v1());
         _reportImplementation(impl);
 
-        _recordImplementation(stateData, key, "@harbor/minter/PeggedToken_v1.sol", "PeggedToken_v1", impl);
+        _recordImplementation(stateData, key, impl);
     }
 
     /// @notice Deploy a pegged token and add every market using this peg to its list, by its predicted minter address.

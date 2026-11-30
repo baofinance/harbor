@@ -32,7 +32,7 @@ abstract contract Genesis is HarborDeployer {
         );
         _reportImplementation(impl);
 
-        _recordImplementation(stateData, key, "@harbor/minter/Genesis_v2.sol", "Genesis_v2", impl);
+        _recordImplementation(stateData, key, impl);
     }
 
     /// @notice Deploy Genesis impl+proxy, record both in state, register for ownership transfer.

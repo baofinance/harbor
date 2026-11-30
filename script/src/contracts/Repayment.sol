@@ -31,7 +31,7 @@ abstract contract Repayment is HarborDeployer {
         impl = address(new Repayment_v1(token));
         _reportImplementation(impl);
 
-        _recordImplementation(stateData, key, "@harbor/minter/Repayment_v1.sol", "Repayment_v1", impl);
+        _recordImplementation(stateData, key, impl);
     }
 
     /// @notice Deploy a Repayment_v1 proxy under `key`, recorded in state, with its debts recorded and owned by the

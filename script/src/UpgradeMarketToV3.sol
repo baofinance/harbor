@@ -271,13 +271,7 @@ abstract contract UpgradeMarketToV3 is Minter, StabilityPool, StabilityPoolManag
         for (uint256 i = 0; i < inputs.length; ++i) {
             if (!inputs[i].collateralPool.isEmpty || !inputs[i].leveragedPool.isEmpty) {
                 upgrader = address(new StabilityPool_v3_Upgrader(owner()));
-                _recordImplementation(
-                    state,
-                    "*",
-                    "@harbor-script/UpgradeStabilityPool_v2_v3/StabilityPool_v3_Upgrader.sol",
-                    "StabilityPool_v3_Upgrader",
-                    upgrader
-                );
+                _recordImplementation(state, "*", upgrader);
                 break;
             }
         }
@@ -285,13 +279,7 @@ abstract contract UpgradeMarketToV3 is Minter, StabilityPool, StabilityPoolManag
         for (uint256 i = 0; i < inputs.length; ++i) {
             if (_recordsBackingItHoldsNoneOf(inputs[i])) {
                 minterUpgrader = address(new Minter_v3_Upgrader(owner()));
-                _recordImplementation(
-                    state,
-                    "*",
-                    "@harbor-script/UpgradeMinter_v2_v3/Minter_v3_Upgrader.sol",
-                    "Minter_v3_Upgrader",
-                    minterUpgrader
-                );
+                _recordImplementation(state, "*", minterUpgrader);
                 break;
             }
         }
@@ -352,13 +340,7 @@ abstract contract UpgradeMarketToV3 is Minter, StabilityPool, StabilityPoolManag
                 address frozen = address(
                     new FrozenPriceOracle(answer.minPrice, answer.maxPrice, answer.minRate, answer.maxRate)
                 );
-                _recordImplementation(
-                    state,
-                    "*",
-                    "@harbor-script/UpgradeMinter_v2_v3/FrozenPriceOracle.sol",
-                    "FrozenPriceOracle",
-                    frozen
-                );
+                _recordImplementation(state, "*", frozen);
                 queue(
                     minterKey(config),
                     abi.encodeCall(IMinter.updatePriceOracle, (frozen)),

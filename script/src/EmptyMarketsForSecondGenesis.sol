@@ -557,29 +557,11 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
 
         address pauser = pauserNamed(network, "BaoPauser_v1");
         address minterEmptier = address(new Minter_v2_Emptier(owner()));
-        _recordImplementation(
-            state,
-            "*",
-            "@harbor-script/EmptyMarket_v2/Minter_v2_Emptier.sol",
-            "Minter_v2_Emptier",
-            minterEmptier
-        );
+        _recordImplementation(state, "*", minterEmptier);
         address poolEmptier = address(new StabilityPool_v2_Emptier(owner()));
-        _recordImplementation(
-            state,
-            "*",
-            "@harbor-script/EmptyMarket_v2/StabilityPool_v2_Emptier.sol",
-            "StabilityPool_v2_Emptier",
-            poolEmptier
-        );
+        _recordImplementation(state, "*", poolEmptier);
         address genesisEmptier = address(new Genesis_v1_Emptier(owner()));
-        _recordImplementation(
-            state,
-            "*",
-            "@harbor-script/EmptyMarket_v2/Genesis_v1_Emptier.sol",
-            "Genesis_v1_Emptier",
-            genesisEmptier
-        );
+        _recordImplementation(state, "*", genesisEmptier);
 
         address redeemingMinter = minterAddress(input.markets[0].market);
         address pegged = marketAddresses(input.markets[0].market).pegged;
@@ -669,13 +651,7 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
             MarketEmptyingInput memory market = input.markets[i];
             if (market.takenSails.length != 0 && burner == address(0)) {
                 burner = address(new MintableBurnableERC20_v1_Burner(owner()));
-                _recordImplementation(
-                    state,
-                    "*",
-                    "@harbor-script/EmptyMarket_v2/MintableBurnableERC20_v1_Burner.sol",
-                    "MintableBurnableERC20_v1_Burner",
-                    burner
-                );
+                _recordImplementation(state, "*", burner);
             }
             MarketAddresses memory addresses = marketAddresses(market.market);
             for (uint256 t = 0; t < market.takenSails.length; ++t) {

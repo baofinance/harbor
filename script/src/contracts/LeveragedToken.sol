@@ -21,7 +21,7 @@ abstract contract LeveragedToken is HarborDeployer {
         impl = address(new MintableBurnableERC20_v2());
         _reportImplementation(impl);
 
-        _recordImplementation(stateData, key, "@bao/MintableBurnableERC20_v2.sol", "MintableBurnableERC20_v2", impl);
+        _recordImplementation(stateData, key, impl);
     }
 
     /// @notice Deploy a leveraged token and grant minter roles.
