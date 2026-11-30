@@ -59,6 +59,9 @@ lib/bao-base/run anvil --network mainnet --block latest --state copy
 - It listens on port 8545. foundry.toml's `local` alias reads `LOCAL_URL`, which must name it: `http://localhost:8545`.
 - A wallet or a UI can connect to it there, chain id 1, at any step.
 - Ctrl-C stops it, and what it held is gone. The next node starts again at step 1.
+- A second node beside it, for a trial: `anvil --fork-url mainnet --auto-impersonate --port <p>`, with
+  `LOCAL_URL=http://127.0.0.1:<p>`. A fork of a local node does not overwrite forge's cached mainnet state:
+  each cache entry records the host it came from.
 
 ### 2. Deploy and save the batch
 
