@@ -1,0 +1,326 @@
+{
+  "schemaVersion": 2,
+  "version": "v1",
+  "saltPrefix": "test-BTC+ETH+EUR+GOLD+MCAP",
+  "network": "mainnet",
+  "chainId": 1,
+  "baoFactory": "0xD696E56b3A054734d4C6DCBD32E11a278b0EC458",
+  "lastUpdated": "2026-11-30T17:48:54Z",
+  "implementations": {
+    "0x2683bd9C5A1CDdf484dB19E03B95e1A0fC6226d9": {
+      "label": "MintableBurnableERC20_v1(MCAP::pegged)",
+      "proxy": "MCAP::pegged",
+      "contractSource": "lib/bao-base/src/MintableBurnableERC20_v1.sol",
+      "contractType": "MintableBurnableERC20_v1",
+      "libraries": [],
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "0x23F09160007eEe541C28c6b43e859fF4f338Cc72": {
+      "label": "Genesis_v1(MCAP::fxUSD::genesis)",
+      "proxy": "MCAP::fxUSD::genesis",
+      "contractSource": "src/minter/Genesis_v1.sol",
+      "contractType": "Genesis_v1",
+      "libraries": [],
+      "deploymentTime": "2026-01-10T12:18:47Z"
+    },
+    "0x12A30Ef6F5d80be6552743A0c7C40136c3adC701": {
+      "label": "MintableBurnableERC20_v1(MCAP::fxUSD::leveraged)",
+      "proxy": "MCAP::fxUSD::leveraged",
+      "contractSource": "lib/bao-base/src/MintableBurnableERC20_v1.sol",
+      "contractType": "MintableBurnableERC20_v1",
+      "libraries": [],
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "0xfAB941ce1DAec41d153dEF9FE3a43dB08fDbF96D": {
+      "label": "Minter_v1(MCAP::fxUSD::minter)",
+      "proxy": "MCAP::fxUSD::minter",
+      "contractSource": "src/minter/Minter_v1.sol",
+      "contractType": "Minter_v1",
+      "libraries": [
+        "0xC09238CcE03e5B90ed08360BCbbeC023b456bfDB"
+      ],
+      "deploymentTime": "2026-01-10T12:15:47Z"
+    },
+    "0xA1Ed94619DE543d0f9537C1Bb677436004F11797": {
+      "label": "ReservePool_v1(MCAP::fxUSD::reservePool)",
+      "proxy": "MCAP::fxUSD::reservePool",
+      "contractSource": "src/minter/ReservePool_v1.sol",
+      "contractType": "ReservePool_v1",
+      "libraries": [],
+      "deploymentTime": "2026-01-10T12:14:11Z"
+    },
+    "0x59A281316b325B6F12Daff9140baBd317773E907": {
+      "label": "StabilityPool_v1(MCAP::fxUSD::stabilityPoolCollateral)",
+      "proxy": "MCAP::fxUSD::stabilityPoolCollateral",
+      "contractSource": "src/minter/StabilityPool_v1.sol",
+      "contractType": "StabilityPool_v1",
+      "libraries": [],
+      "deploymentTime": "2026-01-10T12:16:35Z"
+    },
+    "0xA018Da9511c290368b2179F1151d473ba6BD3940": {
+      "label": "StabilityPool_v1(MCAP::fxUSD::stabilityPoolLeveraged)",
+      "proxy": "MCAP::fxUSD::stabilityPoolLeveraged",
+      "contractSource": "src/minter/StabilityPool_v1.sol",
+      "contractType": "StabilityPool_v1",
+      "libraries": [],
+      "deploymentTime": "2026-01-10T12:17:11Z"
+    },
+    "0xc1230D28fa756114E17c8d742a33151B4b47F266": {
+      "label": "StabilityPoolManager_v1(MCAP::fxUSD::stabilityPoolManager)",
+      "proxy": "MCAP::fxUSD::stabilityPoolManager",
+      "contractSource": "src/minter/StabilityPoolManager_v1.sol",
+      "contractType": "StabilityPoolManager_v1",
+      "libraries": [],
+      "deploymentTime": "2026-01-10T12:18:11Z"
+    },
+    "0x2A30fD66f498564E7a320af3596E45c0c90bB038": {
+      "label": "Genesis_v1(MCAP::stETH::genesis)",
+      "proxy": "MCAP::stETH::genesis",
+      "contractSource": "src/minter/Genesis_v1.sol",
+      "contractType": "Genesis_v1",
+      "libraries": [],
+      "deploymentTime": "2026-01-10T12:28:23Z"
+    },
+    "0xEe0bbb18Fa4f8EdF44F5Ea23383a6Aa4A4c72ecD": {
+      "label": "MintableBurnableERC20_v1(MCAP::stETH::leveraged)",
+      "proxy": "MCAP::stETH::leveraged",
+      "contractSource": "lib/bao-base/src/MintableBurnableERC20_v1.sol",
+      "contractType": "MintableBurnableERC20_v1",
+      "libraries": [],
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "0x21B4dE07f1Bf6E5897B8DD65D16ed1Ed84E3DdC3": {
+      "label": "Minter_v1(MCAP::stETH::minter)",
+      "proxy": "MCAP::stETH::minter",
+      "contractSource": "src/minter/Minter_v1.sol",
+      "contractType": "Minter_v1",
+      "libraries": [
+        "0xC09238CcE03e5B90ed08360BCbbeC023b456bfDB"
+      ],
+      "deploymentTime": "2026-01-10T12:25:47Z"
+    },
+    "0x74c1AA77DFfcb4A8651dDa6E35D747ff1b89322C": {
+      "label": "ReservePool_v1(MCAP::stETH::reservePool)",
+      "proxy": "MCAP::stETH::reservePool",
+      "contractSource": "src/minter/ReservePool_v1.sol",
+      "contractType": "ReservePool_v1",
+      "libraries": [],
+      "deploymentTime": "2026-01-10T12:25:11Z"
+    },
+    "0xD7c6c1b9C50697716f9E2Af4e0f3c05B9dcFd5cb": {
+      "label": "StabilityPool_v1(MCAP::stETH::stabilityPoolCollateral)",
+      "proxy": "MCAP::stETH::stabilityPoolCollateral",
+      "contractSource": "src/minter/StabilityPool_v1.sol",
+      "contractType": "StabilityPool_v1",
+      "libraries": [],
+      "deploymentTime": "2026-01-10T12:26:23Z"
+    },
+    "0x1857cC6c23b492308eFa0e2c8feFeBfDE37C2F97": {
+      "label": "StabilityPool_v1(MCAP::stETH::stabilityPoolLeveraged)",
+      "proxy": "MCAP::stETH::stabilityPoolLeveraged",
+      "contractSource": "src/minter/StabilityPool_v1.sol",
+      "contractType": "StabilityPool_v1",
+      "libraries": [],
+      "deploymentTime": "2026-01-10T12:26:59Z"
+    },
+    "0x58AD597672182B0fe3cbC4c4F5D7212E39Ef01d4": {
+      "label": "StabilityPoolManager_v1(MCAP::stETH::stabilityPoolManager)",
+      "proxy": "MCAP::stETH::stabilityPoolManager",
+      "contractSource": "src/minter/StabilityPoolManager_v1.sol",
+      "contractType": "StabilityPoolManager_v1",
+      "libraries": [],
+      "deploymentTime": "2026-01-10T12:27:47Z"
+    }
+  },
+  "libraries": {
+    "0xC09238CcE03e5B90ed08360BCbbeC023b456bfDB": {
+      "label": "Config_v1(2025-12)",
+      "contractSource": "src/minter/library/Config_v1.sol",
+      "contractType": "Config_v1",
+      "libraries": [],
+      "deploymentTime": "2025-12-16T13:04:59Z"
+    }
+  },
+  "proxies": {
+    "MCAP::pegged": {
+      "address": "0x484A73a23e880fCc38d6507A7B532C121E1eAB77",
+      "implementationHistory": [
+        {
+          "label": "MintableBurnableERC20_v1(MCAP::pegged)",
+          "address": "0x2683bd9C5A1CDdf484dB19E03B95e1A0fC6226d9",
+          "since": "2026-01-10T12:10:59Z"
+        }
+      ],
+      "salt": "test-BTC+ETH+EUR+GOLD+MCAP::MCAP::pegged",
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "MCAP::fxUSD::genesis": {
+      "address": "0xd0B2A8422c91a053a4945886B32C7edDd7f67aa3",
+      "implementationHistory": [
+        {
+          "label": "Genesis_v1(MCAP::fxUSD::genesis)",
+          "address": "0x23F09160007eEe541C28c6b43e859fF4f338Cc72",
+          "since": "2026-01-10T12:10:59Z"
+        }
+      ],
+      "salt": "test-BTC+ETH+EUR+GOLD+MCAP::MCAP::fxUSD::genesis",
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "MCAP::fxUSD::leveraged": {
+      "address": "0x2c11Cdc041dBbEb1B2a40Fd1483f6968Aa5A3Ab6",
+      "implementationHistory": [
+        {
+          "label": "MintableBurnableERC20_v1(MCAP::fxUSD::leveraged)",
+          "address": "0x12A30Ef6F5d80be6552743A0c7C40136c3adC701",
+          "since": "2026-01-10T12:10:59Z"
+        }
+      ],
+      "salt": "test-BTC+ETH+EUR+GOLD+MCAP::MCAP::fxUSD::leveraged",
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "MCAP::fxUSD::minter": {
+      "address": "0xfB9a2535ECC4536349CcD4240Cef15e6D9810DEf",
+      "implementationHistory": [
+        {
+          "label": "Minter_v1(MCAP::fxUSD::minter)",
+          "address": "0xfAB941ce1DAec41d153dEF9FE3a43dB08fDbF96D",
+          "since": "2026-01-10T12:10:59Z"
+        }
+      ],
+      "salt": "test-BTC+ETH+EUR+GOLD+MCAP::MCAP::fxUSD::minter",
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "MCAP::fxUSD::reservePool": {
+      "address": "0xaFD6F3ABFF2f47c2981120a4b0a5355DaE5718Bd",
+      "implementationHistory": [
+        {
+          "label": "ReservePool_v1(MCAP::fxUSD::reservePool)",
+          "address": "0xA1Ed94619DE543d0f9537C1Bb677436004F11797",
+          "since": "2026-01-10T12:10:59Z"
+        }
+      ],
+      "salt": "test-BTC+ETH+EUR+GOLD+MCAP::MCAP::fxUSD::reservePool",
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "MCAP::fxUSD::stabilityPoolCollateral": {
+      "address": "0x02d973B081f6dC9D2904F6011AA3600aBa55e626",
+      "implementationHistory": [
+        {
+          "label": "StabilityPool_v1(MCAP::fxUSD::stabilityPoolCollateral)",
+          "address": "0x59A281316b325B6F12Daff9140baBd317773E907",
+          "since": "2026-01-10T12:10:59Z"
+        }
+      ],
+      "salt": "test-BTC+ETH+EUR+GOLD+MCAP::MCAP::fxUSD::stabilityPoolCollateral",
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "MCAP::fxUSD::stabilityPoolLeveraged": {
+      "address": "0x55298eC6FAF72477f23AF911086B45911ca61963",
+      "implementationHistory": [
+        {
+          "label": "StabilityPool_v1(MCAP::fxUSD::stabilityPoolLeveraged)",
+          "address": "0xA018Da9511c290368b2179F1151d473ba6BD3940",
+          "since": "2026-01-10T12:10:59Z"
+        }
+      ],
+      "salt": "test-BTC+ETH+EUR+GOLD+MCAP::MCAP::fxUSD::stabilityPoolLeveraged",
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "MCAP::fxUSD::stabilityPoolManager": {
+      "address": "0x0d6064996ae278B7d6F05F55D36444B932545CD1",
+      "implementationHistory": [
+        {
+          "label": "StabilityPoolManager_v1(MCAP::fxUSD::stabilityPoolManager)",
+          "address": "0xc1230D28fa756114E17c8d742a33151B4b47F266",
+          "since": "2026-01-10T12:10:59Z"
+        }
+      ],
+      "salt": "test-BTC+ETH+EUR+GOLD+MCAP::MCAP::fxUSD::stabilityPoolManager",
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "MCAP::stETH::genesis": {
+      "address": "0x3098B009EFe5224bB29c94DF95F95AE7f13c4425",
+      "implementationHistory": [
+        {
+          "label": "Genesis_v1(MCAP::stETH::genesis)",
+          "address": "0x2A30fD66f498564E7a320af3596E45c0c90bB038",
+          "since": "2026-01-10T12:10:59Z"
+        }
+      ],
+      "salt": "test-BTC+ETH+EUR+GOLD+MCAP::MCAP::stETH::genesis",
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "MCAP::stETH::leveraged": {
+      "address": "0x87e89112B11dA16CBDb87B34C307Bb553EBD809d",
+      "implementationHistory": [
+        {
+          "label": "MintableBurnableERC20_v1(MCAP::stETH::leveraged)",
+          "address": "0xEe0bbb18Fa4f8EdF44F5Ea23383a6Aa4A4c72ecD",
+          "since": "2026-01-10T12:10:59Z"
+        }
+      ],
+      "salt": "test-BTC+ETH+EUR+GOLD+MCAP::MCAP::stETH::leveraged",
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "MCAP::stETH::minter": {
+      "address": "0x4e5EFD8279faBEcfFAAc5Bee4d44FeDD37a03142",
+      "implementationHistory": [
+        {
+          "label": "Minter_v1(MCAP::stETH::minter)",
+          "address": "0x21B4dE07f1Bf6E5897B8DD65D16ed1Ed84E3DdC3",
+          "since": "2026-01-10T12:10:59Z"
+        }
+      ],
+      "salt": "test-BTC+ETH+EUR+GOLD+MCAP::MCAP::stETH::minter",
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "MCAP::stETH::reservePool": {
+      "address": "0x2383d30FFF2274e471736411938D6B05b7348a1A",
+      "implementationHistory": [
+        {
+          "label": "ReservePool_v1(MCAP::stETH::reservePool)",
+          "address": "0x74c1AA77DFfcb4A8651dDa6E35D747ff1b89322C",
+          "since": "2026-01-10T12:10:59Z"
+        }
+      ],
+      "salt": "test-BTC+ETH+EUR+GOLD+MCAP::MCAP::stETH::reservePool",
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "MCAP::stETH::stabilityPoolCollateral": {
+      "address": "0x07Ab3f3663198889D58CB118095d03864523118D",
+      "implementationHistory": [
+        {
+          "label": "StabilityPool_v1(MCAP::stETH::stabilityPoolCollateral)",
+          "address": "0xD7c6c1b9C50697716f9E2Af4e0f3c05B9dcFd5cb",
+          "since": "2026-01-10T12:10:59Z"
+        }
+      ],
+      "salt": "test-BTC+ETH+EUR+GOLD+MCAP::MCAP::stETH::stabilityPoolCollateral",
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "MCAP::stETH::stabilityPoolLeveraged": {
+      "address": "0x77174986FCa893B57815c8C31258A3F6fbE54C4e",
+      "implementationHistory": [
+        {
+          "label": "StabilityPool_v1(MCAP::stETH::stabilityPoolLeveraged)",
+          "address": "0x1857cC6c23b492308eFa0e2c8feFeBfDE37C2F97",
+          "since": "2026-01-10T12:10:59Z"
+        }
+      ],
+      "salt": "test-BTC+ETH+EUR+GOLD+MCAP::MCAP::stETH::stabilityPoolLeveraged",
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    },
+    "MCAP::stETH::stabilityPoolManager": {
+      "address": "0xdA27A3eC61BBF9fC9684cd4120365275Be1CC7Eb",
+      "implementationHistory": [
+        {
+          "label": "StabilityPoolManager_v1(MCAP::stETH::stabilityPoolManager)",
+          "address": "0x58AD597672182B0fe3cbC4c4F5D7212E39Ef01d4",
+          "since": "2026-01-10T12:10:59Z"
+        }
+      ],
+      "salt": "test-BTC+ETH+EUR+GOLD+MCAP::MCAP::stETH::stabilityPoolManager",
+      "deploymentTime": "2026-01-10T12:10:59Z"
+    }
+  }
+}

@@ -47,28 +47,16 @@ harbor-1.2: remediation of the ETH::fxUSD leveraged stability pool
 - cut depositors' rewards to what v2 would have paid
 - restored the collateral redeemed at the diluted price
 """
+"deploy/mainnet/harbor_v1.state@2026-05-18T00-28-35Z" = """
+harbor: deployment for USD against stETH, PAXG, wBTC, and tBTC
+"""
 "deploy/mainnet/harbor_v1.state@2026-06-08T12-23-59Z" = """
 ForceMigrateAccumulator_v1: holders moved to v2 reward storage
 
 moved all holders still on v1 reward storage, in 7 StabilityPools, to v2
 storage at once, rather than as each next acted
 """
-"deploy/mainnet/test-BTC+ETH+EUR+GOLD+MCAP.state@2026-01-10T12-11-35Z" = """
-test deployment of the MCAP::fxUSD and MCAP::stETH markets
-
-only the MCAP token implementations are recorded
-"""
-"deploy/mainnet/testEUR.state@2026-01-19T15-36-23Z" = """
-test deployment testEUR
-
-the EUR::fxUSD and EUR::stETH markets, on v1 contracts
-"""
-"deploy/mainnet/harbor_v1.state@2026-05-18T00-28-35Z" = """
-harbor: deployment for USD against stETH, PAXG, wBTC, and tBTC
-"""
-"deploy/mainnet/pre1_3.state@2026-10-31T20-59-23Z" = """
-pre 1.3 test deployment
-"""
+"deploy/mainnet/pre1_3.state@2026-10-31T20-59-23Z" = "test release prior to rolling out harbor 1.3"
 "deploy/mainnet/harbor_v1.state@2026-11-12T11-12-47Z" = """
 1.3 implementation deployment for EUR, BTC and ETH markets
 """

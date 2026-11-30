@@ -1,107 +1,198 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "version": "v1",
   "saltPrefix": "pre1_3",
   "network": "mainnet",
   "chainId": 1,
   "baoFactory": "0xD696E56b3A054734d4C6DCBD32E11a278b0EC458",
-  "lastUpdated": "2026-10-31T20:57:59Z",
+  "lastUpdated": "2026-11-30T17:48:38Z",
   "implementations": {
     "0x42de1654A77f57395dCfdCda6790583965697219": {
+      "label": "MintableBurnableERC20_v2(EUR::pegged)",
       "proxy": "EUR::pegged",
-      "contractSource": "@bao/MintableBurnableERC20_v2.sol",
+      "contractSource": "lib/bao-base/src/MintableBurnableERC20_v2.sol",
       "contractType": "MintableBurnableERC20_v2",
+      "libraries": [],
       "deploymentTime": "2026-10-31T20:57:59Z"
     },
     "0xc8FaA214070295bFADBbf8677d84A3240c8AA6D3": {
+      "label": "Genesis_v2(EUR::stETH::genesis)",
       "proxy": "EUR::stETH::genesis",
-      "contractSource": "@harbor/minter/Genesis_v2.sol",
+      "contractSource": "src/minter/Genesis_v2.sol",
       "contractType": "Genesis_v2",
+      "libraries": [],
       "deploymentTime": "2026-10-31T20:57:59Z"
     },
     "0x091eA3a29874F8223644F5c482AB1849CbBf60e4": {
+      "label": "MintableBurnableERC20_v2(EUR::stETH::leveraged)",
       "proxy": "EUR::stETH::leveraged",
-      "contractSource": "@bao/MintableBurnableERC20_v2.sol",
+      "contractSource": "lib/bao-base/src/MintableBurnableERC20_v2.sol",
       "contractType": "MintableBurnableERC20_v2",
+      "libraries": [],
       "deploymentTime": "2026-10-31T20:57:59Z"
     },
     "0xB272a1379128D4366B436Db5347690302806Ad2F": {
+      "label": "Minter_v3(EUR::stETH::minter)",
       "proxy": "EUR::stETH::minter",
-      "contractSource": "@harbor/minter/Minter_v3.sol",
+      "contractSource": "src/minter/Minter_v3.sol",
       "contractType": "Minter_v3",
+      "libraries": [
+        "0x6720d2FACeC0e78769420D01B616bD86d3D218f1",
+        "0x73632f65F85F382E68B67EaeD909E79ddA0eCd5E",
+        "0xA7c123121ac266492D83d3bCF47998cC39f09c4E"
+      ],
       "deploymentTime": "2026-10-31T20:57:59Z"
     },
     "0xd374F74311037F9796Db11754E6620e3e84c2A4E": {
+      "label": "ReservePool_v2(EUR::stETH::reservePool)",
       "proxy": "EUR::stETH::reservePool",
-      "contractSource": "@harbor/minter/ReservePool_v2.sol",
+      "contractSource": "src/minter/ReservePool_v2.sol",
       "contractType": "ReservePool_v2",
+      "libraries": [],
       "deploymentTime": "2026-10-31T20:57:59Z"
     },
     "0x98BBe263f1f2584ea1704d0Ac1d05729478D6c54": {
+      "label": "StabilityPool_v3(EUR::stETH::stabilityPoolCollateral)",
       "proxy": "EUR::stETH::stabilityPoolCollateral",
-      "contractSource": "@harbor/minter/StabilityPool_v3.sol",
+      "contractSource": "src/minter/StabilityPool_v3.sol",
       "contractType": "StabilityPool_v3",
+      "libraries": [],
       "deploymentTime": "2026-10-31T20:57:59Z"
     },
     "0x5CD7484902341a8C1404469E27C94ce185c3Cfc9": {
+      "label": "StabilityPool_v3(EUR::stETH::stabilityPoolLeveraged)",
       "proxy": "EUR::stETH::stabilityPoolLeveraged",
-      "contractSource": "@harbor/minter/StabilityPool_v3.sol",
+      "contractSource": "src/minter/StabilityPool_v3.sol",
       "contractType": "StabilityPool_v3",
+      "libraries": [],
       "deploymentTime": "2026-10-31T20:57:59Z"
     },
     "0x6179710e586B4893551b0b1c0cDc9A5DbA95b51d": {
+      "label": "StabilityPoolManager_v2(EUR::stETH::stabilityPoolManager)",
       "proxy": "EUR::stETH::stabilityPoolManager",
-      "contractSource": "@harbor/minter/StabilityPoolManager_v2.sol",
+      "contractSource": "src/minter/StabilityPoolManager_v2.sol",
       "contractType": "StabilityPoolManager_v2",
+      "libraries": [],
       "deploymentTime": "2026-10-31T20:57:59Z"
+    }
+  },
+  "libraries": {
+    "0x6720d2FACeC0e78769420D01B616bD86d3D218f1": {
+      "label": "Config_v2(2026-10)",
+      "contractSource": "src/minter/library/Config_v2.sol",
+      "contractType": "Config_v2",
+      "libraries": [],
+      "deploymentTime": "2026-10-31T20:58:35Z"
+    },
+    "0xA7c123121ac266492D83d3bCF47998cC39f09c4E": {
+      "label": "MinterAdjustments_v1(2026-10)",
+      "contractSource": "src/minter/library/MinterAdjustments_v1.sol",
+      "contractType": "MinterAdjustments_v1",
+      "libraries": [],
+      "deploymentTime": "2026-10-31T20:59:11Z"
+    },
+    "0x73632f65F85F382E68B67EaeD909E79ddA0eCd5E": {
+      "label": "RebalanceSizing_v1(2026-10)",
+      "contractSource": "src/minter/library/RebalanceSizing_v1.sol",
+      "contractType": "RebalanceSizing_v1",
+      "libraries": [],
+      "deploymentTime": "2026-10-31T20:58:47Z"
     }
   },
   "proxies": {
     "EUR::pegged": {
       "address": "0x8415371e36bee02b99059C30049F4bbFE8e55785",
-      "implementation": "0x42de1654A77f57395dCfdCda6790583965697219",
+      "implementationHistory": [
+        {
+          "label": "MintableBurnableERC20_v2(EUR::pegged)",
+          "address": "0x42de1654A77f57395dCfdCda6790583965697219",
+          "since": "2026-10-31T20:57:59Z"
+        }
+      ],
       "salt": "pre1_3::EUR::pegged",
       "deploymentTime": "2026-10-31T20:57:59Z"
     },
     "EUR::stETH::genesis": {
       "address": "0x40c0518cB6638D1A22c815f852d68206aC0D4952",
-      "implementation": "0xc8FaA214070295bFADBbf8677d84A3240c8AA6D3",
+      "implementationHistory": [
+        {
+          "label": "Genesis_v2(EUR::stETH::genesis)",
+          "address": "0xc8FaA214070295bFADBbf8677d84A3240c8AA6D3",
+          "since": "2026-10-31T20:57:59Z"
+        }
+      ],
       "salt": "pre1_3::EUR::stETH::genesis",
       "deploymentTime": "2026-10-31T20:57:59Z"
     },
     "EUR::stETH::leveraged": {
       "address": "0x97c9c86D33F7B1C55593532100D5efF5622c2B9e",
-      "implementation": "0x091eA3a29874F8223644F5c482AB1849CbBf60e4",
+      "implementationHistory": [
+        {
+          "label": "MintableBurnableERC20_v2(EUR::stETH::leveraged)",
+          "address": "0x091eA3a29874F8223644F5c482AB1849CbBf60e4",
+          "since": "2026-10-31T20:57:59Z"
+        }
+      ],
       "salt": "pre1_3::EUR::stETH::leveraged",
       "deploymentTime": "2026-10-31T20:57:59Z"
     },
     "EUR::stETH::minter": {
       "address": "0x72Ea842c586Dc6A76E3ccA96922c017cE30D9FDB",
-      "implementation": "0xB272a1379128D4366B436Db5347690302806Ad2F",
+      "implementationHistory": [
+        {
+          "label": "Minter_v3(EUR::stETH::minter)",
+          "address": "0xB272a1379128D4366B436Db5347690302806Ad2F",
+          "since": "2026-10-31T20:57:59Z"
+        }
+      ],
       "salt": "pre1_3::EUR::stETH::minter",
       "deploymentTime": "2026-10-31T20:57:59Z"
     },
     "EUR::stETH::reservePool": {
       "address": "0x571fa8614D6951EAB84428Be36c77D8F06818739",
-      "implementation": "0xd374F74311037F9796Db11754E6620e3e84c2A4E",
+      "implementationHistory": [
+        {
+          "label": "ReservePool_v2(EUR::stETH::reservePool)",
+          "address": "0xd374F74311037F9796Db11754E6620e3e84c2A4E",
+          "since": "2026-10-31T20:57:59Z"
+        }
+      ],
       "salt": "pre1_3::EUR::stETH::reservePool",
       "deploymentTime": "2026-10-31T20:57:59Z"
     },
     "EUR::stETH::stabilityPoolCollateral": {
       "address": "0x63501E3a00f1eDA929eCaa28EC1A4147c0b565B6",
-      "implementation": "0x98BBe263f1f2584ea1704d0Ac1d05729478D6c54",
+      "implementationHistory": [
+        {
+          "label": "StabilityPool_v3(EUR::stETH::stabilityPoolCollateral)",
+          "address": "0x98BBe263f1f2584ea1704d0Ac1d05729478D6c54",
+          "since": "2026-10-31T20:57:59Z"
+        }
+      ],
       "salt": "pre1_3::EUR::stETH::stabilityPoolCollateral",
       "deploymentTime": "2026-10-31T20:57:59Z"
     },
     "EUR::stETH::stabilityPoolLeveraged": {
       "address": "0x0D3AF830C0AC64047a69950fd7BE543d89D3b2dd",
-      "implementation": "0x5CD7484902341a8C1404469E27C94ce185c3Cfc9",
+      "implementationHistory": [
+        {
+          "label": "StabilityPool_v3(EUR::stETH::stabilityPoolLeveraged)",
+          "address": "0x5CD7484902341a8C1404469E27C94ce185c3Cfc9",
+          "since": "2026-10-31T20:57:59Z"
+        }
+      ],
       "salt": "pre1_3::EUR::stETH::stabilityPoolLeveraged",
       "deploymentTime": "2026-10-31T20:57:59Z"
     },
     "EUR::stETH::stabilityPoolManager": {
       "address": "0x2B1E2850D5247F936c3306721AE43FC9C725b4F3",
-      "implementation": "0x6179710e586B4893551b0b1c0cDc9A5DbA95b51d",
+      "implementationHistory": [
+        {
+          "label": "StabilityPoolManager_v2(EUR::stETH::stabilityPoolManager)",
+          "address": "0x6179710e586B4893551b0b1c0cDc9A5DbA95b51d",
+          "since": "2026-10-31T20:57:59Z"
+        }
+      ],
       "salt": "pre1_3::EUR::stETH::stabilityPoolManager",
       "deploymentTime": "2026-10-31T20:57:59Z"
     }
