@@ -64,12 +64,12 @@ get_proxy_info() {
   jq -r --arg key "$key" --arg field "$field" '.proxies[$key][$field] // "-"' "$state_file"
 }
 
-# The implementation a proxy runs: the last of the implementations its entry lists, or a schema-1 entry's one
+# The implementation a proxy runs: the last of its implementation history, or a schema-1 entry's one
 get_proxy_implementation() {
   local state_file=$1
   local key=$2
   jq -r --arg key "$key" \
-    '.proxies[$key] | (.implementations[-1].address // .implementation // "-")' "$state_file"
+    '.proxies[$key] | (.implementationHistory[-1].address // .implementation // "-")' "$state_file"
 }
 
 check_project_root() {
