@@ -98,15 +98,32 @@ deploySwapper(swapperState);                                   // wrong
 From [`test/Minter_base.t.sol`](../../test/Minter_base.t.sol):
 
 ```solidity
-contract TestMinterSetUp is BaoTest, Array, ConfigFile, HarborDeployRun {
-    // Identity, fixed at construction and constant for the run: owner, treasury, salt namespace,
-    // network. None of the four is a per-call choice, so none belongs in a deploy signature.
-    constructor() HarborDeployRun(makeAddr("owner"), makeAddr("feeReceiver"), "minter_test", "mainnet") {}
+contract TestMinterSetUp is BaoForkTest, HarborForkBlocks, Array, ConfigFile {
+    // The test's identities, handed to the run so the test can prank as them: who owns every
+    // proxy the run deploys, and where its fees go. Two addresses, so a balance measures one thing.
+    constructor() {
+        _owner = makeAddr("owner");
+        _treasury = makeAddr("feeReceiver");
+    }
+
+    // The deploy framework is HELD, not inherited: the run is the one contract that carries it.
+    MarketDeployRun internal deployRun;
+
+    // The run a suite wants: the minter alone here. A setup that needs more of the market returns
+    // another run - one choice, made once, in place of overriding the deploy's steps.
+    function newDeployRun() internal virtual returns (MarketDeployRun) {
+        return new MarketDeployRun(owner(), treasury(), HarborTestDeployRun.Cut.Minter, new TestMinterMarketConfig());
+    }
 
     function setUpFork() internal virtual {
-        createSelectFork("mainnet");
+        // A block the fork-block registry holds, by its name.
+        createSelectFork("mainnet", SHARED_FORK_BLOCK);
         feeReceiver = treasury();
-        marketConfig = new TestMinterMarketConfig();
+
+        // AFTER the fork is selected: a fork selected afterwards would discard the run, as it
+        // would the factory operator registration the run makes when it deploys.
+        deployRun = newDeployRun();
+        marketConfig = deployRun.marketConfig();
     }
 
     function setUpContract() internal virtual {
@@ -115,20 +132,18 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile, HarborDeployRun {
         // configuring the minter afterwards, which would exercise none of the deploy.
         if (isConfigSet) { marketConfig.setMinterConfig(config); }
 
-        Config_MinterMarket[] memory markets = new Config_MinterMarket[](1);
-        markets[0] = marketConfig;
-
-        // AFTER setUpFork. `ensureFactory` registers this contract as the factory operator, and a
-        // fork selected afterwards would discard that registration.
-        ensureFactory();
-
-        // The real deploy chain — called, not reproduced. This exercises the full CREATE3 path.
-        deploy(new ConfigPeg_BTC(), markets, true, markets);
+        // The real deploy chain — called, not reproduced. The run registers itself as the factory
+        // operator, then deploys the peg's token and the market's contracts its cut names.
+        deployRun.deployMinterMarket();
 
         // Handles come from the deploy's own resolvers.
-        minter      = minterAddress(marketConfig);
-        peggedToken = peggedTokenAddress(marketConfig);
-        reservePool = reservePoolAddress(marketConfig);
+        minter      = deployRun.minterAddress(marketConfig);
+        peggedToken = deployRun.peggedTokenAddress(marketConfig);
+        reservePool = deployRun.reservePoolAddress(marketConfig);
+
+        // The price oracle is a separate deployment the minter knows only by predicted address:
+        // the run puts a mock there AFTER the deploy, which ran against the codeless address.
+        priceOracle = deployRun.installMockPriceOracle(marketConfig);
 
         // …then test-actor glue only.
     }
