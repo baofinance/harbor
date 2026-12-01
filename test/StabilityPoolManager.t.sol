@@ -35,7 +35,7 @@ import {MockStabilityPoolManagerUpgraded} from "@harbor-test/mocks/MockStability
 import {MockYieldVault} from "@harbor-test/mocks/MockYieldVault.sol";
 import {TestMinterMarketConfig} from "@harbor-test/config/TestMinterMarketConfig.sol";
 import {TestMinterMarketConfig_rebalanceThreshold130} from "@harbor-test/config/TestMinterMarketConfig_rebalanceThreshold130.sol";
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {MarketDeployRun} from "@harbor-test/harness/MarketDeployRun.sol";
 import {MockStabilityPoolMarketDeployRun} from "@harbor-test/harness/MockStabilityPoolMarketDeployRun.sol";
 
@@ -54,7 +54,7 @@ contract TestStabilityPoolManagerSetUp is TestStabilityPool2SetUp {
             new MockStabilityPoolMarketDeployRun(
                 owner(),
                 treasury(),
-                HarborDeployRun.Cut.Market,
+                HarborTestDeployRun.Cut.Market,
                 new TestMinterMarketConfig()
             );
     }
@@ -98,7 +98,7 @@ abstract contract TestStabilityPoolManagerSetUp_rebalanceThreshold130 is TestSta
             new MockStabilityPoolMarketDeployRun(
                 owner(),
                 treasury(),
-                HarborDeployRun.Cut.Market,
+                HarborTestDeployRun.Cut.Market,
                 new TestMinterMarketConfig_rebalanceThreshold130()
             );
     }

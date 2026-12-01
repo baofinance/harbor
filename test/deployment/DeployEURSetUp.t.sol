@@ -5,7 +5,7 @@ import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
 import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {IBaoRoles} from "@bao/interfaces/IBaoRoles.sol";
 import {eurMintersConfig} from "@harbor-script/src/Deploy_EUR_Minter.sol";
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 
@@ -21,8 +21,8 @@ import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.
 ///      Forks mainnet at a pinned block, deploys all market infrastructure via production scripts,
 ///      grants test contract free-mint and reward-depositor roles, sets mock oracles to price=rate=1.
 abstract contract DeployEURSetUp is BaoForkTest, HarborForkBlocks {
-    /// @dev The deploy run that stands the peg's markets up, held rather than inherited (see `HarborDeployRun`).
-    HarborDeployRun internal deployRun;
+    /// @dev The deploy run that stands the peg's markets up, held rather than inherited (see `HarborTestDeployRun`).
+    HarborTestDeployRun internal deployRun;
 
     /// @dev The EUR::fxUSD market, as the run reports it.
     MarketAddresses internal fxUSD;
@@ -34,12 +34,12 @@ abstract contract DeployEURSetUp is BaoForkTest, HarborForkBlocks {
 
     function setUp() public virtual {
         createSelectFork("mainnet", SHARED_FORK_BLOCK);
-        deployRun = new HarborDeployRun(
+        deployRun = new HarborTestDeployRun(
             HARBOR_MULTISIG,
             HARBOR_MULTISIG,
             "test_eur",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
         deployRun.ensureFactory();
 

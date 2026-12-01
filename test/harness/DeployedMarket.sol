@@ -17,7 +17,7 @@ import {ConfigTokenNames} from "@harbor-script/config/ConfigTokenNames.sol";
 
 import {MarketReaderV2Lineage} from "@harbor-test/harness/MarketReader.sol";
 import {mcapMintersConfig} from "@harbor-script/src/Deploy_MCAP_Minter.sol";
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 
 import {MarketActions} from "@harbor-test/harness/MarketActions.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
@@ -59,7 +59,7 @@ import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.
 abstract contract DeployedMarket is BaoForkTest, HarborForkBlocks, MarketUnderTest {
     /// @dev The production run, re-created for its identity alone: the salt prefix that makes its address
     ///      predictions the deployed addresses. It never deploys here, so it has no owner or treasury of its own.
-    HarborDeployRun internal productionRun;
+    HarborTestDeployRun internal productionRun;
 
     string internal constant SALT_PREFIX = "harbor_v1";
 
@@ -87,7 +87,7 @@ abstract contract DeployedMarket is BaoForkTest, HarborForkBlocks, MarketUnderTe
         // The block harbor's fork-block registry holds for these measurements.
         createSelectFork("mainnet", MCAP_FXUSD_MEASURED);
         // After the fork is selected, which would otherwise discard it.
-        productionRun = new HarborDeployRun(address(0), address(0), SALT_PREFIX, "mainnet", HarborDeployRun.Cut.Whole);
+        productionRun = new HarborTestDeployRun(address(0), address(0), SALT_PREFIX, "mainnet", HarborTestDeployRun.Cut.Whole);
 
         (, Config_MinterMarket[] memory markets) = mcapMintersConfig();
         Config_MinterMarket config = markets[0]; // MCAP::fxUSD

@@ -35,8 +35,8 @@ script makes it, at the capture's block on mainnet, so `mainnet` needs archival 
 `UpgradeMarketsToV4_<PEG>_mainnet_Batch`, at the block the batch ran in:
 - each implementation the batch installs is the build's code of its type, with each library it links, as the deploy
   check finds it;
-- the end state CI checks on a fork (`test/harness/EmptyMarketsOpenOnV4Checks.sol`,
-  `test/harness/UpgradedMarketsMatchANativeDeployChecks.sol`): each market refuses retail before its genesis ends,
+- the end state CI checks on a fork (`EmptyMarketsOpenOnV4Checks.sol`, `UpgradedMarketsMatchANativeDeployChecks.sol`,
+  in this folder): each market refuses retail before its genesis ends,
   opens through its genesis, mints and redeems both its tokens, harvests at its config's terms, and holds the settings
   a native 1.4 deploy holds;
 - every change to the anchor's contracts claimed with the value it ends with (`UpgradeToV4Checks.sol`): each contract

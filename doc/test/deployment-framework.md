@@ -144,18 +144,22 @@ contract TestMinterSetUp is BaoTest, Array, ConfigFile, HarborDeployRun {
 
 ### Compose or inherit?
 
-[`test/HarborDeployRun.sol`](../../test/HarborDeployRun.sol) works both ways, because an *instance*
-is a run:
+A run is in two parts. [`script/src/HarborDeployRun.sol`](../../script/src/HarborDeployRun.sol) is
+the run itself: its identity (owner, treasury, salt prefix, the oracles' salt prefix, network) and
+its deploy, and nothing of a test's. A check in `script/verify/` holds one to deploy markets beside
+the ones it checks. [`test/HarborTestDeployRun.sol`](../../test/HarborTestDeployRun.sol) extends it
+with what a test needs: the cut, the factory set-up, a market's addresses and the mock price oracle.
+It works both ways, because an *instance* is a run:
 
-- **Compose** — `new HarborDeployRun(owner, treasury, "prefix", "mainnet")` — when the test needs
-  **more than one independent deployment**: two pegs, two minter markets whose salt namespaces must
-  not collide, or harbor and harbor-yield kept as the separate deploy runs they are in production.
-  Each instance carries its own `FactoryDeployer` state.
-- **Inherit** — `contract SomeSetUp is BaoTest, HarborDeployRun` — when one run suffices.
+- **Compose** — `new HarborTestDeployRun(owner, treasury, "prefix", "mainnet", cut)` — when the test
+  needs **more than one independent deployment**: two pegs, two minter markets whose salt namespaces
+  must not collide, or harbor and harbor-yield kept as the separate deploy runs they are in
+  production. Each instance carries its own `FactoryDeployer` state.
+- **Inherit** — `contract SomeSetUp is BaoTest, HarborTestDeployRun` — when one run suffices.
 
-Either way the deploy code is reused, never re-implemented. `HarborDeployRun` is deliberately *not*
-a `BaoTest`: `new` on a test contract per run would be wasteful and would constrain linearisation
-for setups that already inherit other bases.
+Either way the deploy code is reused, never re-implemented. `HarborTestDeployRun` is deliberately
+*not* a `BaoTest`: `new` on a test contract per run would be wasteful and would constrain
+linearisation for setups that already inherit other bases.
 
 ## 4. Mock by override — for what THIS repo's chain deploys
 
@@ -449,7 +453,7 @@ concern is gas, and it does not bind here: a `DELEGATECALL` costs ~100 gas again
 ### Open items
 
 - **`BaoFactoryTestLib.ensureBaoFactory` could possibly be external.** It is `internal` today, and
-  `HarborDeployRun` documents that as deliberate — "it inlines and `address(this)` is this run
+  `HarborTestDeployRun` documents that as deliberate — "it inlines and `address(this)` is this run
   under composition". But `DELEGATECALL` preserves `address(this)` too, so inlining may not be
   required for that guarantee. Worth 3,700 bytes × ~190 contracts. It lives in the `bao-base`
   submodule, so it is a cross-repo change.

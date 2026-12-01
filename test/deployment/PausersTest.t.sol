@@ -11,7 +11,7 @@ import {HolderCaptureLib} from "@harbor-script/holders/HolderCaptureLib.sol";
 import {allMintersConfig, isFrozen} from "@harbor-script/src/AllMintersConfig.sol";
 import {Pauser, PauserNotDeployed, pauserNamed, pausers} from "@harbor-script/src/Pausers.sol";
 import {FROZEN_MARKETS_CAPTURE} from "@harbor-script/Upgrade_MarketsToV3_mainnet.s.sol";
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 
 /// @notice The pausers bao-base has deployed, read from its deployment state, and what makes a market frozen: its minter
 ///         running one of them.
@@ -47,12 +47,12 @@ contract PausersTest is BaoForkTest, HarborForkBlocks {
     /// its minter running BaoPauser_v1, and no USD market does: eleven markets, as the pause's Safe batch named them.
     function test_isFrozen_readsThePauserOnTheElevenAndNotUSD() public {
         createSelectFork("mainnet", HolderCaptureLib.captureBlock(FROZEN_MARKETS_CAPTURE) + 1);
-        HarborDeployRun live = new HarborDeployRun(
+        HarborTestDeployRun live = new HarborTestDeployRun(
             address(0),
             address(0),
             "harbor_v1",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
         address baoPauser = pauserNamed("mainnet", "BaoPauser_v1");
         Config_MinterMarket[] memory markets = allMintersConfig();

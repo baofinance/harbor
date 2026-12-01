@@ -9,7 +9,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {IHarborConfig} from "@harbor-script/config/IHarborConfig.sol";
@@ -113,8 +113,8 @@ library EnvelopeLib {
 /// The suite drives deposit, withdraw, harvest, and rebalance against the arranged state — each a fuzz walk plus a
 /// deterministic corner, including the reward-field corner that the harvest and rebalance rewards reach.
 abstract contract StabilityPoolEnvelopeBase is BaoTest, StabilityPoolConservation, RevertReason {
-    /// @dev The deploy run that stands the market up, held rather than inherited (see `HarborDeployRun`).
-    HarborDeployRun internal deployRun;
+    /// @dev The deploy run that stands the market up, held rather than inherited (see `HarborTestDeployRun`).
+    HarborTestDeployRun internal deployRun;
 
     // capped so the fuzz stays feasible; the many-holder case is the deterministic crowd test below rather than
     // every fuzz run.
@@ -176,12 +176,12 @@ abstract contract StabilityPoolEnvelopeBase is BaoTest, StabilityPoolConservatio
         // The run registers itself as the factory operator and deploys on its own account, as the production
         // multisig; the only mainnet state the deploy needs is the collateral pair, so mock those two tokens and run
         // with no fork.
-        deployRun = new HarborDeployRun(
+        deployRun = new HarborTestDeployRun(
             HARBOR_MULTISIG,
             HARBOR_MULTISIG,
             "envelope_test",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
         deployRun.ensureFactory();
 

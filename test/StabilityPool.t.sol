@@ -27,7 +27,7 @@ import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 
 import {TestMinterFeeSetUp} from "@harbor-test/Minter_fees.t.sol";
 import {TestMinterMarketConfig} from "@harbor-test/config/TestMinterMarketConfig.sol";
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {MarketDeployRun} from "@harbor-test/harness/MarketDeployRun.sol";
 import {MockStabilityPoolMarketDeployRun} from "@harbor-test/harness/MockStabilityPoolMarketDeployRun.sol";
 import {MockStabilityPool} from "@harbor-test/mocks/MockStabilityPool.sol";
@@ -66,7 +66,7 @@ contract TestStabilityPoolSetUp is TestMinterFeeSetUp {
             new MockStabilityPoolMarketDeployRun(
                 owner(),
                 treasury(),
-                HarborDeployRun.Cut.CollateralPool,
+                HarborTestDeployRun.Cut.CollateralPool,
                 new TestMinterMarketConfig()
             );
     }

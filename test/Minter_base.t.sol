@@ -44,7 +44,7 @@ import {Array} from "@bao-test/utils/Array.sol";
 import {ConfigFile} from "@harbor-test/Config.sol";
 import {MarketActions} from "@harbor-test/harness/MarketActions.sol";
 import {MarketReaderV4Lineage} from "@harbor-test/harness/MarketReader.sol";
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {MarketDeployRun} from "@harbor-test/harness/MarketDeployRun.sol";
 import {TestMinterMarketConfig} from "@harbor-test/config/TestMinterMarketConfig.sol";
 import {IMintableRole} from "@bao/interfaces/IMintableRole.sol";
@@ -78,7 +78,7 @@ contract TestMinterSetUp is BaoForkTest, HarborForkBlocks, Array, ConfigFile {
     /// @dev The run a suite wants: the minter alone here. A setup that needs more of the market, or a mock behind
     ///      its pools, returns another run - one choice, made once, in place of overriding the deploy's steps.
     function newDeployRun() internal virtual returns (MarketDeployRun) {
-        return new MarketDeployRun(owner(), treasury(), HarborDeployRun.Cut.Minter, new TestMinterMarketConfig());
+        return new MarketDeployRun(owner(), treasury(), HarborTestDeployRun.Cut.Minter, new TestMinterMarketConfig());
     }
 
     /// @dev What a test does to the market the run stood up - see `MarketActions`. Made in `setUpContract`, once the

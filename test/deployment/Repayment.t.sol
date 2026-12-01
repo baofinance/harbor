@@ -6,7 +6,7 @@ import {IBaoOwnable} from "@bao/interfaces/IBaoOwnable.sol";
 import {MockERC20} from "@bao-test/mocks/MockERC20.sol";
 
 import {IRepayment_v1} from "@harbor/interfaces/IRepayment_v1.sol";
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 
 /// @notice The deploy chain places the repayment contract at its predicted address, records the debts given, and leaves
 ///         it owned by the run's owner.
@@ -14,11 +14,11 @@ contract RepaymentDeployTest is BaoTest {
     address private constant RUN_OWNER = address(0x0117);
     address private constant RUN_TREASURY = address(0x7EA5);
 
-    HarborDeployRun internal run;
+    HarborTestDeployRun internal run;
     address internal token;
 
     function setUp() public {
-        run = new HarborDeployRun(RUN_OWNER, RUN_TREASURY, "test_repayment", "mainnet", HarborDeployRun.Cut.Whole);
+        run = new HarborTestDeployRun(RUN_OWNER, RUN_TREASURY, "test_repayment", "mainnet", HarborTestDeployRun.Cut.Whole);
         run.ensureFactory();
         token = address(new MockERC20("wrapped staked ether", "wstETH", 18));
     }

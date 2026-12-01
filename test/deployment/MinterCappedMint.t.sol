@@ -4,7 +4,7 @@ pragma solidity >=0.8.28 <0.9.0;
 import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
 import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {ethMintersConfig} from "@harbor-script/src/Deploy_ETH_Minter.sol";
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 
@@ -18,8 +18,8 @@ import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.
 /// @title MinterCappedMintTest
 /// @notice Tests for Minter_v3 fee-capped minting, deployed via production deployment scripts.
 contract MinterCappedMintSetUp is BaoForkTest, HarborForkBlocks {
-    /// @dev The deploy run that stands the market up, held rather than inherited (see `HarborDeployRun`).
-    HarborDeployRun internal deployRun;
+    /// @dev The deploy run that stands the market up, held rather than inherited (see `HarborTestDeployRun`).
+    HarborTestDeployRun internal deployRun;
 
     address minter;
     address pegged;
@@ -29,12 +29,12 @@ contract MinterCappedMintSetUp is BaoForkTest, HarborForkBlocks {
 
     function setUp() public virtual {
         createSelectFork("mainnet", SHARED_FORK_BLOCK);
-        deployRun = new HarborDeployRun(
+        deployRun = new HarborTestDeployRun(
             HARBOR_MULTISIG,
             HARBOR_MULTISIG,
             "capped_test",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
         deployRun.ensureFactory();
 

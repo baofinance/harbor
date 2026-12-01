@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
+import {Test} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-
-import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
 
 import {IGenesis} from "@harbor/interfaces/IGenesis.sol";
 
@@ -15,6 +14,7 @@ import {ConfigMarket_USD_PAXG_mainnet} from "@harbor-script/config/markets/Confi
 import {ConfigMarket_USD_stETH_mainnet} from "@harbor-script/config/markets/ConfigMarket_USD_stETH_mainnet.sol";
 import {ConfigMarket_USD_tBTC_mainnet} from "@harbor-script/config/markets/ConfigMarket_USD_tBTC_mainnet.sol";
 import {ConfigMarket_USD_wBTC_mainnet} from "@harbor-script/config/markets/ConfigMarket_USD_wBTC_mainnet.sol";
+import {AnchorEmptyingRun} from "@harbor-script/src/AnchorEmptyingRun.sol";
 import {TakenSail} from "@harbor-script/src/EmptyMarketsForSecondGenesis.sol";
 import {goldMarkets, silverMarkets} from "@harbor-script/src/GoldSilverMarkets.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
@@ -22,7 +22,6 @@ import {UpgradeMarketToV4} from "@harbor-script/src/UpgradeMarketToV4.sol";
 import {FROZEN_MARKETS_CAPTURE} from "@harbor-script/Upgrade_MarketsToV3_mainnet.s.sol";
 
 import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
-import {AnchorEmptyingRun} from "@harbor-test/harness/AnchorEmptyingRun.sol";
 
 /// @notice The 1.4 upgrade of an anchor whose markets hold nothing, held by a test: its two steps, the batch then
 ///         executed as the multisig executes it.
@@ -51,7 +50,7 @@ contract EmptyAnchorUpgradeRun is UpgradeMarketToV4 {
 /// @dev Forked at `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS` by the tests in `test/upgrade/`, one contract per anchor. The checks of the
 ///      upgrade on a node (script/verify/upgrade-to-v4/) reach the state after its batch by selecting the block it ran
 ///      in (`_upgraded`).
-abstract contract EmptyAnchorsUpgradeSetUp is BaoForkTest, HarborForkBlocks {
+abstract contract EmptyAnchorsUpgradeSetUp is Test, HarborForkBlocks {
     /// @dev What a genesis depositor puts in, and what a retail user trades with, in dollars of wrapped collateral.
     uint256 internal constant DOLLARS_IN_GENESIS = 100_000;
     uint256 internal constant DOLLARS_RETAIL = 1_000;

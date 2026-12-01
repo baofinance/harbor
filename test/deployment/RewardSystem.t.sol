@@ -5,7 +5,7 @@ import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
 import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {IBaoRoles} from "@bao/interfaces/IBaoRoles.sol";
 import {ethMintersConfig} from "@harbor-script/src/Deploy_ETH_Minter.sol";
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 
@@ -20,8 +20,8 @@ import {Array} from "@bao-test/utils/Array.sol";
 
 /// @title Reward system tests — accumulator, distributor — using deployment framework
 contract RewardSystemSetUp is BaoForkTest, HarborForkBlocks, Array {
-    /// @dev The deploy run that stands the market up, held rather than inherited (see `HarborDeployRun`).
-    HarborDeployRun internal deployRun;
+    /// @dev The deploy run that stands the market up, held rather than inherited (see `HarborTestDeployRun`).
+    HarborTestDeployRun internal deployRun;
 
     address minter;
     address stabilityPoolCollateral;
@@ -35,12 +35,12 @@ contract RewardSystemSetUp is BaoForkTest, HarborForkBlocks, Array {
 
     function setUp() public virtual {
         createSelectFork("mainnet", SHARED_FORK_BLOCK);
-        deployRun = new HarborDeployRun(
+        deployRun = new HarborTestDeployRun(
             HARBOR_MULTISIG,
             HARBOR_MULTISIG,
             "reward_cov",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
         deployRun.ensureFactory();
 

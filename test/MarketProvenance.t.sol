@@ -3,7 +3,7 @@ pragma solidity >=0.8.28 <0.9.0;
 
 import {LocalMarket} from "@harbor-test/harness/LocalMarket.sol";
 import {TestMinterMarketConfig_rebalanceThreshold130} from "@harbor-test/config/TestMinterMarketConfig_rebalanceThreshold130.sol";
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {MarketDeployRun} from "@harbor-test/harness/MarketDeployRun.sol";
 import {MockStabilityPoolMarketDeployRun} from "@harbor-test/harness/MockStabilityPoolMarketDeployRun.sol";
 
@@ -52,7 +52,7 @@ contract MockPoolMarketProvenanceTest is LocalMarket {
             new MockStabilityPoolMarketDeployRun(
                 owner(),
                 treasury(),
-                HarborDeployRun.Cut.Market,
+                HarborTestDeployRun.Cut.Market,
                 new TestMinterMarketConfig_rebalanceThreshold130()
             );
     }

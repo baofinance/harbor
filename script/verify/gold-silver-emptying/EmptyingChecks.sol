@@ -5,10 +5,10 @@ import {Upgrades} from "openzeppelin-foundry-upgrades/Upgrades.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import {IHarborFixedOwnable} from "@bao/interfaces/IHarborFixedOwnable.sol";
-import {DeployedCodeLib} from "@bao-test/snap/DeployedCodeLib.sol";
-import {DeploymentCheckLib} from "@bao-test/snap/DeploymentCheckLib.sol";
-import {DeploymentSnapLib} from "@bao-test/snap/DeploymentSnapLib.sol";
-import {NodeCheck} from "@bao-test/snap/NodeCheck.sol";
+import {DeployedCodeLib} from "@bao-script/snap/DeployedCodeLib.sol";
+import {DeploymentCheckLib} from "@bao-script/snap/DeploymentCheckLib.sol";
+import {DeploymentSnapLib} from "@bao-script/snap/DeploymentSnapLib.sol";
+import {NodeCheck} from "@bao-script/snap/NodeCheck.sol";
 
 import {IGenesis} from "@harbor/interfaces/IGenesis.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
@@ -21,7 +21,7 @@ import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {
     AnchorEmptiedChecks,
     EmptyMarketsForSecondGenesisChecks
-} from "@harbor-test/harness/EmptyMarketsForSecondGenesisChecks.sol";
+} from "@harbor-script/verify/gold-silver-emptying/EmptyMarketsForSecondGenesisChecks.sol";
 
 /// @title AnchorEmptyingNodeChecks
 /// @notice What the checks of an anchor's emptying read on a node share: the anchor's contracts, and the addresses

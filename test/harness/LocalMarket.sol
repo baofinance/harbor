@@ -12,7 +12,7 @@ import {MarketReaderV4Lineage} from "@harbor-test/harness/MarketReader.sol";
 
 import {TestMinterMarketConfig_rebalanceThreshold130} from "@harbor-test/config/TestMinterMarketConfig_rebalanceThreshold130.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {MarketDeployRun} from "@harbor-test/harness/MarketDeployRun.sol";
 import {MarketUnderTest} from "@harbor-test/harness/MarketUnderTest.sol";
 import {TestStabilityPool2SetUp} from "@harbor-test/TestStabilityPool2SetUp.sol";
@@ -55,7 +55,7 @@ abstract contract LocalMarket is TestStabilityPool2SetUp, MarketUnderTest {
             new MarketDeployRun(
                 owner(),
                 treasury(),
-                HarborDeployRun.Cut.Market,
+                HarborTestDeployRun.Cut.Market,
                 new TestMinterMarketConfig_rebalanceThreshold130()
             );
     }

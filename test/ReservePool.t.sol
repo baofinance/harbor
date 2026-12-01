@@ -19,7 +19,7 @@ import {IReservePool} from "@harbor/interfaces/IReservePool.sol";
 
 import {Deployed} from "@bao/Deployed.sol";
 
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {TestMinterMarketConfig} from "@harbor-test/config/TestMinterMarketConfig.sol";
 import {MarketDeployRun} from "@harbor-test/harness/MarketDeployRun.sol";
 
@@ -46,7 +46,7 @@ contract TestReservePoolSetUp is BaoForkTest, HarborForkBlocks {
     }
 
     function setUpContract() internal virtual {
-        deployRun = new MarketDeployRun(owner, treasury, HarborDeployRun.Cut.Minter, new TestMinterMarketConfig());
+        deployRun = new MarketDeployRun(owner, treasury, HarborTestDeployRun.Cut.Minter, new TestMinterMarketConfig());
         deployRun.deployMinterMarket();
         reservePool = deployRun.reservePoolAddress(deployRun.marketConfig());
         minter = deployRun.minterAddress(deployRun.marketConfig());

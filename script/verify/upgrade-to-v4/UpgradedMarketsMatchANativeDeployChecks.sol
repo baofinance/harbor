@@ -3,13 +3,15 @@ pragma solidity >=0.8.28 <0.9.0;
 
 import {console} from "forge-std/Test.sol";
 
+import {BaoFactoryForkLib} from "@bao-script/deployment/BaoFactoryForkLib.sol";
+
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
 import {pegNamed} from "@harbor-script/src/AllMintersConfig.sol";
 import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
-import {OracleSaltDeployRun} from "@harbor-test/HarborDeployRun.sol";
-import {EmptyAnchorsUpgradeSetUp} from "@harbor-test/harness/EmptyAnchorsUpgradeSetUp.sol";
-import {MarketSettings} from "@harbor-test/harness/MarketSettings.sol";
+import {HarborDeployRun} from "@harbor-script/src/HarborDeployRun.sol";
+import {EmptyAnchorsUpgradeSetUp} from "@harbor-script/verify/upgrade-to-v4/EmptyAnchorsUpgradeSetUp.sol";
+import {MarketSettings} from "@harbor-script/verify/upgrade-to-v4/MarketSettings.sol";
 
 /// @title UpgradedMarketsMatchANativeDeployChecks
 /// @notice Each of an anchor's markets not live, upgraded to release 1.4 (`EmptyAnchorsUpgradeSetUp`), holds the
@@ -42,13 +44,14 @@ abstract contract UpgradedMarketsMatchANativeDeployChecks is EmptyAnchorsUpgrade
         Config_MinterMarket[] memory markets = _upgraded();
         {
             (ConfigPeg peg, Config_MinterMarket[] memory marketsOfThePeg) = pegNamed(_peg());
-            OracleSaltDeployRun native = new OracleSaltDeployRun(
+            HarborDeployRun native = new HarborDeployRun(
                 upgrade.owner(),
                 upgrade.treasury(),
                 NATIVE_SALT_PREFIX,
-                "harbor_v1"
+                "harbor_v1",
+                "mainnet"
             );
-            native.ensureFactory();
+            BaoFactoryForkLib.registerOperator(native.baoFactory(), address(native));
             native.deploy(peg, marketsOfThePeg, true, marketsOfThePeg);
             c.upgraded = upgrade;
             c.native = native;

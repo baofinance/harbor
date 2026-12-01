@@ -20,7 +20,7 @@ import {Minter_v3} from "@harbor/minter/Minter_v3.sol";
 import {Minter_v4} from "@harbor/minter/Minter_v4.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {TestMinterSetUp} from "@harbor-test/Minter_base.t.sol";
 import {TestMinterMarketConfig} from "@harbor-test/config/TestMinterMarketConfig.sol";
 import {MarketDeployRun} from "@harbor-test/harness/MarketDeployRun.sol";
@@ -32,7 +32,7 @@ contract MinterV3MarketDeployRun is MarketDeployRun {
         address owner_,
         address treasury_,
         TestMinterMarketConfig marketConfig_
-    ) MarketDeployRun(owner_, treasury_, HarborDeployRun.Cut.Minter, marketConfig_) {}
+    ) MarketDeployRun(owner_, treasury_, HarborTestDeployRun.Cut.Minter, marketConfig_) {}
 
     function deployMinterImplementation(
         DeploymentTypes.State memory stateData,

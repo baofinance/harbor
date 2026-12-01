@@ -43,7 +43,7 @@ the script reads it, at the capture's block on mainnet, so `mainnet` needs archi
 `EmptyMarkets_<ANCHOR>_mainnet_Batch`, at the block the batch ran in:
 - each implementation the batch installs is the build's code of its type, as the deploy check finds it, and the
   batch grants and removes no role on the anchor's contracts (their `RolesUpdated` logs);
-- the end state of `test/harness/EmptyMarketsForSecondGenesisChecks.sol` (`AnchorEmptiedChecks`): every supply, count
+- the end state of `EmptyMarketsForSecondGenesisChecks.sol` (`AnchorEmptiedChecks`), in this folder: every supply, count
   and record at zero, each holding taken gone from its holder, every pool empty by the v3 upgrade's test, every
   genesis as one before its first deposit, and every contract paused;
 - every change to the anchor's contracts claimed with the value it ends with (`EmptyingChecks.sol`): each genesis on

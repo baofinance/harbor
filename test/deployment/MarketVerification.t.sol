@@ -19,7 +19,7 @@ import {allPegsConfig} from "@harbor-script/src/AllMintersConfig.sol";
 import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {MarketVerification} from "@harbor-test/harness/MarketVerification.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 
@@ -297,12 +297,12 @@ contract MarketVerificationOfEveryMarketTest is BaoForkTest, HarborForkBlocks {
         forkMainnetWithBaoFactory(SHARED_FORK_BLOCK);
         (ConfigPeg[7] memory pegs, Config_MinterMarket[][7] memory marketsByPeg) = allPegsConfig();
         Config_MinterMarket[] memory markets = marketsByPeg[pegIndex];
-        HarborDeployRun deployRun = new HarborDeployRun(
+        HarborTestDeployRun deployRun = new HarborTestDeployRun(
             makeAddr("everyMarketOwner"),
             makeAddr("everyMarketTreasury"),
             "every_market",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
         deployRun.ensureFactory();
         deployRun.deploy(pegs[pegIndex], markets, true, markets);

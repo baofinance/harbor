@@ -7,55 +7,26 @@ import {BaoFactoryTestLib} from "@bao-test/BaoFactoryTestLib.sol";
 import {DeploymentState} from "@bao-script/deployment/DeploymentState.sol";
 import {DeploymentTypes} from "@bao-script/deployment/DeploymentTypes.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
-import {HarborDeployStack} from "@harbor-script/src/HarborDeployStack.sol";
 import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
+import {HarborDeployRun} from "@harbor-script/src/HarborDeployRun.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 
-/// @notice One Harbor deployment run: who owns it, where its fees go, its salt namespace, its network and which cut of
-///         each market it deploys.
-/// @dev An INSTANCE is a run, and a test HOLDS one — `new HarborDeployRun(owner, treasury, "prefix", "mainnet", cut)`,
-///      or a subclass that fixes the identity and states what it deploys (`MarketDeployRun`) — and drives it
-///      from outside: construct it, then tell it to deploy. Two things follow from the run being an object
-///      rather than a base of the test contract:
+/// @notice A Harbor deployment run held by a test: a `HarborDeployRun`, cut to what the test asks for, with what a test
+///         needs once it has run - the factory made usable, the addresses of a market it built, and a settable mock in
+///         place of the one dependency it does not deploy, the price oracle.
+/// @dev A test HOLDS one - `new HarborTestDeployRun(owner, treasury, "prefix", "mainnet", cut)`, or a subclass that fixes
+///      the identity and states what it deploys (`MarketDeployRun`) - as `HarborDeployRun` describes.
 ///
-///      **Independent deployments.** A test needing MORE THAN ONE — two pegs, or two minter markets whose salt
-///      namespaces must not collide — holds two. Each carries its own `FactoryDeployer` state, so each is a
-///      separate run, exactly as they are in production.
+///      This is deliberately NOT a `BaoTest`: `new` on a `BaoTest` would instantiate a whole test contract per run.
 ///
-///      **Compiled once.** The deploy framework is a large body of code. Inherited, it is compiled into every
-///      test contract that inherits it and the optimizer processes each copy; held, it is compiled into the
-///      run alone, and a test contract carries only its tests and the run's creation code.
-///
-///      This is deliberately NOT a `BaoTest`: `new` on a `BaoTest` would instantiate a whole test contract per
-///      run. The deploy it runs is production logic, and `HarborDeployStack` itself must never inherit test code
-///      at all. What this adds for tests is what they need once it has run: the addresses of a market it built,
-///      and a settable mock in place of the one dependency it does not deploy, the price oracle.
-///
-///      The five constructor values are IDENTITY: what this run IS, fixed before it starts and constant
-///      throughout. None of them is a per-call choice, so none of them belongs in a deploy signature - the cut
-///      least of all, since the deploy's phases are fixed and only the middle one is open to it: a cut chosen by a
-///      call could reach that phase only through state one call leaves for the next. Because they are inputs rather
-///      than invented here, two runs cannot accidentally share an owner, a fee receiver, or a salt namespace —
-///      which is precisely what a multi-run test must avoid.
-contract HarborDeployRun is HarborDeployStack {
+///      The cut is IDENTITY too, the least of all a per-call choice: the deploy's phases are fixed and only the middle
+///      one is open to it, so a cut chosen by a call could reach that phase only through state one call leaves for the
+///      next. The price oracles a test's run reads are its own: it gives its salt prefix as theirs.
+contract HarborTestDeployRun is HarborDeployRun {
     // The well-known forge cheatcode address, referenced directly: this is not a test contract.
     Vm private constant _vm = Vm(0x7109709ECfa91a80626fF3989D68f67F5b1DD12D);
-
-    /// @dev Who owns every proxy this run deploys, and who its `onlyOwner` calls must come from once the run
-    ///      has handed ownership over. Production returns the Harbor multisig; a test names its own so it can
-    ///      prank as it.
-    address private immutable _owner;
-
-    /// @dev Where this run's deployments send fees. Distinct from `_owner` by construction — production
-    ///      returns the same address for both, which would leave a test measuring one balance for two
-    ///      purposes: fees arriving, and the owner's own holdings.
-    address private immutable _treasury;
-
-    /// @dev Strings cannot be immutable, so these are set once in the constructor and never written again.
-    string private _saltPrefix;
-    string private _network;
 
     /// @notice Which of a market's contracts a run deploys: the cut of production's deploy a test asks for, so that it
     ///         stands up what it needs and builds nothing by hand. Each cut names its contracts outright - it is not
@@ -73,11 +44,13 @@ contract HarborDeployRun is HarborDeployStack {
     /// @notice What this run deploys of each market it is given.
     Cut public immutable cut;
 
-    constructor(address owner_, address treasury_, string memory saltPrefix_, string memory network_, Cut cut_) {
-        _owner = owner_;
-        _treasury = treasury_;
-        _saltPrefix = saltPrefix_;
-        _network = network_;
+    constructor(
+        address owner_,
+        address treasury_,
+        string memory saltPrefix_,
+        string memory network_,
+        Cut cut_
+    ) HarborDeployRun(owner_, treasury_, saltPrefix_, saltPrefix_, network_) {
         cut = cut_;
     }
 
@@ -119,43 +92,6 @@ contract HarborDeployRun is HarborDeployStack {
                 }
             }
         }
-    }
-
-    function owner() public view override returns (address) {
-        return _owner;
-    }
-
-    function treasury() public view override returns (address) {
-        return _treasury;
-    }
-
-    /// @dev Overrides `FactoryDeployer`'s accessor, which is `virtual` for exactly this. Answering from
-    ///      constructor state means every address prediction resolves before any deploy call has run, so a
-    ///      test can take a predicted address the moment it has an instance.
-    function saltPrefix() public view override returns (string memory) {
-        return _saltPrefix;
-    }
-
-    /// @dev The counterpart of `saltPrefix()`, which lives in `FactoryDeployer`. This one has no base to
-    ///      override yet because `network` is still a deploy-call parameter there.
-    function network() public view returns (string memory) {
-        return _network;
-    }
-
-    /// @notice Run this deployment: the peg's pegged token if asked for, then each market named.
-    /// @dev The public face of `deployHarborForPeg`, which is `internal`. A run is driven from OUTSIDE —
-    ///      construct it, then tell it to deploy — and an internal function cannot be reached that way, so
-    ///      without this an instance could be built but never used.
-    ///
-    ///      Identity is not a parameter here: the salt prefix and network came from the constructor, so the
-    ///      only inputs are what this particular run deploys.
-    function deploy(
-        ConfigPeg peg,
-        Config_MinterMarket[] memory allMarkets,
-        bool deployPeg,
-        Config_MinterMarket[] memory marketsToDeploy
-    ) public {
-        deployHarborForPeg(saltPrefix(), peg, allMarkets, network(), deployPeg, marketsToDeploy);
     }
 
     /// @notice Deploy the repayment contract for the rebalance dilution exploits, with `debts` owed to `accounts` in
@@ -229,18 +165,5 @@ contract HarborDeployRun is HarborDeployStack {
         if (minter.code.length == 0) {
             revert MinterNotDeployed(minter);
         }
-    }
-}
-
-/// @notice A run told the salt prefix the price oracles were deployed under, as `Deploy_<PEG>_mainnet.run` tells one
-///         given an oracle salt.
-contract OracleSaltDeployRun is HarborDeployRun {
-    constructor(
-        address owner_,
-        address treasury_,
-        string memory saltPrefix_,
-        string memory oracleSalt
-    ) HarborDeployRun(owner_, treasury_, saltPrefix_, "mainnet", HarborDeployRun.Cut.Whole) {
-        _setOracleSaltPrefix(oracleSalt);
     }
 }

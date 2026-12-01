@@ -17,7 +17,7 @@ import {IMinter} from "@harbor/interfaces/IMinter.sol";
 
 import {Genesis_v2} from "@harbor/minter/Genesis_v2.sol";
 
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {TestMinterSetUp} from "@harbor-test/Minter_base.t.sol";
 import {TestMinterMarketConfig} from "@harbor-test/config/TestMinterMarketConfig.sol";
 import {MarketDeployRun} from "@harbor-test/harness/MarketDeployRun.sol";
@@ -46,7 +46,7 @@ contract Test_GenesisBase is TestMinterSetUp {
             new MarketDeployRun(
                 owner(),
                 treasury(),
-                HarborDeployRun.Cut.MinterAndGenesis,
+                HarborTestDeployRun.Cut.MinterAndGenesis,
                 new TestMinterMarketConfig()
             );
     }

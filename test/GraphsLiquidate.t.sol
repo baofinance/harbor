@@ -12,7 +12,7 @@ import {IStabilityPool_v3} from "@harbor/interfaces/IStabilityPool_v3.sol";
 import {IStabilityPoolManager_v2} from "@harbor/interfaces/IStabilityPoolManager_v2.sol";
 import {IMultipleRewardAccumulator_v3 as IMultipleRewardAccumulator} from "@harbor/interfaces/IMultipleRewardAccumulator_v3.sol";
 
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {TestCollateralRatioRangeSetUp} from "@harbor-test/CollateralRatio.t.sol";
 import {TestMinterMarketConfig_rebalanceThreshold130} from "@harbor-test/config/TestMinterMarketConfig_rebalanceThreshold130.sol";
 import {MarketDeployRun} from "@harbor-test/harness/MarketDeployRun.sol";
@@ -30,7 +30,7 @@ abstract contract TestGraphsLiquidateSetUp is GraphTestBase, TestCollateralRatio
             new MockStabilityPoolMarketDeployRun(
                 owner(),
                 treasury(),
-                HarborDeployRun.Cut.Market,
+                HarborTestDeployRun.Cut.Market,
                 new TestMinterMarketConfig_rebalanceThreshold130()
             );
     }

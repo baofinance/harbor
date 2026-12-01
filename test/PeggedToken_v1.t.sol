@@ -26,12 +26,12 @@ import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {ethMintersConfig} from "@harbor-script/src/Deploy_ETH_Minter.sol";
 import {usdMintersConfig} from "@harbor-script/src/Deploy_USD_Minter.sol";
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {MockPeggedTokenMarket} from "@harbor-test/mocks/MockPeggedTokenMarket.sol";
 
 /// @notice A pegged token deployed by the deploy script, its markets at their predicted minter addresses.
 abstract contract PeggedTokenSetUp is BaoForkTest, HarborForkBlocks {
-    HarborDeployRun internal run;
+    HarborTestDeployRun internal run;
     address internal token;
     /// @dev The markets, in the order of the token's list, each a `MockPeggedTokenMarket`.
     address[] internal marketAt;
@@ -48,12 +48,12 @@ abstract contract PeggedTokenSetUp is BaoForkTest, HarborForkBlocks {
     ///      minter address, after the deploy, as production's minters arrive after the token.
     function _deploy(ConfigPeg peg, Config_MinterMarket[] memory markets) internal {
         createSelectFork("mainnet", SHARED_FORK_BLOCK);
-        run = new HarborDeployRun(
+        run = new HarborTestDeployRun(
             HARBOR_MULTISIG,
             makeAddr("treasury"),
             "test_pegged",
             "mainnet",
-            HarborDeployRun.Cut.Minter
+            HarborTestDeployRun.Cut.Minter
         );
         run.ensureFactory();
         run.deploy(peg, markets, true, new Config_MinterMarket[](0));
@@ -398,12 +398,12 @@ contract PeggedToken_v1_MarketsTest is PeggedTokenSetUp {
     /// transaction for the owner to make.
     function test_theDeployAddsNoMarketToATokenThatExists() public {
         // a second run with the same salt prefix predicts the same token, which exists already
-        HarborDeployRun again = new HarborDeployRun(
+        HarborTestDeployRun again = new HarborTestDeployRun(
             HARBOR_MULTISIG,
             makeAddr("treasury"),
             "test_pegged",
             "mainnet",
-            HarborDeployRun.Cut.Minter
+            HarborTestDeployRun.Cut.Minter
         );
         again.ensureFactory();
         (ConfigPeg peg, Config_MinterMarket[] memory markets) = ethMintersConfig();

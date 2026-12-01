@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {UpgradedMarketsMatchANativeDeployChecks} from "@harbor-test/harness/UpgradedMarketsMatchANativeDeployChecks.sol";
+import {
+    UpgradedMarketsMatchANativeDeployChecks
+} from "@harbor-script/verify/upgrade-to-v4/UpgradedMarketsMatchANativeDeployChecks.sol";
 
 /// @title UpgradedMarketsMatchANativeDeployGoldTest
 /// @notice GOLD's markets, emptied then upgraded to release 1.4, compared with a native 1.4 deploy on a fork of mainnet

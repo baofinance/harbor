@@ -3,10 +3,10 @@ pragma solidity >=0.8.28 <0.9.0;
 
 import {ERC1967Utils} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Utils.sol";
 
-import {DeployedCodeLib} from "@bao-test/snap/DeployedCodeLib.sol";
-import {DeploymentCheckLib} from "@bao-test/snap/DeploymentCheckLib.sol";
-import {DeploymentSnapLib} from "@bao-test/snap/DeploymentSnapLib.sol";
-import {NodeCheck} from "@bao-test/snap/NodeCheck.sol";
+import {DeployedCodeLib} from "@bao-script/snap/DeployedCodeLib.sol";
+import {DeploymentCheckLib} from "@bao-script/snap/DeploymentCheckLib.sol";
+import {DeploymentSnapLib} from "@bao-script/snap/DeploymentSnapLib.sol";
+import {NodeCheck} from "@bao-script/snap/NodeCheck.sol";
 
 import {IBurnableRole} from "@bao/interfaces/IBurnableRole.sol";
 import {IMintableRole} from "@bao/interfaces/IMintableRole.sol";
@@ -25,9 +25,11 @@ import {pegNamed} from "@harbor-script/src/AllMintersConfig.sol";
 import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 
-import {EmptyAnchorsUpgradeSetUp} from "@harbor-test/harness/EmptyAnchorsUpgradeSetUp.sol";
-import {EmptyMarketsOpenOnV4Checks} from "@harbor-test/harness/EmptyMarketsOpenOnV4Checks.sol";
-import {UpgradedMarketsMatchANativeDeployChecks} from "@harbor-test/harness/UpgradedMarketsMatchANativeDeployChecks.sol";
+import {EmptyAnchorsUpgradeSetUp} from "@harbor-script/verify/upgrade-to-v4/EmptyAnchorsUpgradeSetUp.sol";
+import {EmptyMarketsOpenOnV4Checks} from "@harbor-script/verify/upgrade-to-v4/EmptyMarketsOpenOnV4Checks.sol";
+import {
+    UpgradedMarketsMatchANativeDeployChecks
+} from "@harbor-script/verify/upgrade-to-v4/UpgradedMarketsMatchANativeDeployChecks.sol";
 
 /// @title UpgradeToV4NodeChecks
 /// @notice What the checks of an anchor's 1.4 upgrade read on a node share: the anchor's contracts, the addresses their

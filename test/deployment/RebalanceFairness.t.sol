@@ -4,7 +4,7 @@ pragma solidity >=0.8.28 <0.9.0;
 import {BaoForkTest} from "@bao-test/BaoForkTest.sol";
 import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {ethMintersConfig} from "@harbor-script/src/Deploy_ETH_Minter.sol";
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
 import {Config_MinterMarket, MinterMarketConfigLib} from "@harbor-script/config/ConfigBase.sol";
 
@@ -30,8 +30,8 @@ import {Array} from "@bao-test/utils/Array.sol";
 contract RebalanceFairnessSetUp is BaoForkTest, HarborForkBlocks, Array {
     using MinterMarketConfigLib for Config_MinterMarket;
 
-    /// @dev The deploy run that stands the market up, held rather than inherited (see `HarborDeployRun`).
-    HarborDeployRun internal deployRun;
+    /// @dev The deploy run that stands the market up, held rather than inherited (see `HarborTestDeployRun`).
+    HarborTestDeployRun internal deployRun;
 
     // Deployed contract addresses
     address minter;
@@ -59,12 +59,12 @@ contract RebalanceFairnessSetUp is BaoForkTest, HarborForkBlocks, Array {
     function setUp() public virtual {
         // Fork mainnet so real token contracts (fxSAVE, fxUSD, etc.) exist; the run stands the factory up on it
         createSelectFork("mainnet", SHARED_FORK_BLOCK);
-        deployRun = new HarborDeployRun(
+        deployRun = new HarborTestDeployRun(
             HARBOR_MULTISIG,
             HARBOR_MULTISIG,
             "fairness_test",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
         deployRun.ensureFactory();
 

@@ -14,7 +14,7 @@ import {Minter_v4} from "@harbor/minter/Minter_v4.sol";
 import {StabilityPoolManager_v3} from "@harbor/minter/StabilityPoolManager_v3.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {TestStabilityPoolManagerSetUp_rebalanceThreshold130} from "@harbor-test/StabilityPoolManager.t.sol";
 import {TestMinterMarketConfig} from "@harbor-test/config/TestMinterMarketConfig.sol";
 import {TestMinterMarketConfig_rebalanceThreshold130} from "@harbor-test/config/TestMinterMarketConfig_rebalanceThreshold130.sol";
@@ -29,7 +29,7 @@ contract MinterV4ManagerV3MarketDeployRun is MockStabilityPoolMarketDeployRun {
         address owner_,
         address treasury_,
         TestMinterMarketConfig marketConfig_
-    ) MockStabilityPoolMarketDeployRun(owner_, treasury_, HarborDeployRun.Cut.Market, marketConfig_) {}
+    ) MockStabilityPoolMarketDeployRun(owner_, treasury_, HarborTestDeployRun.Cut.Market, marketConfig_) {}
 
     function deployMinterImplementation(
         DeploymentTypes.State memory stateData,

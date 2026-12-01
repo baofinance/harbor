@@ -14,7 +14,8 @@ import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IStabilityPool_v3} from "@harbor/interfaces/IStabilityPool_v3.sol";
 import {IStabilityPoolManager_v2} from "@harbor/interfaces/IStabilityPoolManager_v2.sol";
-import {HarborDeployRun, OracleSaltDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborDeployRun} from "@harbor-script/src/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {MockWrappedPriceOracle} from "@harbor-test/mocks/MockWrappedPriceOracle.sol";
 import {Deploy_ETH_Minter} from "@harbor-script/src/Deploy_ETH_Minter.sol";
@@ -43,19 +44,19 @@ contract HarborDeployRunTest is BaoTest, Deploy_ETH_Minter {
 
     /// Every identity value answers from the constructor, before any deploy call has run.
     function test_identityAnswersBeforeAnythingIsDeployed() public {
-        HarborDeployRun run = new HarborDeployRun(
+        HarborTestDeployRun run = new HarborTestDeployRun(
             RUN_OWNER,
             RUN_TREASURY,
             "run_identity",
             "mainnet",
-            HarborDeployRun.Cut.Market
+            HarborTestDeployRun.Cut.Market
         );
 
         assertEq(run.owner(), RUN_OWNER, "owner");
         assertEq(run.treasury(), RUN_TREASURY, "treasury");
         assertEq(run.saltPrefix(), "run_identity", "salt prefix");
         assertEq(run.network(), "mainnet", "network");
-        assertEq(uint8(run.cut()), uint8(HarborDeployRun.Cut.Market), "cut");
+        assertEq(uint8(run.cut()), uint8(HarborTestDeployRun.Cut.Market), "cut");
 
         assertNotEq(run.minterAddress(market), address(0), "a minter address resolves with nothing deployed");
     }
@@ -64,12 +65,12 @@ contract HarborDeployRunTest is BaoTest, Deploy_ETH_Minter {
     /// through, and they are distinct from each other — so a test can measure fees arriving at the treasury
     /// without that balance also being the owner's own holdings.
     function test_theRunsActorsReplaceTheProductionDefaults() public {
-        HarborDeployRun run = new HarborDeployRun(
+        HarborTestDeployRun run = new HarborTestDeployRun(
             RUN_OWNER,
             RUN_TREASURY,
             "run_actors",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
 
         assertNotEq(run.owner(), owner(), "not the production multisig this test inherits");
@@ -78,19 +79,19 @@ contract HarborDeployRunTest is BaoTest, Deploy_ETH_Minter {
 
     /// Two runs with different salt namespaces are independent deployments that cannot collide.
     function test_runsWithDifferentPrefixesResolveToDifferentContracts() public {
-        HarborDeployRun first = new HarborDeployRun(
+        HarborTestDeployRun first = new HarborTestDeployRun(
             RUN_OWNER,
             RUN_TREASURY,
             "run_first",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
-        HarborDeployRun second = new HarborDeployRun(
+        HarborTestDeployRun second = new HarborTestDeployRun(
             RUN_OWNER,
             RUN_TREASURY,
             "run_second",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
 
         assertNotEq(first.minterAddress(market), second.minterAddress(market), "minter");
@@ -101,19 +102,19 @@ contract HarborDeployRunTest is BaoTest, Deploy_ETH_Minter {
     /// Unless told otherwise, a run looks for the price oracles under its own salt prefix, so runs under different
     /// prefixes look for different oracles.
     function test_aRunFindsTheOraclesUnderItsOwnPrefix() public {
-        HarborDeployRun first = new HarborDeployRun(
+        HarborTestDeployRun first = new HarborTestDeployRun(
             RUN_OWNER,
             RUN_TREASURY,
             "run_first",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
-        HarborDeployRun second = new HarborDeployRun(
+        HarborTestDeployRun second = new HarborTestDeployRun(
             RUN_OWNER,
             RUN_TREASURY,
             "run_second",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
 
         assertEq(first.oracleSaltPrefix(), "run_first", "the run's own prefix");
@@ -127,14 +128,14 @@ contract HarborDeployRunTest is BaoTest, Deploy_ETH_Minter {
     /// A run told the oracles' salt prefix - a trial deploy beside the live one - finds each oracle exactly where a run
     /// under that prefix does, while its own contracts stay under its own prefix.
     function test_aRunGivenAnOracleSaltFindsTheOraclesThere() public {
-        HarborDeployRun live = new HarborDeployRun(
+        HarborTestDeployRun live = new HarborTestDeployRun(
             RUN_OWNER,
             RUN_TREASURY,
             "harbor_v1",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
-        HarborDeployRun trial = new OracleSaltDeployRun(RUN_OWNER, RUN_TREASURY, "test_1.3", "harbor_v1");
+        HarborDeployRun trial = new HarborDeployRun(RUN_OWNER, RUN_TREASURY, "test_1.3", "harbor_v1", "mainnet");
 
         assertEq(trial.oracleSaltPrefix(), "harbor_v1", "the oracles' prefix");
         assertEq(trial.wrappedPriceOracleAddress(market), live.wrappedPriceOracleAddress(market), "the live oracle");
@@ -145,19 +146,19 @@ contract HarborDeployRunTest is BaoTest, Deploy_ETH_Minter {
     /// contracts, so several minters can be stood up against one pegged token — each run its own instance,
     /// one peg between them.
     function test_runsSharingAPrefixResolveToTheSameContracts() public {
-        HarborDeployRun first = new HarborDeployRun(
+        HarborTestDeployRun first = new HarborTestDeployRun(
             RUN_OWNER,
             RUN_TREASURY,
             "run_shared",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
-        HarborDeployRun second = new HarborDeployRun(
+        HarborTestDeployRun second = new HarborTestDeployRun(
             RUN_OWNER,
             RUN_TREASURY,
             "run_shared",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
 
         assertEq(first.peggedTokenAddress(market), second.peggedTokenAddress(market), "one pegged token");
@@ -174,12 +175,12 @@ contract ComposedHarborDeployRunTest is BaoForkTest, HarborForkBlocks, Deploy_ET
         forkMainnetWithBaoFactory(SHARED_FORK_BLOCK);
 
         address runOwner = makeAddr("composedRunOwner");
-        HarborDeployRun run = new HarborDeployRun(
+        HarborTestDeployRun run = new HarborTestDeployRun(
             runOwner,
             makeAddr("composedRunTreasury"),
             "composed",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
 
         // The run registers ITSELF rather than the test doing it for the run: `ensureFactory` is public and
@@ -203,17 +204,17 @@ contract ComposedHarborDeployRunTest is BaoForkTest, HarborForkBlocks, Deploy_ET
 /// it does not deploy, the price oracle.
 /// @dev Forked, because the run deploys through the mainnet BaoFactory, as the composed test above does.
 contract HarborDeployRunReportsTest is BaoForkTest, HarborForkBlocks, Deploy_ETH_Minter {
-    HarborDeployRun private deployRun;
+    HarborTestDeployRun private deployRun;
     Config_MinterMarket private config;
 
     function setUp() public {
         forkMainnetWithBaoFactory(SHARED_FORK_BLOCK);
-        deployRun = new HarborDeployRun(
+        deployRun = new HarborTestDeployRun(
             makeAddr("reportsRunOwner"),
             makeAddr("reportsRunTreasury"),
             "reports",
             "mainnet",
-            HarborDeployRun.Cut.Whole
+            HarborTestDeployRun.Cut.Whole
         );
         deployRun.ensureFactory();
 
@@ -225,14 +226,14 @@ contract HarborDeployRunReportsTest is BaoForkTest, HarborForkBlocks, Deploy_ETH
     }
 
     /// @dev A run with the same markets in its configuration and a salt namespace of its own, which has deployed none.
-    function _undeployedRun() private returns (HarborDeployRun) {
+    function _undeployedRun() private returns (HarborTestDeployRun) {
         return
-            new HarborDeployRun(
+            new HarborTestDeployRun(
                 makeAddr("undeployedRunOwner"),
                 makeAddr("undeployedRunTreasury"),
                 "reports_undeployed",
                 "mainnet",
-                HarborDeployRun.Cut.Whole
+                HarborTestDeployRun.Cut.Whole
             );
     }
 
@@ -281,10 +282,10 @@ contract HarborDeployRunReportsTest is BaoForkTest, HarborForkBlocks, Deploy_ETH
 
     /// Asked about a market it has not deployed, a run reverts, naming the minter it would have deployed.
     function test_deployedMarketAddresses_revertsOnAMarketNotYetDeployed() public {
-        HarborDeployRun undeployed = _undeployedRun();
+        HarborTestDeployRun undeployed = _undeployedRun();
         address minter = undeployed.minterAddress(config);
 
-        vm.expectRevert(abi.encodeWithSelector(HarborDeployRun.MinterNotDeployed.selector, minter));
+        vm.expectRevert(abi.encodeWithSelector(HarborTestDeployRun.MinterNotDeployed.selector, minter));
         undeployed.deployedMarketAddresses(config);
     }
 
@@ -316,10 +317,10 @@ contract HarborDeployRunReportsTest is BaoForkTest, HarborForkBlocks, Deploy_ETH
     /// Before its market is deployed there is no minter reading an oracle, and a mock put there first would hide the
     /// deploy's reference to a codeless address; the run reverts, naming the minter.
     function test_installMockPriceOracle_revertsOnAMarketNotYetDeployed() public {
-        HarborDeployRun undeployed = _undeployedRun();
+        HarborTestDeployRun undeployed = _undeployedRun();
         address minter = undeployed.minterAddress(config);
 
-        vm.expectRevert(abi.encodeWithSelector(HarborDeployRun.MinterNotDeployed.selector, minter));
+        vm.expectRevert(abi.encodeWithSelector(HarborTestDeployRun.MinterNotDeployed.selector, minter));
         undeployed.installMockPriceOracle(config);
     }
 
@@ -332,7 +333,7 @@ contract HarborDeployRunReportsTest is BaoForkTest, HarborForkBlocks, Deploy_ETH
         vm.mockCall(minter, abi.encodeCall(IMinter.priceOracle, ()), abi.encode(elsewhere));
 
         vm.expectRevert(
-            abi.encodeWithSelector(HarborDeployRun.MinterReadsAnotherOracle.selector, minter, elsewhere, predicted)
+            abi.encodeWithSelector(HarborTestDeployRun.MinterReadsAnotherOracle.selector, minter, elsewhere, predicted)
         );
         deployRun.installMockPriceOracle(config);
     }
@@ -363,45 +364,45 @@ contract HarborDeployRunCutsTest is BaoForkTest, HarborForkBlocks, Deploy_ETH_Mi
 
     /// The minter's cut is the minter and what it is built from: the pegged and leveraged tokens and the reserve pool.
     function test_minterCut_deploysTheTokensTheReservePoolAndTheMinter() public {
-        (HarborDeployRun run, address[] memory deployed) = _deployCut(HarborDeployRun.Cut.Minter);
+        (HarborTestDeployRun run, address[] memory deployed) = _deployCut(HarborTestDeployRun.Cut.Minter);
         _assertDeployedExactly(deployed, _theMinterAndWhatItNeeds(run));
     }
 
     /// Genesis needs only the minter, so its cut adds Genesis and none of the stability pools or their manager.
     function test_minterAndGenesisCut_addsGenesisAndNoPool() public {
-        (HarborDeployRun run, address[] memory deployed) = _deployCut(HarborDeployRun.Cut.MinterAndGenesis);
+        (HarborTestDeployRun run, address[] memory deployed) = _deployCut(HarborTestDeployRun.Cut.MinterAndGenesis);
         _assertDeployedExactly(deployed, _and(_theMinterAndWhatItNeeds(run), "genesis", run.genesisAddress(market)));
     }
 
     /// The collateral pool's cut adds the stability pool that takes wrapped collateral.
     function test_collateralPoolCut_addsTheCollateralPool() public {
-        (HarborDeployRun run, address[] memory deployed) = _deployCut(HarborDeployRun.Cut.CollateralPool);
+        (HarborTestDeployRun run, address[] memory deployed) = _deployCut(HarborTestDeployRun.Cut.CollateralPool);
         _assertDeployedExactly(deployed, _withTheCollateralPool(run));
     }
 
     /// Both pools' cut adds the one that takes the leveraged token.
     function test_bothPoolsCut_addsBothPools() public {
-        (HarborDeployRun run, address[] memory deployed) = _deployCut(HarborDeployRun.Cut.BothPools);
+        (HarborTestDeployRun run, address[] memory deployed) = _deployCut(HarborTestDeployRun.Cut.BothPools);
         _assertDeployedExactly(deployed, _withBothPools(run));
     }
 
     /// The market's cut adds the manager that coordinates the two pools.
     function test_marketCut_addsTheManager() public {
-        (HarborDeployRun run, address[] memory deployed) = _deployCut(HarborDeployRun.Cut.Market);
+        (HarborTestDeployRun run, address[] memory deployed) = _deployCut(HarborTestDeployRun.Cut.Market);
         _assertDeployedExactly(deployed, _withTheManager(run));
     }
 
     /// Production's deploy is the market and its genesis. Stated, not derived from the cuts, so that production's
     /// deploy growing a contract none of them names fails here, naming that contract's address.
     function test_wholeCut_isTheMarketAndGenesis() public {
-        (HarborDeployRun run, address[] memory deployed) = _deployCut(HarborDeployRun.Cut.Whole);
+        (HarborTestDeployRun run, address[] memory deployed) = _deployCut(HarborTestDeployRun.Cut.Whole);
         _assertDeployedExactly(deployed, _and(_withTheManager(run), "genesis", run.genesisAddress(market)));
     }
 
     /// @dev Deploys the market with a run made with `cut`, returning the run and every address the factory deployed to
     ///      while it ran.
-    function _deployCut(HarborDeployRun.Cut cut) private returns (HarborDeployRun run, address[] memory deployed) {
-        run = new HarborDeployRun(makeAddr("cutsRunOwner"), makeAddr("cutsRunTreasury"), "cuts", "mainnet", cut);
+    function _deployCut(HarborTestDeployRun.Cut cut) private returns (HarborTestDeployRun run, address[] memory deployed) {
+        run = new HarborTestDeployRun(makeAddr("cutsRunOwner"), makeAddr("cutsRunTreasury"), "cuts", "mainnet", cut);
         run.ensureFactory();
         Config_MinterMarket[] memory marketsToDeploy = new Config_MinterMarket[](1);
         marketsToDeploy[0] = market;
@@ -429,7 +430,7 @@ contract HarborDeployRunCutsTest is BaoForkTest, HarborForkBlocks, Deploy_ETH_Mi
 
     /// @dev What every cut deploys: the peg's pegged token, which each deploy here asks for, and the minter with what
     ///      it is built from.
-    function _theMinterAndWhatItNeeds(HarborDeployRun run) private returns (Expected[] memory expected) {
+    function _theMinterAndWhatItNeeds(HarborTestDeployRun run) private returns (Expected[] memory expected) {
         expected = new Expected[](4);
         expected[0] = Expected("pegged token", run.peggedTokenAddress(market));
         expected[1] = Expected("leveraged token", run.leveragedTokenAddress(market));
@@ -437,7 +438,7 @@ contract HarborDeployRunCutsTest is BaoForkTest, HarborForkBlocks, Deploy_ETH_Mi
         expected[3] = Expected("minter", run.minterAddress(market));
     }
 
-    function _withTheCollateralPool(HarborDeployRun run) private returns (Expected[] memory) {
+    function _withTheCollateralPool(HarborTestDeployRun run) private returns (Expected[] memory) {
         return
             _and(
                 _theMinterAndWhatItNeeds(run),
@@ -446,7 +447,7 @@ contract HarborDeployRunCutsTest is BaoForkTest, HarborForkBlocks, Deploy_ETH_Mi
             );
     }
 
-    function _withBothPools(HarborDeployRun run) private returns (Expected[] memory) {
+    function _withBothPools(HarborTestDeployRun run) private returns (Expected[] memory) {
         return
             _and(
                 _withTheCollateralPool(run),
@@ -455,7 +456,7 @@ contract HarborDeployRunCutsTest is BaoForkTest, HarborForkBlocks, Deploy_ETH_Mi
             );
     }
 
-    function _withTheManager(HarborDeployRun run) private returns (Expected[] memory) {
+    function _withTheManager(HarborTestDeployRun run) private returns (Expected[] memory) {
         return _and(_withBothPools(run), "stability pool manager", run.stabilityPoolManagerAddress(market));
     }
 

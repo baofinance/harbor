@@ -15,8 +15,8 @@ import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {IHarborConfig} from "@harbor-script/config/IHarborConfig.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 
-import {EmptyAnchorsUpgradeSetUp} from "@harbor-test/harness/EmptyAnchorsUpgradeSetUp.sol";
-import {MarketHarvestCheck} from "@harbor-test/harness/MarketHarvestCheck.sol";
+import {EmptyAnchorsUpgradeSetUp} from "@harbor-script/verify/upgrade-to-v4/EmptyAnchorsUpgradeSetUp.sol";
+import {MarketHarvestCheck} from "@harbor-script/verify/upgrade-to-v4/MarketHarvestCheck.sol";
 
 /// @title EmptyMarketsOpenOnV4Checks
 /// @notice An anchor's markets not live, upgraded to release 1.4 (`EmptyAnchorsUpgradeSetUp`): each refuses retail

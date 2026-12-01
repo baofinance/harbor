@@ -7,7 +7,7 @@ import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 import {LibString} from "@solady/utils/LibString.sol";
 import {IWrappedPriceOracle} from "@bao/interfaces/IWrappedPriceOracle.sol";
 import {MinterValuationLib} from "@harbor/minter/library/MinterValuationLib.sol";
-import {HarborDeployRun} from "@harbor-test/HarborDeployRun.sol";
+import {HarborTestDeployRun} from "@harbor-test/HarborTestDeployRun.sol";
 import {ConfigMarket_USD_wBTC_mainnet} from "@harbor-script/config/markets/ConfigMarket_USD_wBTC_mainnet.sol";
 import {MinterMarketConfigLib, Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {ConfigMarket_ETH_fxUSD_mainnet} from "@harbor-script/config/markets/ConfigMarket_ETH_fxUSD_mainnet.sol";
@@ -292,7 +292,7 @@ contract ConfigAtTheLiveOracleTest is BaoForkTest, HarborForkBlocks {
     /// Every production market but one passes. USD::wBTC is the exception, which the next test holds to its reason.
     function test_aboutADollarOfCollateralIsAboutADollarOfPegged_atTheLiveOracle() public {
         createSelectFork("mainnet", LATEST);
-        HarborDeployRun addresses = _liveAddresses();
+        HarborTestDeployRun addresses = _liveAddresses();
         Config_MinterMarket[] memory markets = allMintersConfig();
         assertGt(markets.length, 1, "fixture: more than one market");
         for (uint256 i = 0; i < markets.length; i++) {
@@ -310,7 +310,7 @@ contract ConfigAtTheLiveOracleTest is BaoForkTest, HarborForkBlocks {
     /// belongs to its aggregator: a pin past that fix fails this test, and the exception above then goes.
     function test_theUSDwBTCOracle_failsThePriceScaleCheck() public {
         createSelectFork("mainnet", LATEST);
-        HarborDeployRun addresses = _liveAddresses();
+        HarborTestDeployRun addresses = _liveAddresses();
         Config_MinterMarket market = new ConfigMarket_USD_wBTC_mainnet();
         assertGt(
             _peggedBoughtByADollarOfCollateral(addresses, market),
@@ -320,14 +320,14 @@ contract ConfigAtTheLiveOracleTest is BaoForkTest, HarborForkBlocks {
     }
 
     /// @dev Used only to resolve where production's contracts are: this run deploys nothing.
-    function _liveAddresses() private returns (HarborDeployRun) {
-        return new HarborDeployRun(address(0), address(0), "harbor_v1", "mainnet", HarborDeployRun.Cut.Whole);
+    function _liveAddresses() private returns (HarborTestDeployRun) {
+        return new HarborTestDeployRun(address(0), address(0), "harbor_v1", "mainnet", HarborTestDeployRun.Cut.Whole);
     }
 
     /// @dev The pegged tokens a dollar of `market`'s wrapped collateral buys from an empty market at its live oracle's low
     ///      price and rate, by the minter's own arithmetic.
     function _peggedBoughtByADollarOfCollateral(
-        HarborDeployRun addresses,
+        HarborTestDeployRun addresses,
         Config_MinterMarket market
     ) private returns (uint256) {
         (uint256 minPrice, , uint256 minRate, ) = IWrappedPriceOracle(addresses.wrappedPriceOracleAddress(market))
