@@ -24,7 +24,8 @@ import {
 ///         their entries are read at.
 /// @dev Each check reads the node and mainnet at `MARKETS_CAPTURED_BEFORE_THE_PAUSE`, the block the emptying is read
 ///      at, where every minter and pool answers; the runner compares the node's readings with the file the reviewer
-///      approved beside the check. The read the batch is built from is made again where a check starts (`_read`), as
+///      approved beside the check. The implementations the proxies ran are read at `MANAGERS_BEFORE_THEIR_PAUSE`, the
+///      last block where the managers ran theirs. The read the batch is built from is made again where a check starts (`_read`), as
 ///      the script made it.
 abstract contract AnchorEmptyingNodeChecks is EmptyMarketsForSecondGenesisChecks, NodeCheck {
     /// @dev The check of the proxies under the anchor's key, read at `_known`'s addresses, its readings in a folder
@@ -89,9 +90,13 @@ abstract contract AnchorEmptyingDeployChecks is AnchorEmptyingNodeChecks {
 
     // The anchor's contracts, read at `MARKETS_CAPTURED_BEFORE_THE_PAUSE` and at the node's head, for the runner to
     // compare with the approved file: the deploy writes none of them. Each implementation the batch installs is the
-    // build's code of its type.
+    // build's code of its type, but a manager's restore: the implementation it ran at `MANAGERS_BEFORE_THEIR_PAUSE`.
     function test_readsTheAnchorsContracts() public {
-        checkTheDeploy(_pointCheck(_read(_anchor())), MARKETS_CAPTURED_BEFORE_THE_PAUSE);
+        checkTheDeploy(
+            _pointCheck(_read(_anchor())),
+            MARKETS_CAPTURED_BEFORE_THE_PAUSE,
+            MANAGERS_BEFORE_THEIR_PAUSE
+        );
     }
 
     // The batch installs the three emptiers, and the burner where it takes a holding, in the order its calls first
@@ -162,8 +167,13 @@ abstract contract AnchorEmptyingBatchChecks is AnchorEmptiedChecks, AnchorEmptyi
 
     // The anchor's contracts, read at `MARKETS_CAPTURED_BEFORE_THE_PAUSE` and at the batch's block, with each slot
     // the execution wrote, for the runner to compare with the approved file. Each implementation the batch installs is
-    // the build's code, and the execution replayed leaves each slot it wrote as the node holds it.
+    // the build's code, but a manager's restore, as the deploy check finds it; the execution replayed leaves each slot
+    // it wrote as the node holds it.
     function test_readsTheAnchorsContracts() public {
-        checkTheBatch(_pointCheck(_read(_anchor())), MARKETS_CAPTURED_BEFORE_THE_PAUSE);
+        checkTheBatch(
+            _pointCheck(_read(_anchor())),
+            MARKETS_CAPTURED_BEFORE_THE_PAUSE,
+            MANAGERS_BEFORE_THEIR_PAUSE
+        );
     }
 }
