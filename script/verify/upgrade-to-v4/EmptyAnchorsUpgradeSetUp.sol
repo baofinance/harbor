@@ -15,11 +15,11 @@ import {ConfigMarket_USD_stETH_mainnet} from "@harbor-script/config/markets/Conf
 import {ConfigMarket_USD_tBTC_mainnet} from "@harbor-script/config/markets/ConfigMarket_USD_tBTC_mainnet.sol";
 import {ConfigMarket_USD_wBTC_mainnet} from "@harbor-script/config/markets/ConfigMarket_USD_wBTC_mainnet.sol";
 import {AnchorEmptyingRun} from "@harbor-script/src/AnchorEmptyingRun.sol";
+import {RestoreMarketsRun} from "@harbor-script/src/RestoreMarketsRun.sol";
 import {TakenSail} from "@harbor-script/src/EmptyMarketsForSecondGenesis.sol";
 import {goldMarkets, silverMarkets} from "@harbor-script/src/GoldSilverMarkets.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {UpgradeMarketToV4} from "@harbor-script/src/UpgradeMarketToV4.sol";
-import {FROZEN_MARKETS_CAPTURE} from "@harbor-script/Upgrade_MarketsToV3_mainnet.s.sol";
 
 import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 
@@ -34,7 +34,7 @@ contract EmptyAnchorUpgradeRun is UpgradeMarketToV4 {
         string memory peg,
         Config_MinterMarket[] memory markets
     ) public returns (EmptyAnchorUpgradeInput memory) {
-        return readEmptyAnchorUpgrade(peg, markets, FROZEN_MARKETS_CAPTURE, "mainnet");
+        return readEmptyAnchorUpgrade(peg, markets);
     }
 
     function upgrade(EmptyAnchorUpgradeInput memory input) public {
@@ -44,9 +44,9 @@ contract EmptyAnchorUpgradeRun is UpgradeMarketToV4 {
 }
 
 /// @title EmptyAnchorsUpgradeSetUp
-/// @notice An anchor whose markets are not live - GOLD or SILVER, emptied first, or MCAP or USD, which never opened -
-///         upgraded to release 1.4 by the upgrade's own builder, on a fork of mainnet, for the tests to check. GOLD's
-///         emptying takes its wallet's leveraged token against a refund, as its batch does.
+/// @notice An anchor whose markets are not live - GOLD or SILVER, emptied first, MCAP, restored first, or USD - on
+///         release 1.2, upgraded to release 1.4 by the upgrade's own builder, on a fork of mainnet, for the tests to
+///         check. GOLD's emptying takes its wallet's leveraged token against a refund, as its batch does.
 /// @dev Forked at `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS` by the tests in `test/upgrade/`, one contract per anchor. The checks of the
 ///      upgrade on a node (script/verify/upgrade-to-v4/) reach the state after its batch by selecting the block it ran
 ///      in (`_upgraded`).
@@ -56,12 +56,15 @@ abstract contract EmptyAnchorsUpgradeSetUp is Test, HarborForkBlocks {
     uint256 internal constant DOLLARS_RETAIL = 1_000;
 
     AnchorEmptyingRun internal emptying;
+    RestoreMarketsRun internal restoring;
     EmptyAnchorUpgradeRun internal upgrade;
 
     function setUp() public virtual {
         _fork();
         emptying = new AnchorEmptyingRun();
         vm.makePersistent(address(emptying));
+        restoring = new RestoreMarketsRun();
+        vm.makePersistent(address(restoring));
         upgrade = new EmptyAnchorUpgradeRun();
         vm.makePersistent(address(upgrade));
     }
@@ -94,8 +97,9 @@ abstract contract EmptyAnchorsUpgradeSetUp is Test, HarborForkBlocks {
         }
     }
 
-    /// @dev The anchor's markets after their 1.4 upgrade: here, emptied first where they hold anything, then upgraded by
-    ///      the batches as the scripts build them, executed as the multisig executes them.
+    /// @dev The anchor's markets after their 1.4 upgrade: here, emptied first where they hold anything and restored first
+    ///      where they are paused, back on release 1.2, then upgraded by the batches as the scripts build them, executed
+    ///      as the multisig executes them.
     function _upgraded() internal virtual returns (Config_MinterMarket[] memory markets) {
         string memory peg = _peg();
         bytes32 name = keccak256(bytes(peg));
@@ -105,6 +109,9 @@ abstract contract EmptyAnchorsUpgradeSetUp is Test, HarborForkBlocks {
             (markets, depositors, taken) = name == keccak256("GOLD") ? goldMarkets() : silverMarkets();
             emptying.build(emptying.read(peg, markets, depositors, taken));
             emptying.execute(peg);
+        } else if (name == keccak256("MCAP")) {
+            markets = _markets();
+            restoring.restore(peg, restoring.read(markets));
         } else {
             markets = _markets();
         }

@@ -21,19 +21,16 @@ import {StabilityPool_v2_Emptier} from "@harbor-script/EmptyMarket_v2/StabilityP
 import {TestStabilityPoolV2SetUp} from "@harbor-test/harness/StabilityPoolV2SetUp.sol";
 
 /// @title StabilityPool_v2_EmptierTest
-/// @notice A paused StabilityPool_v2 emptied for a second genesis: what `StabilityPool_v2_Emptier.emptyAndPause`
-///         sends, deletes and records, what it refuses, and that it leaves the pool paused, in the state the v2 to v3
-///         upgrade takes directly. The pool is the suites' hand-built StabilityPool_v2, the version the mainnet pools
-///         ran before their pause, its state made through v2's own functions.
+/// @notice A paused StabilityPool_v2 emptied for a second genesis: what `StabilityPool_v2_Emptier.emptyAndRestore`
+///         sends, deletes and records, what it refuses, and that it restores the pool's StabilityPool_v2, in the state
+///         the v2 to v3 upgrade takes directly. The pool is the suites' hand-built StabilityPool_v2, the version the
+///         mainnet pools ran before their pause, its state made through v2's own functions.
 contract StabilityPool_v2_EmptierTest is TestStabilityPoolV2SetUp {
     /// @dev Each deposit here. Its size is free above the pool's minimum deposit, every comparison being an equality.
     uint256 internal constant DEPOSIT = 10 ether;
 
     /// @dev What each liquidation here pays the pool, in wrapped collateral.
     uint256 internal constant LIQUIDATION_PROCEEDS = 1 ether;
-
-    /// @dev What the pauser reverts every call with.
-    string internal constant PAUSED_MESSAGE = "Contract is paused and all functions are disabled";
 
     address internal pauser;
     address internal multisig;
@@ -63,23 +60,15 @@ contract StabilityPool_v2_EmptierTest is TestStabilityPoolV2SetUp {
     }
 
     function _emptyCall(address[] memory holders) internal view returns (bytes memory) {
-        return
-            abi.encodeCall(IStabilityPool_v2_Emptier.emptyAndPause, (stabilityPoolV2, holders, assetReceiver, pauser));
+        return abi.encodeCall(IStabilityPool_v2_Emptier.emptyAndRestore, (stabilityPoolV2, holders, assetReceiver));
     }
 
     /// @dev Empty the pool as the batch does: the multisig upgrades it from the pauser to the emptier, running
-    ///      `emptyAndPause` there.
+    ///      `emptyAndRestore` there.
     function _empty(address[] memory holders) internal {
         bytes memory call = _emptyCall(holders);
         vm.startPrank(multisig);
         UUPSUpgradeable(stabilityPoolCollateral).upgradeToAndCall(emptier, call);
-        vm.stopPrank();
-    }
-
-    /// @dev Put the pool back on its StabilityPool_v2 implementation, as the multisig, so its views answer.
-    function _backOnStabilityPool_v2() internal {
-        vm.startPrank(multisig);
-        UUPSUpgradeable(stabilityPoolCollateral).upgradeToAndCall(stabilityPoolV2, "");
         vm.stopPrank();
     }
 
@@ -139,30 +128,26 @@ contract StabilityPool_v2_EmptierTest is TestStabilityPoolV2SetUp {
     // ═══════════════════════════════════════════════════════════════════════
 
     // A pool nobody holds, with only a reward in it, is emptied with no holder listed.
-    function test_emptyAndPause_withNoHolder_emptiesThePool() public {
+    function test_emptyAndRestore_withNoHolder_emptiesThePool() public {
         _depositReward(steam, 1 ether);
         _pause();
 
         _empty(_list());
-
-        _backOnStabilityPool_v2();
         _assertEmpty(_list());
     }
 
     // A pool one holder holds, as a mainnet pool holds its floor, is emptied with that holder listed.
-    function test_emptyAndPause_withOneHolder_emptiesThePool() public {
+    function test_emptyAndRestore_withOneHolder_emptiesThePool() public {
         _deposit(user1, DEPOSIT);
         assertEq(IStabilityPool(stabilityPoolCollateral).assetBalanceOf(user1), DEPOSIT, "the holder before");
         _pause();
 
         _empty(_list(user1));
-
-        _backOnStabilityPool_v2();
         _assertEmpty(_list(user1));
     }
 
     // A pool two holders hold, one of them with a withdrawal requested, is emptied with both listed.
-    function test_emptyAndPause_withTwoHolders_emptiesThePool() public {
+    function test_emptyAndRestore_withTwoHolders_emptiesThePool() public {
         _deposit(user1, DEPOSIT);
         _deposit(user2, 2 * DEPOSIT);
         vm.startPrank(user1);
@@ -173,13 +158,11 @@ contract StabilityPool_v2_EmptierTest is TestStabilityPoolV2SetUp {
         _pause();
 
         _empty(_list(user1, user2));
-
-        _backOnStabilityPool_v2();
         _assertEmpty(_list(user1, user2));
     }
 
     // All the pool holds of its asset token goes to the asset receiver.
-    function test_emptyAndPause_sendsTheAnchorsToTheReceiver() public {
+    function test_emptyAndRestore_sendsTheAnchorsToTheReceiver() public {
         _deposit(user1, DEPOSIT);
         _deposit(user2, 2 * DEPOSIT);
         _pause();
@@ -191,7 +174,7 @@ contract StabilityPool_v2_EmptierTest is TestStabilityPoolV2SetUp {
     }
 
     // All the pool holds of each active reward token goes to the owner: deposited rewards and plain transfers alike.
-    function test_emptyAndPause_sendsEachRewardTokenToTheOwner() public {
+    function test_emptyAndRestore_sendsEachRewardTokenToTheOwner() public {
         _deposit(user1, DEPOSIT);
         _depositReward(steam, 1 ether);
         _depositReward(wrappedCollateralToken, 2 ether);
@@ -219,7 +202,7 @@ contract StabilityPool_v2_EmptierTest is TestStabilityPoolV2SetUp {
 
     // Every active reward token's stream record reads zero, so with no supply the pool passes the v2 to v3 upgrade's
     // test of an empty pool.
-    function test_emptyAndPause_zeroesEveryRewardStreamRecord() public {
+    function test_emptyAndRestore_zeroesEveryRewardStreamRecord() public {
         _deposit(user1, DEPOSIT);
         _depositReward(steam, 1 ether);
         _depositReward(wrappedCollateralToken, 2 ether);
@@ -230,8 +213,6 @@ contract StabilityPool_v2_EmptierTest is TestStabilityPoolV2SetUp {
         _pause();
 
         _empty(_list(user1));
-
-        _backOnStabilityPool_v2();
         assertEq(IStabilityPool(stabilityPoolCollateral).totalAssetSupply(), 0, "the supply");
         for (uint256 t = 0; t < rewardTokens.length; ++t) {
             (uint256 lastUpdate, uint256 finishAt, uint256 rate, uint256 queued) = IMultipleRewardDistributor(
@@ -247,28 +228,24 @@ contract StabilityPool_v2_EmptierTest is TestStabilityPoolV2SetUp {
     // A loss error the pool carries is set to zero. No loss the suites' liquidations make leaves one with every holder
     // at the supply's loss product, so it is written into the pool's storage, at the field after the supply's
     // two-slot record and the history's mapping and length, and read back through v2's own view first.
-    function test_emptyAndPause_zeroesTheLossError() public {
+    function test_emptyAndRestore_zeroesTheLossError() public {
         _deposit(user1, DEPOSIT);
         vm.store(stabilityPoolCollateral, bytes32(_namespaceSlot() + 5), bytes32(uint256(7)));
         assertEq(IStabilityPool(stabilityPoolCollateral).lastAssetLossError(), 7, "a loss error before");
         _pause();
 
         _empty(_list(user1));
-
-        _backOnStabilityPool_v2();
         assertEq(IStabilityPool(stabilityPoolCollateral).lastAssetLossError(), 0, "the loss error");
     }
 
     // Emptied at a later second than the history's last record, the empty supply is recorded after it.
-    function test_emptyAndPause_recordsTheEmptySupplyInItsHistory() public {
+    function test_emptyAndRestore_recordsTheEmptySupplyInItsHistory() public {
         _deposit(user1, DEPOSIT);
         uint256 length = _historyLength();
         vm.warp(block.timestamp + 1 days);
         _pause();
 
         _empty(_list(user1));
-
-        _backOnStabilityPool_v2();
         assertEq(_historyLength(), length + 1, "the history's length");
         (uint40 atDay, uint256 amount) = IStabilityPool(stabilityPoolCollateral).totalAssetSupplyHistory(length);
         assertEq(atDay, block.timestamp, "the empty record's time");
@@ -278,35 +255,36 @@ contract StabilityPool_v2_EmptierTest is TestStabilityPoolV2SetUp {
     }
 
     // Emptied in the same second as the history's last record, the empty supply is recorded over it.
-    function test_emptyAndPause_recordsTheEmptySupplyOverTheLastRecordOfTheSameSecond() public {
+    function test_emptyAndRestore_recordsTheEmptySupplyOverTheLastRecordOfTheSameSecond() public {
         _deposit(user1, DEPOSIT);
         uint256 length = _historyLength();
         _pause();
 
         _empty(_list(user1));
-
-        _backOnStabilityPool_v2();
         assertEq(_historyLength(), length, "the history's length");
         (uint40 atDay, uint256 amount) = IStabilityPool(stabilityPoolCollateral).totalAssetSupplyHistory(length - 1);
         assertEq(atDay, block.timestamp, "the last record's time");
         assertEq(amount, 0, "the last record's amount");
     }
 
-    // The emptying leaves the pool on the pauser, which refuses every call.
-    function test_emptyAndPause_returnsThePoolToThePauser() public {
+    // The emptying leaves the pool on the StabilityPool_v2 implementation it ran before the pause, which answers.
+    function test_emptyAndRestore_restoresThePoolsImplementation() public {
         _deposit(user1, DEPOSIT);
         _pause();
 
         _empty(_list(user1));
 
-        assertEq(Upgrades.getImplementationAddress(stabilityPoolCollateral), pauser, "the pool's implementation");
-        vm.expectRevert(abi.encodeWithSelector(HarborPauser_v1.Paused.selector, PAUSED_MESSAGE));
-        IStabilityPool(stabilityPoolCollateral).totalAssetSupply();
+        assertEq(
+            Upgrades.getImplementationAddress(stabilityPoolCollateral),
+            stabilityPoolV2,
+            "the pool's implementation"
+        );
+        assertEq(IStabilityPool(stabilityPoolCollateral).ASSET_TOKEN(), peggedToken, "StabilityPool_v2 answers");
     }
 
     // Listed holders who do not hold the whole supply between them are refused: an unlisted holder would be left
     // with a deposit the pool no longer backs.
-    function test_emptyAndPause_refusesHoldersThatDoNotMakeUpTheSupply() public {
+    function test_emptyAndRestore_refusesHoldersThatDoNotMakeUpTheSupply() public {
         _deposit(user1, DEPOSIT);
         _deposit(user2, 2 * DEPOSIT);
         _pause();
@@ -325,7 +303,7 @@ contract StabilityPool_v2_EmptierTest is TestStabilityPoolV2SetUp {
     }
 
     // A holder whose record predates a loss is refused: its record's amount is not what it holds.
-    function test_emptyAndPause_refusesAHolderAtAnotherLossProduct() public {
+    function test_emptyAndRestore_refusesAHolderAtAnotherLossProduct() public {
         _deposit(user1, DEPOSIT);
         _deposit(user2, 2 * DEPOSIT);
         _liquidateOnV2(DEPOSIT, LIQUIDATION_PROCEEDS);
@@ -348,12 +326,12 @@ contract StabilityPool_v2_EmptierTest is TestStabilityPoolV2SetUp {
     }
 
     // Only the owner can run the emptying.
-    function test_emptyAndPause_refusesAnyoneButTheOwner() public {
+    function test_emptyAndRestore_refusesAnyoneButTheOwner() public {
         address[] memory holders = _list();
 
         vm.startPrank(makeAddr("stranger"));
         vm.expectRevert(IHarborFixedOwnable.Unauthorized.selector);
-        IStabilityPool_v2_Emptier(emptier).emptyAndPause(stabilityPoolV2, holders, assetReceiver, pauser);
+        IStabilityPool_v2_Emptier(emptier).emptyAndRestore(stabilityPoolV2, holders, assetReceiver);
         vm.stopPrank();
     }
 
@@ -376,7 +354,8 @@ contract StabilityPool_v2_EmptierTest is TestStabilityPoolV2SetUp {
             )
         );
 
-        vm.startPrank(multisig);
+        // the pool's owner on its restored StabilityPool_v2
+        vm.startPrank(owner());
         UUPSUpgradeable(stabilityPoolCollateral).upgradeToAndCall(v3Implementation, "");
         vm.stopPrank();
 

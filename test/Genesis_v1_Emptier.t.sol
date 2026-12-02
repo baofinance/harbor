@@ -5,7 +5,6 @@ import {UnsafeUpgrades, Upgrades} from "openzeppelin-foundry-upgrades/Upgrades.s
 import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-import {HarborPauser_v1} from "@bao/HarborPauser_v1.sol";
 import {IBaoRoles} from "@bao/interfaces/IBaoRoles.sol";
 import {IHarborFixedOwnable} from "@bao/interfaces/IHarborFixedOwnable.sol";
 import {MockERC20} from "@bao-test/mocks/MockERC20.sol";
@@ -21,16 +20,13 @@ import {Genesis_v1_Emptier} from "@harbor-script/EmptyMarket_v2/Genesis_v1_Empti
 import {TestMinter_v2SetUp} from "@harbor-test/harness/Minter_v2SetUp.sol";
 
 /// @title Genesis_v1_EmptierTest
-/// @notice An ended Genesis_v1 emptied for a second genesis: what `Genesis_v1_Emptier.emptyAndPause` sends and deletes,
-///         and that it leaves the genesis paused with the records of a genesis before its first deposit, which
+/// @notice An ended Genesis_v1 emptied for a second genesis: what `Genesis_v1_Emptier.emptyAndRestore` sends and deletes,
+///         and that it restores the genesis's Genesis_v1 with the records of a genesis before its first deposit, which
 ///         Genesis_v2 takes. The genesis is a hand-built Genesis_v1 ended through the suite's Minter_v2: one depositor
 ///         claims, the others do not, as on mainnet.
 contract Genesis_v1_EmptierTest is TestMinter_v2SetUp {
     /// @dev What each depositor puts into the genesis.
     uint256 internal constant DEPOSIT = 10 ether;
-
-    /// @dev What the pauser reverts every call with.
-    string internal constant PAUSED_MESSAGE = "Contract is paused and all functions are disabled";
 
     address internal emptier;
     /// @dev The Genesis_v1 implementation the genesis runs before its pause.
@@ -96,24 +92,17 @@ contract Genesis_v1_EmptierTest is TestMinter_v2SetUp {
     function _emptyCall(address[] memory depositors) internal view returns (bytes memory) {
         return
             abi.encodeCall(
-                IGenesis_v1_Emptier.emptyAndPause,
-                (genesisV1, depositors, peggedReceiver, leveragedReceiver, pauser)
+                IGenesis_v1_Emptier.emptyAndRestore,
+                (genesisV1, depositors, peggedReceiver, leveragedReceiver)
             );
     }
 
     /// @dev Empty the genesis as the batch does: the multisig upgrades it from the pauser to the emptier, running
-    ///      `emptyAndPause` there.
+    ///      `emptyAndRestore` there.
     function _empty(address[] memory depositors) internal {
         bytes memory call = _emptyCall(depositors);
         vm.startPrank(multisig);
         UUPSUpgradeable(genesis).upgradeToAndCall(emptier, call);
-        vm.stopPrank();
-    }
-
-    /// @dev Put the genesis on `implementation`, as the multisig, so its functions answer.
-    function _onto(address implementation) internal {
-        vm.startPrank(multisig);
-        UUPSUpgradeable(genesis).upgradeToAndCall(implementation, "");
         vm.stopPrank();
     }
 
@@ -138,7 +127,7 @@ contract Genesis_v1_EmptierTest is TestMinter_v2SetUp {
     // ═══════════════════════════════════════════════════════════════════════
 
     // All the genesis holds of its pegged and leveraged tokens goes to their receivers.
-    function test_emptyAndPause_sendsEachTokenToItsReceiver() public {
+    function test_emptyAndRestore_sendsEachTokenToItsReceiver() public {
         address[] memory unclaimed = _unclaimed(1);
         _endAndPause(unclaimed);
         uint256 peggedHeld = IERC20(pegged).balanceOf(genesis);
@@ -155,7 +144,7 @@ contract Genesis_v1_EmptierTest is TestMinter_v2SetUp {
     }
 
     // Wrapped collateral the genesis holds, sent to it after its end, goes to the owner.
-    function test_emptyAndPause_sendsTheWrappedCollateralToTheOwner() public {
+    function test_emptyAndRestore_sendsTheWrappedCollateralToTheOwner() public {
         address[] memory unclaimed = _unclaimed(1);
         _endAndPause(unclaimed);
         MockERC20(wrappedCollateral).mint(genesis, 1 ether);
@@ -167,39 +156,33 @@ contract Genesis_v1_EmptierTest is TestMinter_v2SetUp {
     }
 
     // A genesis whose depositors all claimed, emptied with none listed, has not ended.
-    function test_emptyAndPause_withNoDepositor_leavesAGenesisBeforeItsFirstDeposit() public {
+    function test_emptyAndRestore_withNoDepositor_leavesAGenesisBeforeItsFirstDeposit() public {
         address[] memory unclaimed = _unclaimed(0);
         _endAndPause(unclaimed);
 
         _empty(unclaimed);
-
-        _onto(genesisV1);
         _assertBeforeItsFirstDeposit(unclaimed);
     }
 
     // A genesis with one depositor who has not claimed, emptied with that depositor listed, has not ended and the
     // depositor has no share.
-    function test_emptyAndPause_withOneDepositor_leavesAGenesisBeforeItsFirstDeposit() public {
+    function test_emptyAndRestore_withOneDepositor_leavesAGenesisBeforeItsFirstDeposit() public {
         address[] memory unclaimed = _unclaimed(1);
         _end(unclaimed);
         assertGt(IGenesis(genesis).balanceOf(unclaimed[0]), 0, "a share before");
         _pause();
 
         _empty(unclaimed);
-
-        _onto(genesisV1);
         _assertBeforeItsFirstDeposit(unclaimed);
     }
 
     // A genesis with two depositors who have not claimed, emptied with both listed, has not ended, neither has a
     // share, and it takes a new deposit.
-    function test_emptyAndPause_withTwoDepositors_leavesAGenesisBeforeItsFirstDeposit() public {
+    function test_emptyAndRestore_withTwoDepositors_leavesAGenesisBeforeItsFirstDeposit() public {
         address[] memory unclaimed = _unclaimed(2);
         _endAndPause(unclaimed);
 
         _empty(unclaimed);
-
-        _onto(genesisV1);
         _assertBeforeItsFirstDeposit(unclaimed);
         address newcomer = makeAddr("newcomer");
         _deposit(newcomer);
@@ -207,7 +190,7 @@ contract Genesis_v1_EmptierTest is TestMinter_v2SetUp {
     }
 
     // The emptying reports what it sent on and how many depositors' shares it deleted.
-    function test_emptyAndPause_emitsWhatItEmptied() public {
+    function test_emptyAndRestore_emitsWhatItEmptied() public {
         address[] memory unclaimed = _unclaimed(2);
         _endAndPause(unclaimed);
         uint256 peggedHeld = IERC20(pegged).balanceOf(genesis);
@@ -218,25 +201,24 @@ contract Genesis_v1_EmptierTest is TestMinter_v2SetUp {
         _empty(unclaimed);
     }
 
-    // The emptying leaves the genesis on the pauser, which refuses every call.
-    function test_emptyAndPause_returnsTheGenesisToThePauser() public {
+    // The emptying leaves the genesis on the Genesis_v1 implementation it ran, which answers.
+    function test_emptyAndRestore_restoresTheGenesissImplementation() public {
         address[] memory unclaimed = _unclaimed(1);
         _endAndPause(unclaimed);
 
         _empty(unclaimed);
 
-        assertEq(Upgrades.getImplementationAddress(genesis), pauser, "the genesis's implementation");
-        vm.expectRevert(abi.encodeWithSelector(HarborPauser_v1.Paused.selector, PAUSED_MESSAGE));
-        IGenesis(genesis).genesisIsEnded();
+        assertEq(Upgrades.getImplementationAddress(genesis), genesisV1, "the genesis's implementation");
+        assertEq(IGenesis(genesis).PEGGED_TOKEN(), pegged, "Genesis_v1 answers");
     }
 
     // Only the owner can run the emptying.
-    function test_emptyAndPause_refusesAnyoneButTheOwner() public {
+    function test_emptyAndRestore_refusesAnyoneButTheOwner() public {
         address[] memory depositors = _unclaimed(0);
 
         vm.startPrank(makeAddr("stranger"));
         vm.expectRevert(IHarborFixedOwnable.Unauthorized.selector);
-        IGenesis_v1_Emptier(emptier).emptyAndPause(genesisV1, depositors, peggedReceiver, leveragedReceiver, pauser);
+        IGenesis_v1_Emptier(emptier).emptyAndRestore(genesisV1, depositors, peggedReceiver, leveragedReceiver);
         vm.stopPrank();
     }
 
@@ -246,7 +228,9 @@ contract Genesis_v1_EmptierTest is TestMinter_v2SetUp {
         _endAndPause(unclaimed);
         _empty(unclaimed);
 
-        _onto(address(new Genesis_v2(minter, wrappedCollateral, pegged, leveraged)));
+        // as the genesis's owner on its restored Genesis_v1
+        address genesisV2 = address(new Genesis_v2(minter, wrappedCollateral, pegged, leveraged));
+        UUPSUpgradeable(genesis).upgradeToAndCall(genesisV2, "");
 
         _assertBeforeItsFirstDeposit(unclaimed);
         address newcomer = makeAddr("newcomer");

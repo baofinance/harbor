@@ -9,10 +9,11 @@ import {DeploymentTypes} from "@bao-script/deployment/DeploymentTypes.sol";
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {EmptyMarketsForSecondGenesis, TakenSail} from "@harbor-script/src/EmptyMarketsForSecondGenesis.sol";
 import {FROZEN_MARKETS_CAPTURE} from "@harbor-script/Upgrade_MarketsToV3_mainnet.s.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 
 /// @notice The emptying as the scripts run it, held by a test: its read and its build, then the batch executed as the
 ///         multisig executes it.
-contract AnchorEmptyingRun is EmptyMarketsForSecondGenesis {
+contract AnchorEmptyingRun is EmptyMarketsForSecondGenesis, HarborForkBlocks {
     constructor() {
         _setSaltPrefix("harbor_v1");
     }
@@ -23,7 +24,16 @@ contract AnchorEmptyingRun is EmptyMarketsForSecondGenesis {
         address[][] memory genesisDepositors,
         TakenSail[][] memory takenSails
     ) public returns (AnchorEmptyingInput memory) {
-        return readAnchorEmptying(anchor, markets, genesisDepositors, takenSails, FROZEN_MARKETS_CAPTURE, "mainnet");
+        return
+            readAnchorEmptying(
+                anchor,
+                markets,
+                genesisDepositors,
+                takenSails,
+                FROZEN_MARKETS_CAPTURE,
+                MANAGERS_BEFORE_THEIR_PAUSE,
+                "mainnet"
+            );
     }
 
     /// @dev Deploy the emptiers and queue the batch, as the script does; returns the deployment state the build made,

@@ -7,12 +7,14 @@ import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {EmptyMarketsForSecondGenesis, TakenSail} from "@harbor-script/src/EmptyMarketsForSecondGenesis.sol";
 import {silverMarkets} from "@harbor-script/src/GoldSilverMarkets.sol";
 import {FROZEN_MARKETS_CAPTURE} from "@harbor-script/Upgrade_MarketsToV3_mainnet.s.sol";
+import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 
 /// @notice Empty SILVER's two paused markets for a second genesis, as one Safe batch, by the two steps of
 ///         `EmptyMarketsForSecondGenesis` the tests run: read them at the capture's block, the last before the pause,
-///         then deploy the emptiers and save the batch at the chain's head.
+///         and the managers at the last block before theirs, then deploy the emptiers and save the batch at the chain's
+///         head. The batch leaves every contract on the implementation it ran before the pause.
 /// @dev Run with: lib/bao-base/run run-script EmptyMarkets_SILVER_mainnet --salt harbor_v1 --network mainnet
-contract EmptyMarkets_SILVER_mainnet is Script, EmptyMarketsForSecondGenesis {
+contract EmptyMarkets_SILVER_mainnet is Script, EmptyMarketsForSecondGenesis, HarborForkBlocks {
     function build() internal override {
         // The config objects are script-side inputs, created outside the broadcast so they are not deployed.
         (
@@ -26,6 +28,7 @@ contract EmptyMarkets_SILVER_mainnet is Script, EmptyMarketsForSecondGenesis {
             genesisDepositors,
             takenSails,
             FROZEN_MARKETS_CAPTURE,
+            MANAGERS_BEFORE_THEIR_PAUSE,
             "mainnet"
         );
 

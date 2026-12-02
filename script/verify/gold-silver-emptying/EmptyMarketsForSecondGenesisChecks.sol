@@ -21,6 +21,7 @@ import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {pauserNamed} from "@harbor-script/src/Pausers.sol";
 
 import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
+import {EmptyRelease12MarketChecks} from "@harbor-script/verify/EmptyRelease12MarketChecks.sol";
 
 /// @title EmptyMarketsForSecondGenesisChecks
 /// @notice What the checks of GOLD's and SILVER's emptying share: the run that reads and builds the batch as the
@@ -116,11 +117,12 @@ abstract contract EmptyMarketsForSecondGenesisChecks is Test, HarborForkBlocks {
 /// @title AnchorEmptiedChecks
 /// @notice An anchor's paused markets after the batch that empties them: every supply, count and record at zero, each
 ///         holding taken gone from its holder, every pool empty by the v3 upgrade's test, every genesis as one before
-///         its first deposit, and every contract paused.
+///         its first deposit, every contract on the implementation it ran before the pause, a retail mint of either
+///         token refused, and a rebalance refused.
 /// @dev Each check reads the emptying on the fork the checks start on, then reaches the state after the batch
 ///      (`_afterTheBatch`): here by building and executing it in memory; in the batch's check on a node, by selecting
 ///      the block it ran in.
-abstract contract AnchorEmptiedChecks is EmptyMarketsForSecondGenesisChecks {
+abstract contract AnchorEmptiedChecks is EmptyMarketsForSecondGenesisChecks, EmptyRelease12MarketChecks {
     /// @dev Reach the state after the batch from the fork the checks start on: here, by building the batch as the
     ///      script builds it, deploying the emptiers on the fork, then executing it as the multisig executes it.
     function _afterTheBatch(EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input) internal virtual {
@@ -144,8 +146,8 @@ abstract contract AnchorEmptiedChecks is EmptyMarketsForSecondGenesisChecks {
         }
     }
 
-    // After the batch no anchor token or leveraged token of the anchor's markets is outstanding, and each minter, back
-    // on its Minter_v2, counts and records nothing.
+    // After the batch no anchor token or leveraged token of the anchor's markets is outstanding, and each minter counts
+    // and records nothing.
     function test_leavesEverySupplyCountAndRecordAtZero() public {
         EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input = _emptied();
 
@@ -153,7 +155,6 @@ abstract contract AnchorEmptiedChecks is EmptyMarketsForSecondGenesisChecks {
         for (uint256 i = 0; i < input.markets.length; ++i) {
             MarketAddresses memory a = run.marketAddresses(input.markets[i].market);
             assertEq(IERC20(a.leveraged).totalSupply(), 0, "a leveraged supply");
-            _backOn(a.minter, input.markets[i].minterImplementation);
             assertEq(IMinter(a.minter).peggedTokenBalance(), 0, "the minter's pegged count");
             assertEq(IMinter(a.minter).collateralTokenBalance(), 0, "the minter's backing record");
         }
@@ -184,29 +185,25 @@ abstract contract AnchorEmptiedChecks is EmptyMarketsForSecondGenesisChecks {
         }
     }
 
-    // Each pool, back on its StabilityPool_v2, has no supply and every reward stream record zero: the pool the v2 to v3
-    // upgrade takes directly.
+    // Each pool has no supply and every reward stream record zero: the pool the v2 to v3 upgrade takes directly.
     function test_leavesEveryPoolEmptyByTheV3ToolsTest() public {
         EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input = _emptied();
 
         for (uint256 i = 0; i < input.markets.length; ++i) {
             MarketAddresses memory a = run.marketAddresses(input.markets[i].market);
-            _backOn(a.collateralPool, input.markets[i].collateralPoolImplementation);
-            _backOn(a.leveragedPool, input.markets[i].leveragedPoolImplementation);
             _assertPoolEmpty(a.collateralPool);
             _assertPoolEmpty(a.leveragedPool);
         }
     }
 
-    // Each genesis, back on its Genesis_v1, is left with the records of a genesis before its first deposit: not ended,
-    // no share for any depositor who had not claimed, and the totals recorded at an end zero - read from its namespace,
-    // as the genesis exposes them only through `claimable`, which an unended genesis refuses.
+    // Each genesis is left with the records of a genesis before its first deposit: not ended, no share for any
+    // depositor who had not claimed, and the totals recorded at an end zero - read from its namespace, as the genesis
+    // exposes them only through `claimable`, which an unended genesis refuses.
     function test_leavesEveryGenesisAsBeforeItsFirstDeposit() public {
         EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input = _emptied();
 
         for (uint256 i = 0; i < input.markets.length; ++i) {
             address genesis = run.genesisAddress(input.markets[i].market);
-            _backOn(genesis, input.markets[i].genesisImplementation);
             assertFalse(IGenesis(genesis).genesisIsEnded(), "the genesis has not ended");
             for (uint256 d = 0; d < input.markets[i].genesisDepositors.length; ++d) {
                 assertEq(IGenesis(genesis).balanceOf(input.markets[i].genesisDepositors[d]), 0, "a depositor's share");
@@ -221,18 +218,50 @@ abstract contract AnchorEmptiedChecks is EmptyMarketsForSecondGenesisChecks {
         }
     }
 
-    // Every minter, pool, manager and genesis of the anchor's markets runs the pauser after the batch, and refuses
-    // every call.
-    function test_leavesEveryContractPaused() public {
+    // Every minter, pool, manager and genesis of the anchor's markets runs, after the batch, the implementation it ran
+    // before the pause, as the read found them: the minters and pools at the capture, the managers before their own
+    // pause.
+    function test_restoresEveryContractsImplementationBeforeThePause() public {
         EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input = _emptied();
 
         for (uint256 i = 0; i < input.markets.length; ++i) {
-            MarketAddresses memory a = run.marketAddresses(input.markets[i].market);
-            _assertPaused(a.minter);
-            _assertPaused(a.collateralPool);
-            _assertPaused(a.leveragedPool);
-            _assertPaused(a.manager);
-            _assertPaused(run.genesisAddress(input.markets[i].market));
+            EmptyMarketsForSecondGenesis.MarketEmptyingInput memory market = input.markets[i];
+            MarketAddresses memory a = run.marketAddresses(market.market);
+            assertEq(Upgrades.getImplementationAddress(a.minter), market.minterImplementation, "the minter");
+            assertEq(
+                Upgrades.getImplementationAddress(a.collateralPool),
+                market.collateralPoolImplementation,
+                "the collateral pool"
+            );
+            assertEq(
+                Upgrades.getImplementationAddress(a.leveragedPool),
+                market.leveragedPoolImplementation,
+                "the leveraged pool"
+            );
+            assertEq(Upgrades.getImplementationAddress(a.manager), market.managerImplementation, "the manager");
+            assertEq(
+                Upgrades.getImplementationAddress(run.genesisAddress(market.market)),
+                market.genesisImplementation,
+                "the genesis"
+            );
+        }
+    }
+
+    // A retail mint of either token on each emptied market is refused (`_assertRefusesARetailMint`).
+    function test_refusesARetailMintOfEitherToken() public {
+        EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input = _emptied();
+
+        for (uint256 i = 0; i < input.markets.length; ++i) {
+            _assertRefusesARetailMint(run.marketAddresses(input.markets[i].market));
+        }
+    }
+
+    // A rebalance of each emptied market is refused (`_assertRefusesARebalance`).
+    function test_refusesARebalance() public {
+        EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input = _emptied();
+
+        for (uint256 i = 0; i < input.markets.length; ++i) {
+            _assertRefusesARebalance(run.marketAddresses(input.markets[i].market));
         }
     }
 }

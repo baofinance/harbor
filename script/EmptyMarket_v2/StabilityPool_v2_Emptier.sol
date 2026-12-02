@@ -18,7 +18,8 @@ import {IStabilityPool_v2_Emptier} from "@harbor-script/EmptyMarket_v2/IStabilit
 
 /// @title StabilityPool_v2_Emptier
 /// @notice One-shot throwaway implementation that empties a paused StabilityPool_v2 for a second genesis, run atomically
-///         as a TEMPORARY proxy implementation between two pauses. `emptyAndPause`, in one transaction:
+///         as a TEMPORARY proxy implementation between the pauser and the pool's own StabilityPool_v2.
+///         `emptyAndRestore`, in one transaction:
 ///           1. deletes each listed holder's record and withdrawal request, refusing a record at another loss product
 ///              than the supply's, and holders who do not hold the whole supply between them: so every balance it
 ///              deletes is the record's amount, and no unlisted holder is left with a deposit the pool no longer backs;
@@ -27,11 +28,11 @@ import {IStabilityPool_v2_Emptier} from "@harbor-script/EmptyMarket_v2/IStabilit
 ///           3. sends all the pool holds of its asset token to the asset receiver;
 ///           4. deletes each active reward token's stream record, and sends all the pool holds of that token to the
 ///              owner;
-///           5. upgrades the proxy to the pauser.
+///           5. upgrades the proxy back to the StabilityPool_v2 implementation the pool ran.
 ///         The pool it leaves has no supply and every reward stream record zero: the state in which the v2 to v3 upgrade
 ///         takes a pool directly, with no migration.
 /// @dev Owner-gated and single-shot by construction: it upgrades away from itself in the same transaction, so
-///      `emptyAndPause` can never run twice. Storage safety: it reaches each namespace it touches (the pool's and the
+///      `emptyAndRestore` can never run twice. Storage safety: it reaches each namespace it touches (the pool's and the
 ///      linear distributor's) through StabilityPool_v2's own struct types at the namespaces' ERC-7201 slots, which
 ///      storage-successor verifies against their canonical hashes; the bao-upgrades-from below makes storage-successor
 ///      compare those structs against StabilityPool_v2's same namespaces. OZ sees only @custom:oz-upgrades and validates
@@ -61,11 +62,10 @@ contract StabilityPool_v2_Emptier is Initializable, UUPSUpgradeable, HarborFixed
     }
 
     /// @inheritdoc IStabilityPool_v2_Emptier
-    function emptyAndPause(
+    function emptyAndRestore(
         address stabilityPoolV2,
         address[] calldata holders,
-        address assetReceiver,
-        address pauser
+        address assetReceiver
     ) external onlyOwner {
         StabilityPool_v2.StabilityPoolStorage storage $pool = _stabilityPoolStorage();
         StabilityPool_v2.TokenBalance memory supply = $pool.totalAssetSupply;
@@ -114,7 +114,7 @@ contract StabilityPool_v2_Emptier is Initializable, UUPSUpgradeable, HarborFixed
 
         emit PoolEmptied(supply.amount, assetReceiver, assets);
 
-        upgradeToAndCall(pauser, "");
+        upgradeToAndCall(stabilityPoolV2, "");
     }
 
     /// @inheritdoc UUPSUpgradeable

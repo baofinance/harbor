@@ -10,31 +10,37 @@ The checks of the batches that empty GOLD's and SILVER's paused markets, built b
 One Safe batch per anchor, read at the capture's block 26,248,723, the last before the pause, and built at the chain's
 head:
 
-1. Each genesis is emptied by `Genesis_v1_Emptier` and paused again: its anchors go to the anchor's redeeming minter
-   (the stETH market's) and its leveraged token to its own minter, and its records become those of a genesis before
-   its first deposit.
+1. Each genesis is emptied by `Genesis_v1_Emptier` and put back on its `Genesis_v1`: its anchors go to the anchor's
+   redeeming minter (the stETH market's) and its leveraged token to its own minter, and its records become those of a
+   genesis before its first deposit.
 2. The multisig's own holdings of the market's tokens go to the minters.
 3. Each leveraged token holding the batch takes is refunded by the multisig, in the market's wrapped collateral. The
    token is then upgraded to `MintableBurnableERC20_v1_Burner`, which burns the holding without the holder's approval
    and restores the token's own implementation. GOLD's batch takes `0xf1e7…8060`'s GOLD::fxUSD leveraged token
    (`script/src/GoldSilverMarkets.sol`). SILVER's takes nothing.
-4. Each pool is emptied by `StabilityPool_v2_Emptier` and paused again.
-5. Each minter is emptied by `Minter_v2_Emptier` and paused again, the redeeming one first. It pays each beneficiary
-   what its own Minter_v2 redeemed for their tokens at the capture's block, and the rest to the multisig.
+4. Each pool is emptied by `StabilityPool_v2_Emptier` and put back on its `StabilityPool_v2`.
+5. Each minter is emptied by `Minter_v2_Emptier` and put back on its `Minter_v2`, the redeeming one first. It pays
+   each beneficiary what its own Minter_v2 redeemed for their tokens at the capture's block, and the rest to the
+   multisig.
+6. Each manager is upgraded back to its `StabilityPoolManager_v1`, read at `MANAGERS_BEFORE_THEIR_PAUSE`, the last
+   block before the managers' pause.
+
+Every contract ends on the implementation it ran before the pause, none paused.
 
 The build refuses while a token of the market is held outside the market's contracts, the multisig and the holdings
 it takes.
 
 ## What the checks read
 
-Each check reads the node the deploy or the batch ran on, and compares it with mainnet at `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`. It
-deploys, builds and executes nothing. The anchor's contracts are paused from `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE` on, so what they
-hold and record at that block is what they hold and record until the batch. Each check first reads the emptying as
-the script reads it, at the capture's block on mainnet, so `mainnet` needs archival access, for a local node too.
+Each check reads the node the deploy or the batch ran on, and mainnet at `MARKETS_CAPTURED_BEFORE_THE_PAUSE`, the
+capture's block, where every minter and pool answers; the managers already run the pauser there. It deploys, builds
+and executes nothing. The anchor's contracts are paused from `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE` on, so what they hold
+and record at the capture is what they hold and record until the batch. Each check first reads the emptying as the
+script reads it, at the capture's block on mainnet, so `mainnet` needs archival access, for a local node too.
 
 `EmptyMarkets_<ANCHOR>_mainnet_Deploy`, at the node's head after the deploy:
-- nothing of the anchor's contracts differs from `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`, storage and account facts, and each
-  implementation the batch installs is the build's code of its type;
+- the anchor's contracts as the approved file holds them: the deploy writes none of them, so it holds the pause's
+  changes alone. Each implementation the batch installs is the build's code of its type;
 - the batch installs the three emptiers, and the burner where it takes a holding, each owned by the multisig;
 - each minter, pool and manager is on the pauser, each genesis on its Genesis_v1, and the read the batch is built from
   passes there: each genesis and pool holds what it held at the capture, every token of the anchor is held by its
@@ -42,24 +48,19 @@ the script reads it, at the capture's block on mainnet, so `mainnet` needs archi
 
 `EmptyMarkets_<ANCHOR>_mainnet_Batch`, at the block the batch ran in:
 - each implementation the batch installs is the build's code of its type, as the deploy check finds it, and the
-  batch grants and removes no role on the anchor's contracts (their `RolesUpdated` logs);
+  execution, replayed, leaves each slot it wrote as the node holds it;
 - the end state of `EmptyMarketsForSecondGenesisChecks.sol` (`AnchorEmptiedChecks`), in this folder: every supply, count
   and record at zero, each holding taken gone from its holder, every pool empty by the v3 upgrade's test, every
-  genesis as one before its first deposit, and every contract paused;
-- every change to the anchor's contracts claimed with the value it ends with (`EmptyingChecks.sol`): each genesis on
-  the pauser with the records of one before its first deposit, each pool's supply recorded empty and its holders'
-  records and reward stream records deleted, each minter's record zero, every balance and supply of the anchor's
-  tokens zero, and the views that follow from them;
-- every transfer of the anchor's tokens, and into or out of its contracts and the multisig, in the batch's execution
-  expected, each amount read at `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`: all each contract held, to its receiver; each payment, what
-  its minter's own Minter_v2 redeems at the capture's block; each refund, from the multisig's list.
+  genesis as one before its first deposit, every contract on the implementation it ran before the pause, and a retail
+  mint of either token and a rebalance refused (`../EmptyRelease12MarketChecks.sol`);
+- the anchor's contracts as the approved file holds them (`EmptyingChecks.sol` names what is read), with each slot
+  the execution wrote, and the execution's transfers, role updates and ether: all each contract held, to its
+  receiver; each payment, what its minter's own Minter_v2 redeems at the capture's block; each refund, from the
+  multisig's list.
 
-A view also reads the block's time and other contracts, such as an oracle: its change between the two blocks needs no
-claim. A claim on a view is checked as any other.
-
-The checks write each anchor's readings at both blocks, its changes and what claims each, to
-`tmp/verify/<check>/checks/<ANCHOR>/`, beside the listing and, for a batch, the transfers and role updates its
-execution logged.
+The checks write each anchor's readings at both blocks to `tmp/verify/<check>/checks/<ANCHOR>/`, beside the listing
+and, for a batch, the transfers and role updates its execution logged. The approved files are
+`EmptyMarkets_<ANCHOR>_mainnet_{Deploy,Batch}.<ANCHOR>.approved.tsv` in this folder.
 
 ## Running them
 

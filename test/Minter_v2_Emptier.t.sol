@@ -5,7 +5,6 @@ import {Upgrades} from "openzeppelin-foundry-upgrades/Upgrades.sol";
 import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-import {HarborPauser_v1} from "@bao/HarborPauser_v1.sol";
 import {MintableBurnableERC20_v1} from "@bao/MintableBurnableERC20_v1.sol";
 import {IBaoRoles} from "@bao/interfaces/IBaoRoles.sol";
 import {IHarborFixedOwnable} from "@bao/interfaces/IHarborFixedOwnable.sol";
@@ -21,15 +20,12 @@ import {Minter_v2_Emptier} from "@harbor-script/EmptyMarket_v2/Minter_v2_Emptier
 import {TestMinter_v2SetUp} from "@harbor-test/harness/Minter_v2SetUp.sol";
 
 /// @title Minter_v2_EmptierTest
-/// @notice A paused Minter_v2 emptied for a second genesis: what `Minter_v2_Emptier.emptyAndPause` burns, pays and
-///         records, and that it leaves the minter paused. The minter is a hand-built Minter_v2 fixture, the version the
-///         mainnet minters ran before their pause, its state minted through v2's own free mints.
+/// @notice A paused Minter_v2 emptied for a second genesis: what `Minter_v2_Emptier.emptyAndRestore` burns, pays and
+///         records, and that it restores the minter's Minter_v2. The minter is a hand-built Minter_v2 fixture, the
+///         version the mainnet minters ran before their pause, its state minted through v2's own free mints.
 contract Minter_v2_EmptierTest is TestMinter_v2SetUp {
     /// @dev The wrapped collateral each of the fixture's two free mints takes.
     uint256 internal constant MINTED = 10 ether;
-
-    /// @dev What the pauser reverts every call with.
-    string internal constant PAUSED_MESSAGE = "Contract is paused and all functions are disabled";
 
     address internal emptier;
     address internal holder;
@@ -84,18 +80,11 @@ contract Minter_v2_EmptierTest is TestMinter_v2SetUp {
     }
 
     /// @dev Empty the minter as the batch does: the multisig upgrades it from the pauser to the emptier, running
-    ///      `emptyAndPause` there.
+    ///      `emptyAndRestore` there.
     function _empty(IMinter_v2_Emptier.Payment[] memory payments) internal {
-        bytes memory call = abi.encodeCall(IMinter_v2_Emptier.emptyAndPause, (minterV2, payments, pauser));
+        bytes memory call = abi.encodeCall(IMinter_v2_Emptier.emptyAndRestore, (minterV2, payments));
         vm.startPrank(multisig);
         UUPSUpgradeable(minter).upgradeToAndCall(emptier, call);
-        vm.stopPrank();
-    }
-
-    /// @dev Put the minter back on its Minter_v2 implementation, as the multisig, so its views answer.
-    function _backOnMinter_v2() internal {
-        vm.startPrank(multisig);
-        UUPSUpgradeable(minter).upgradeToAndCall(minterV2, "");
         vm.stopPrank();
     }
 
@@ -119,7 +108,7 @@ contract Minter_v2_EmptierTest is TestMinter_v2SetUp {
     // ═══════════════════════════════════════════════════════════════════════
 
     // The minter burns all it holds of both its tokens, so neither has any supply left.
-    function test_emptyAndPause_burnsAllItHolds() public {
+    function test_emptyAndRestore_burnsAllItHolds() public {
         assertGt(IERC20(pegged).totalSupply(), 0, "pegged outstanding before");
         assertGt(IERC20(leveraged).totalSupply(), 0, "leveraged outstanding before");
 
@@ -130,7 +119,7 @@ contract Minter_v2_EmptierTest is TestMinter_v2SetUp {
     }
 
     // With no payment, all the wrapped collateral the minter held goes to the owner.
-    function test_emptyAndPause_withNoPayment_paysAllToTheOwner() public {
+    function test_emptyAndRestore_withNoPayment_paysAllToTheOwner() public {
         IMinter_v2_Emptier.Payment[] memory payments = _payments(0);
 
         _empty(payments);
@@ -139,7 +128,7 @@ contract Minter_v2_EmptierTest is TestMinter_v2SetUp {
     }
 
     // One payment is paid its amount, and the rest goes to the owner.
-    function test_emptyAndPause_withOnePayment_paysItAndTheRestToTheOwner() public {
+    function test_emptyAndRestore_withOnePayment_paysItAndTheRestToTheOwner() public {
         IMinter_v2_Emptier.Payment[] memory payments = _payments(1);
 
         _empty(payments);
@@ -148,7 +137,7 @@ contract Minter_v2_EmptierTest is TestMinter_v2SetUp {
     }
 
     // Each of two payments is paid its amount, and the rest goes to the owner.
-    function test_emptyAndPause_withTwoPayments_paysEachAndTheRestToTheOwner() public {
+    function test_emptyAndRestore_withTwoPayments_paysEachAndTheRestToTheOwner() public {
         IMinter_v2_Emptier.Payment[] memory payments = _payments(2);
 
         _empty(payments);
@@ -157,38 +146,36 @@ contract Minter_v2_EmptierTest is TestMinter_v2SetUp {
     }
 
     // The minter's recorded pegged count and backing are zero, as Minter_v2 itself reads them.
-    function test_emptyAndPause_zeroesTheCountAndTheRecord() public {
+    function test_emptyAndRestore_zeroesTheCountAndTheRecord() public {
         assertGt(countBefore, 0, "a count before");
         assertGt(recordBefore, 0, "a record before");
 
         _empty(_payments(0));
-        _backOnMinter_v2();
 
         assertEq(IMinter(minter).peggedTokenBalance(), 0, "the pegged count");
         assertEq(IMinter(minter).collateralTokenBalance(), 0, "the backing record");
     }
 
     // The emptying reports the count and the record it set to zero, and what it paid the owner.
-    function test_emptyAndPause_emitsWhatItEmptied() public {
+    function test_emptyAndRestore_emitsWhatItEmptied() public {
         vm.expectEmit(minter);
         emit IMinter_v2_Emptier.MinterEmptied(countBefore, recordBefore, heldBefore);
 
         _empty(_payments(0));
     }
 
-    // The emptying leaves the minter on the pauser, which refuses every call.
-    function test_emptyAndPause_returnsTheMinterToThePauser() public {
+    // The emptying leaves the minter on the Minter_v2 implementation it ran before the pause, which answers.
+    function test_emptyAndRestore_restoresTheMintersImplementation() public {
         _empty(_payments(0));
 
-        assertEq(Upgrades.getImplementationAddress(minter), pauser, "the minter's implementation");
-        vm.expectRevert(abi.encodeWithSelector(HarborPauser_v1.Paused.selector, PAUSED_MESSAGE));
-        IMinter(minter).peggedTokenBalance();
+        assertEq(Upgrades.getImplementationAddress(minter), minterV2, "the minter's implementation");
+        assertEq(IMinter(minter).PEGGED_TOKEN(), pegged, "Minter_v2 answers");
     }
 
     // Pegged tokens held outside the minter leave a supply, and the emptying refuses.
-    function test_emptyAndPause_refusesWhilePeggedRemainsOutside() public {
+    function test_emptyAndRestore_refusesWhilePeggedRemainsOutside() public {
         _mintOutside(pegged, 1 ether);
-        bytes memory call = abi.encodeCall(IMinter_v2_Emptier.emptyAndPause, (minterV2, _payments(0), pauser));
+        bytes memory call = abi.encodeCall(IMinter_v2_Emptier.emptyAndRestore, (minterV2, _payments(0)));
 
         vm.startPrank(multisig);
         vm.expectRevert(abi.encodeWithSelector(IMinter_v2_Emptier.SupplyRemains.selector, pegged, 1 ether));
@@ -197,9 +184,9 @@ contract Minter_v2_EmptierTest is TestMinter_v2SetUp {
     }
 
     // Leveraged tokens held outside the minter, as in a holder's wallet, leave a supply, and the emptying refuses.
-    function test_emptyAndPause_refusesWhileLeveragedRemainsOutside() public {
+    function test_emptyAndRestore_refusesWhileLeveragedRemainsOutside() public {
         _mintOutside(leveraged, 1 ether);
-        bytes memory call = abi.encodeCall(IMinter_v2_Emptier.emptyAndPause, (minterV2, _payments(0), pauser));
+        bytes memory call = abi.encodeCall(IMinter_v2_Emptier.emptyAndRestore, (minterV2, _payments(0)));
 
         vm.startPrank(multisig);
         vm.expectRevert(abi.encodeWithSelector(IMinter_v2_Emptier.SupplyRemains.selector, leveraged, 1 ether));
@@ -208,12 +195,12 @@ contract Minter_v2_EmptierTest is TestMinter_v2SetUp {
     }
 
     // Only the owner can run the emptying.
-    function test_emptyAndPause_refusesAnyoneButTheOwner() public {
+    function test_emptyAndRestore_refusesAnyoneButTheOwner() public {
         IMinter_v2_Emptier.Payment[] memory payments = _payments(0);
 
         vm.startPrank(makeAddr("stranger"));
         vm.expectRevert(IHarborFixedOwnable.Unauthorized.selector);
-        IMinter_v2_Emptier(emptier).emptyAndPause(minterV2, payments, pauser);
+        IMinter_v2_Emptier(emptier).emptyAndRestore(minterV2, payments);
         vm.stopPrank();
     }
 }

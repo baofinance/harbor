@@ -2,7 +2,7 @@
 pragma solidity >=0.8.28 <0.9.0;
 
 /// @notice The one-shot emptying of an ended Genesis_v1 for a second genesis: it sends its tokens on, leaves the records
-///         a genesis has before its first deposit, and is paused.
+///         a genesis has before its first deposit, and restores its Genesis_v1.
 interface IGenesis_v1_Emptier {
     /// @notice The genesis was emptied: it sent on `pegged` of its pegged token and `leveraged` of its leveraged token,
     ///         and deleted the shares of `depositors` depositors with its totals and its ended flag.
@@ -10,13 +10,12 @@ interface IGenesis_v1_Emptier {
 
     /// @notice Send all the genesis holds of its pegged token to `peggedReceiver`, of its leveraged token to
     ///         `leveragedReceiver`, and of its wrapped collateral to the owner; delete each of `depositors`' shares,
-    ///         the totals recorded at its end and its ended flag; then upgrade the proxy to `pauser`. The three tokens
-    ///         are read from `genesisV1`, the Genesis_v1 implementation the genesis ran.
-    function emptyAndPause(
+    ///         the totals recorded at its end and its ended flag; then upgrade the proxy back to `genesisV1`, the
+    ///         Genesis_v1 implementation the genesis ran, which the three tokens are read from.
+    function emptyAndRestore(
         address genesisV1,
         address[] calldata depositors,
         address peggedReceiver,
-        address leveragedReceiver,
-        address pauser
+        address leveragedReceiver
     ) external;
 }

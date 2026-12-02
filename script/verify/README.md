@@ -17,9 +17,17 @@ lib/bao-base/run verify-batch <batch file> --network mainnet [--local] --block <
 
 - `verify-script` runs `<Script>_Deploy` at the node's head, with the newest batch file the script saved there.
 - `verify-batch` runs `<Script>_Batch` at block n. It first checks that block n holds the batch file's calls, and
-  writes the transfers their execution logged to `transfers.tsv`, and its role updates to `role-updates.tsv`.
+  writes the transfers their execution logged to `transfers.tsv`, and its role updates to `role-updates.tsv`. The
+  check replays the execution to find each slot it wrote.
 - Each compares the code of every implementation the batch installs, and of each library it links, with the build's,
   each code asked of the node.
+- Each check reads its contracts at a reference block of mainnet and on the node. The command compares the state on
+  the node, with the execution's transfers, role updates and ether, every address named, with the file a reviewer
+  approved beside the check, `<Script>_Deploy.<folder>.approved.tsv` or `<Script>_Batch.<folder>.approved.tsv`;
+  `#` starts a note, which the comparison ignores. The first run writes the approved file from the state at the
+  reference block. A difference fails the command, prints the diff, and leaves `<...>.received.tsv` beside the
+  approved file; the command prints the `git difftool` line that opens both in the reviewer's diff tool, where
+  approving is saving the received lines, with their notes, into the approved file.
 - forge runs tests only from its test directory: a filter outside it finds nothing and exits 0. Each command points
   forge's test directory at this folder, and fails unless a test ran.
 - Each builds into `out/_verify` and `cache/_verify`. forge starts its cache afresh when the test directory changes,
@@ -28,8 +36,8 @@ lib/bao-base/run verify-batch <batch file> --network mainnet [--local] --block <
   `tmp/verify/<check>/`, or the folder `--out` names.
 - Its output goes to the terminal. To keep it, add `2>&1 | tee <file>`.
 
-GOLD's and SILVER's emptying have them: [gold-silver-emptying/](gold-silver-emptying/README.md). So do MCAP's and
-USD's 1.4 upgrade: [upgrade-to-v4/](upgrade-to-v4/README.md).
+GOLD's and SILVER's emptying have them: [gold-silver-emptying/](gold-silver-emptying/README.md). So do MCAP's restore,
+[mcap-restore/](mcap-restore/), and MCAP's and USD's 1.4 upgrade: [upgrade-to-v4/](upgrade-to-v4/README.md).
 
 ## A batch on a local node, step by step
 
@@ -127,12 +135,14 @@ Run steps 2 to 4 for each batch, on the same node, in the order the batches run 
 |---|---|---|---|
 | SILVER's emptying | `EmptyMarkets_SILVER_mainnet` | `verify-script` | `verify-batch` |
 | GOLD's emptying | `EmptyMarkets_GOLD_mainnet` | `verify-script` | `verify-batch` |
+| MCAP's restore | `RestoreMarkets_MCAP_mainnet` | `verify-script` | `verify-batch` |
 | GOLD's 1.4 upgrade | `UpgradeMarketsToV4_GOLD_mainnet` | none | none |
 | SILVER's 1.4 upgrade | `UpgradeMarketsToV4_SILVER_mainnet` | none | none |
 | MCAP's 1.4 upgrade | `UpgradeMarketsToV4_MCAP_mainnet` | `verify-script` | `verify-batch` |
 | USD's 1.4 upgrade | `UpgradeMarketsToV4_USD_mainnet` | `verify-script` | `verify-batch` |
 
-- The two emptyings touch different contracts, and run in either order.
+- The two emptyings and MCAP's restore touch different contracts, and run in any order. Each leaves its markets on
+  release 1.2, none paused. The 1.4 upgrades come after them, in a project of their own.
 - GOLD's and SILVER's 1.4 batches have no checks yet: each check compares the node with a block of mainnet before its
   activity, and theirs is a block after their emptying has executed on mainnet, which is registered then. CI tests
   their upgrade in memory (`test/upgrade/`).
@@ -182,6 +192,15 @@ The emptying of GOLD's and SILVER's paused markets for a second genesis, one Saf
 `script/EmptyMarkets_SILVER_mainnet.s.sol` and `script/EmptyMarkets_GOLD_mainnet.s.sol`: the checks of each script's
 deploy and of its batch, read on the node they ran on. What they check and how to run them:
 [gold-silver-emptying/README.md](gold-silver-emptying/README.md).
+
+### [mcap-restore/](mcap-restore/)
+
+The restore of MCAP's two paused markets to the implementations they ran before the pause, one Safe batch, by
+`script/RestoreMarkets_MCAP_mainnet.s.sol`, which deploys nothing: the checks of its deploy and of its batch, read on
+the node they ran on (`RestoreMarketsChecks.sol`). The batch check runs the end state CI runs
+(`test/upgrade/RestorePausedMarkets.t.sol`) at the batch's block: each minter, pool and manager on the implementation
+it ran before the pause, and a retail mint and a rebalance refused (`EmptyRelease12MarketChecks.sol`, in this folder's
+parent). Run them as the steps above give, with `RestoreMarkets_MCAP_mainnet` as the script.
 
 ### [upgrade-to-v4/](upgrade-to-v4/)
 

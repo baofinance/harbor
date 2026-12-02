@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {Vm} from "forge-std/Vm.sol";
 import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
-import {ERC1967Utils} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Utils.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {LibString} from "@solady/utils/LibString.sol";
 
@@ -17,10 +15,8 @@ import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
 import {IStabilityPool} from "@harbor/interfaces/IStabilityPool.sol";
 
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
-import {HolderCaptureLib} from "@harbor-script/holders/HolderCaptureLib.sol";
 import {pegNamed} from "@harbor-script/src/AllMintersConfig.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
-import {pausedAnswer} from "@harbor-script/src/Pausers.sol";
 import {Genesis} from "@harbor-script/src/contracts/Genesis.sol";
 import {LeveragedToken} from "@harbor-script/src/contracts/LeveragedToken.sol";
 import {Minter} from "@harbor-script/src/contracts/Minter.sol";
@@ -37,9 +33,8 @@ import {StabilityPoolManager} from "@harbor-script/src/contracts/StabilityPoolMa
 ///
 ///      This file's entry point upgrades an anchor whose markets hold nothing - none of its tokens outstanding, no
 ///      minter recording backing, no pool holding a deposit or a reward stream - so nothing is migrated: GOLD and
-///      SILVER once emptied, and MCAP and USD, which never opened. Such a market's state is read where it answers:
-///      a paused contract back on the implementation it ran before its pause, read from its ERC-1967 slot at the
-///      capture's block, in a snapshot reverted afterwards.
+///      SILVER once emptied, and MCAP and USD, which never opened. Each such market runs release 1.2, none of its
+///      contracts paused, and is read as it stands.
 abstract contract UpgradeMarketToV4 is
     Minter,
     StabilityPool,
@@ -48,8 +43,6 @@ abstract contract UpgradeMarketToV4 is
     PeggedToken,
     Genesis
 {
-    Vm private constant _vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
-
     string private constant _WHAT = "upgrade to release 1.4";
 
     /// @notice What one empty market's upgrade needs from it: the reward tokens each of its pools has registered.
@@ -79,25 +72,11 @@ abstract contract UpgradeMarketToV4 is
     /// @notice Read what upgrading the anchor `peg`, whose markets are `markets`, needs, at the fork selected, and
     ///         refuse unless `markets` are the peg's markets, one for one, the anchor and each market hold nothing, and
     ///         each genesis has not ended. The markets are read in the peg's own order, which the upgrade lists them
-    ///         in. A paused contract is read on the implementation it ran at the capture's block of `capture`, on
-    ///         `network`.
-    /// @dev This deployer must be persistent across forks. A script is; a test that holds a deployer makes it so.
+    ///         in.
     function readEmptyAnchorUpgrade(
         string memory peg,
-        Config_MinterMarket[] memory markets,
-        string memory capture,
-        string memory network
+        Config_MinterMarket[] memory markets
     ) internal returns (EmptyAnchorUpgradeInput memory input) {
-        address[] memory paused = _pausedContracts(markets);
-        address[] memory before = _implementationsAtTheCapture(paused, markets, capture, network);
-
-        uint256 snapshot = _vm.snapshotState();
-        _vm.startPrank(owner());
-        for (uint256 i = 0; i < paused.length; ++i) {
-            UUPSUpgradeable(paused[i]).upgradeToAndCall(before[i], "");
-        }
-        _vm.stopPrank();
-
         _requireZero(peggedTokenKey(peg), "supply", IERC20(peggedTokenAddress(peg)).totalSupply());
         input.peg = peg;
         // In the peg's own order, the order a deploy lists its markets on the anchor token in: a redemption takes one
@@ -110,7 +89,6 @@ abstract contract UpgradeMarketToV4 is
         for (uint256 i = 0; i < ofThePeg.length; ++i) {
             input.markets[i] = _readEmptyMarket(markets[_indexOf(markets, minterAddress(ofThePeg[i]), peg)]);
         }
-        _vm.revertToState(snapshot);
     }
 
     /// @dev The index in `markets` of the one whose minter is `minter`, refusing when none is.
@@ -125,72 +103,6 @@ abstract contract UpgradeMarketToV4 is
             }
         }
         revert MarketsGivenAreNotThePegs(peg, markets.length, markets.length);
-    }
-
-    /// @dev The minters, pools and genesis contracts of `markets` that the pausers refuse calls to, at the fork
-    ///      selected.
-    function _pausedContracts(Config_MinterMarket[] memory markets) private returns (address[] memory paused) {
-        address[] memory all = new address[](4 * markets.length);
-        uint256 count;
-        for (uint256 i = 0; i < markets.length; ++i) {
-            MarketAddresses memory addresses = marketAddresses(markets[i]);
-            count = _addIfPaused(all, count, addresses.minter, abi.encodeCall(IMinter.config, ()));
-            count = _addIfPaused(
-                all,
-                count,
-                addresses.collateralPool,
-                abi.encodeCall(IStabilityPool.totalAssetSupply, ())
-            );
-            count = _addIfPaused(
-                all,
-                count,
-                addresses.leveragedPool,
-                abi.encodeCall(IStabilityPool.totalAssetSupply, ())
-            );
-            count = _addIfPaused(all, count, genesisAddress(markets[i]), abi.encodeCall(IGenesis.genesisIsEnded, ()));
-        }
-        paused = new address[](count);
-        for (uint256 i = 0; i < count; ++i) {
-            paused[i] = all[i];
-        }
-    }
-
-    function _addIfPaused(
-        address[] memory list,
-        uint256 count,
-        address proxy,
-        bytes memory call
-    ) private view returns (uint256) {
-        (, bool paused) = pausedAnswer(proxy, call);
-        if (paused) {
-            list[count] = proxy;
-            return count + 1;
-        }
-        return count;
-    }
-
-    /// @dev The implementation each of `proxies` ran at the capture's block, from its ERC-1967 slot. The fork selected
-    ///      before is selected again after.
-    function _implementationsAtTheCapture(
-        address[] memory proxies,
-        Config_MinterMarket[] memory markets,
-        string memory capture,
-        string memory network
-    ) private returns (address[] memory implementations) {
-        implementations = new address[](proxies.length);
-        if (proxies.length == 0) {
-            return implementations;
-        }
-        uint256 head = _vm.activeFork();
-        // A contract made on one fork is absent from another unless persistent: the market configs.
-        for (uint256 i = 0; i < markets.length; ++i) {
-            _vm.makePersistent(address(markets[i]));
-        }
-        _vm.createSelectFork(network, HolderCaptureLib.captureBlock(capture));
-        for (uint256 i = 0; i < proxies.length; ++i) {
-            implementations[i] = address(uint160(uint256(_vm.load(proxies[i], ERC1967Utils.IMPLEMENTATION_SLOT))));
-        }
-        _vm.selectFork(head);
     }
 
     /// @dev `config`'s market's input, refusing unless it holds nothing and its genesis has not ended.

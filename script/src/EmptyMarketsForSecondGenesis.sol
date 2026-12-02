@@ -28,7 +28,7 @@ import {StabilityPool_v2_Emptier} from "@harbor-script/EmptyMarket_v2/StabilityP
 import {HolderCaptureLib} from "@harbor-script/holders/HolderCaptureLib.sol";
 import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
-import {pausedAnswer, pauserNamed} from "@harbor-script/src/Pausers.sol";
+import {pausedAnswer} from "@harbor-script/src/Pausers.sol";
 
 /// @notice A holding of a market's leveraged token that its holder cannot be asked to give up, taken by the emptying
 ///         without the holder's approval against a refund: the holder, and the refund in the market's wrapped
@@ -40,23 +40,25 @@ struct TakenSail {
 
 /// @notice The emptying of a paused anchor's markets for a second genesis - GOLD's or SILVER's - in two steps that the
 ///         scripts and the tests both run: read what the emptying needs (`readAnchorEmptying`), then queue it as one Safe
-///         batch (`emptyAnchor`). The markets stay paused: each contract is emptied by a one-shot implementation that
-///         returns it to the pauser in the same call.
+///         batch (`emptyAnchor`). The markets end on the implementations they ran before the pause, none paused: each
+///         contract is emptied by a one-shot implementation that restores its own in the same call, and each manager is
+///         upgraded back to its own.
 /// @dev The read is made where the markets last answered: at the capture's block, the last before the pause, as the v3
 ///      upgrade reads a market the pause froze. There each minter and pool still runs v2, so its implementation, its
 ///      holders and what each holder is owed are read through v2's own functions: each beneficiary's tokens are
 ///      redeemed fee-free by the market's own Minter_v2, in a snapshot reverted afterwards, so nothing here restates how
-///      v2 prices a redemption. What the read relies on is then checked at the chain's head, where the batch runs: that
-///      every genesis and pool holds what it held at the capture, and that every token of the market is held by the
-///      market's own contracts or the multisig, so the emptying can burn it all.
+///      v2 prices a redemption. The managers were paused earlier: each one's implementation is read at the block before
+///      their pause. What the read relies on is then checked at the chain's head, where the batch runs: that every
+///      genesis and pool holds what it held at the capture, and that every token of the market is held by the market's
+///      own contracts or the multisig, so the emptying can burn it all.
 ///
 ///      One minter of an anchor counts the anchor's whole supply - the market that minted it, the stETH one for GOLD
 ///      and SILVER - and redeems every anchor; each market's minter burns its own leveraged token. The batch, in
 ///      order: each genesis emptied, its holdings to the minters and its records those of a genesis before its first
 ///      deposit; the multisig's own holdings of the market's tokens sent to the minters; each leveraged holding listed
 ///      to be taken, taken without its holder's approval against the multisig's refund; each pool emptied; each
-///      minter emptied, the redeeming one first, as the other refuses while any anchor is outstanding. Every contract
-///      emptied is left on the pauser.
+///      minter emptied, the redeeming one first, as the other refuses while any anchor is outstanding; each manager
+///      restored.
 abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
     using SafeERC20 for IERC20;
 
@@ -102,6 +104,8 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
         TakenSail[] takenSails;
         uint256[] takenAmounts;
         address leveragedTokenImplementation;
+        /// @dev The StabilityPoolManager_v1 implementation its manager ran before the managers' pause.
+        address managerImplementation;
     }
 
     /// @notice What one anchor's emptying needs: each of its markets', the redeeming market first.
@@ -132,7 +136,8 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
     // ─── Read ──────────────────────────────────────────────────────────────────
 
     /// @notice Read what emptying the anchor `anchor`'s `markets` needs: at the capture's block on `network`, which
-    ///         must be the last before the pause, what each holds and what each beneficiary is owed; then, at the
+    ///         must be the last before the pause, what each holds and what each beneficiary is owed; at block
+    ///         `managersBefore`, the last before the managers' pause, the implementation each manager ran; then, at the
     ///         fork selected before, which is selected again, that nothing changed and that nothing is held outside.
     ///         `genesisDepositors[i]` lists the depositors who have not claimed from `markets[i]`'s genesis, and
     ///         `takenSails[i]` the holdings of its leveraged token the emptying takes against a refund.
@@ -143,6 +148,7 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
         address[][] memory genesisDepositors,
         TakenSail[][] memory takenSails,
         string memory capture,
+        uint256 managersBefore,
         string memory network
     ) internal returns (AnchorEmptyingInput memory input) {
         if (markets.length != genesisDepositors.length || markets.length != takenSails.length) {
@@ -174,6 +180,11 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
             _requireGenesisHoldsItsDepositorsClaims(input.markets[i], depositors[i]);
         }
         _redeemAtTheCapture(input, depositors);
+
+        _vm.createSelectFork(network, managersBefore);
+        for (uint256 i = 0; i < input.markets.length; ++i) {
+            input.markets[i].managerImplementation = _implementation(marketAddresses(input.markets[i].market).manager);
+        }
 
         _vm.selectFork(head);
         _checkAtHead(input);
@@ -542,7 +553,8 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
     ///         to the redeeming minter and its leveraged to its own, its listed depositors' shares deleted; the
     ///         multisig's own holdings of the market's tokens sent to the minters; each sail taken against its refund;
     ///         each pool emptied, its anchors to the redeeming minter; each minter emptied, the redeeming one first,
-    ///         paying the payments read.
+    ///         paying the payments read; each manager upgraded back to the implementation it ran before its pause. Each
+    ///         contract emptied ends on the implementation it ran before the pause.
     /// @dev The deployment state is made as every deploy run makes it: the state file when the run persists, a fresh
     ///      state when it does not.
     function emptyAnchor(
@@ -555,7 +567,6 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
         state.baoFactory = baoFactory();
         _reportRun(_WHAT, saltPrefix(), network);
 
-        address pauser = pauserNamed(network, "BaoPauser_v1");
         address minterEmptier = address(new Minter_v2_Emptier(owner()));
         _recordImplementation(state, "*", minterEmptier);
         address poolEmptier = address(new StabilityPool_v2_Emptier(owner()));
@@ -566,7 +577,7 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
         address redeemingMinter = minterAddress(input.markets[0].market);
         address pegged = marketAddresses(input.markets[0].market).pegged;
         for (uint256 i = 0; i < input.markets.length; ++i) {
-            _queueGenesis(input.markets[i], redeemingMinter, genesisEmptier, pauser);
+            _queueGenesis(input.markets[i], redeemingMinter, genesisEmptier);
         }
         if (input.markets[0].ownerPegged != 0) {
             queue(
@@ -595,8 +606,7 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
                 market.collateralPoolImplementation,
                 market.collateralPoolHolders,
                 redeemingMinter,
-                poolEmptier,
-                pauser
+                poolEmptier
             );
             _queuePool(
                 market.market,
@@ -604,8 +614,7 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
                 market.leveragedPoolImplementation,
                 market.leveragedPoolHolders,
                 redeemingMinter,
-                poolEmptier,
-                pauser
+                poolEmptier
             );
         }
         for (uint256 i = 0; i < input.markets.length; ++i) {
@@ -620,19 +629,23 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
                     UUPSUpgradeable.upgradeToAndCall,
                     (
                         minterEmptier,
-                        abi.encodeCall(
-                            IMinter_v2_Emptier.emptyAndPause,
-                            (market.minterImplementation, market.payments, pauser)
-                        )
+                        abi.encodeCall(IMinter_v2_Emptier.emptyAndRestore, (market.minterImplementation, market.payments))
                     )
                 ),
                 string.concat(
-                    "empty and pause: burn every token it holds, pay ",
+                    "empty and restore: burn every token it holds, pay ",
                     LibString.toString(market.payments.length),
                     " holders ",
                     _amount(paid),
                     " wrapped collateral, the rest to the multisig"
                 )
+            );
+        }
+        for (uint256 i = 0; i < input.markets.length; ++i) {
+            queue(
+                stabilityPoolManagerKey(input.markets[i].market),
+                abi.encodeCall(UUPSUpgradeable.upgradeToAndCall, (input.markets[i].managerImplementation, "")),
+                "restore the implementation it ran before its pause"
             );
         }
         flush(input.anchor, string.concat(input.anchor, ": ", _WHAT));
@@ -691,14 +704,9 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
         }
     }
 
-    /// @dev Queue `input`'s genesis emptied and paused: its anchors to the redeeming minter, its leveraged to its own,
+    /// @dev Queue `input`'s genesis emptied and restored: its anchors to the redeeming minter, its leveraged to its own,
     ///      and its records those of a genesis before its first deposit.
-    function _queueGenesis(
-        MarketEmptyingInput memory input,
-        address redeemingMinter,
-        address genesisEmptier,
-        address pauser
-    ) private {
+    function _queueGenesis(MarketEmptyingInput memory input, address redeemingMinter, address genesisEmptier) private {
         queue(
             genesisKey(input.market),
             abi.encodeCall(
@@ -706,19 +714,18 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
                 (
                     genesisEmptier,
                     abi.encodeCall(
-                        IGenesis_v1_Emptier.emptyAndPause,
+                        IGenesis_v1_Emptier.emptyAndRestore,
                         (
                             input.genesisImplementation,
                             input.genesisDepositors,
                             redeemingMinter,
-                            minterAddress(input.market),
-                            pauser
+                            minterAddress(input.market)
                         )
                     )
                 )
             ),
             string.concat(
-                "empty and pause: its ",
+                "empty and restore: its ",
                 _amount(input.genesisPegged),
                 " anchors to the redeeming minter, its ",
                 _amount(input.genesisLeveraged),
@@ -729,15 +736,14 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
         );
     }
 
-    /// @dev Queue the `poolType` pool of `config`'s market emptied and paused.
+    /// @dev Queue the `poolType` pool of `config`'s market emptied and restored.
     function _queuePool(
         Config_MinterMarket config,
         StabilityPoolType poolType,
         address implementation,
         address[] memory holders,
         address assetReceiver,
-        address poolEmptier,
-        address pauser
+        address poolEmptier
     ) private {
         queue(
             stabilityPoolKey(config, poolType),
@@ -745,14 +751,11 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
                 UUPSUpgradeable.upgradeToAndCall,
                 (
                     poolEmptier,
-                    abi.encodeCall(
-                        IStabilityPool_v2_Emptier.emptyAndPause,
-                        (implementation, holders, assetReceiver, pauser)
-                    )
+                    abi.encodeCall(IStabilityPool_v2_Emptier.emptyAndRestore, (implementation, holders, assetReceiver))
                 )
             ),
             string.concat(
-                "empty and pause: ",
+                "empty and restore: ",
                 LibString.toString(holders.length),
                 " holders' records deleted, its anchors to the redeeming minter, its reward tokens to the multisig"
             )

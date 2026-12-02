@@ -15,15 +15,15 @@ import {IGenesis_v1_Emptier} from "@harbor-script/EmptyMarket_v2/IGenesis_v1_Emp
 
 /// @title Genesis_v1_Emptier
 /// @notice One-shot throwaway implementation that empties an ended Genesis_v1 for a second genesis, run atomically as a
-///         TEMPORARY proxy implementation. `emptyAndPause`, in one transaction:
+///         TEMPORARY proxy implementation. `emptyAndRestore`, in one transaction:
 ///           1. sends all the genesis holds of its pegged and leveraged tokens to their receivers - the minters that
 ///              burn them - and of its wrapped collateral to the owner;
 ///           2. deletes each listed depositor's shares, the totals recorded at the genesis's end and its ended flag:
 ///              the records a genesis has before its first deposit, which its later versions read as their own;
-///           3. upgrades the proxy to the pauser.
-///         The tokens are read from the Genesis_v1 implementation the genesis ran, so the caller does not name them.
+///           3. upgrades the proxy back to the Genesis_v1 implementation the genesis ran.
+///         The tokens are read from that implementation, so the caller does not name them.
 /// @dev Owner-gated and single-shot by construction: it upgrades away from itself in the same transaction, so
-///      `emptyAndPause` can never run twice. Storage safety: it reaches the genesis's namespace through Genesis_v1's
+///      `emptyAndRestore` can never run twice. Storage safety: it reaches the genesis's namespace through Genesis_v1's
 ///      own struct type at the namespace's ERC-7201 slot, which storage-successor verifies against its canonical hash;
 ///      the bao-upgrades-from below makes storage-successor compare that struct against Genesis_v1's same namespace.
 ///      OZ sees only @custom:oz-upgrades and validates it in isolation.
@@ -45,12 +45,11 @@ contract Genesis_v1_Emptier is Initializable, UUPSUpgradeable, HarborFixedOwnabl
     }
 
     /// @inheritdoc IGenesis_v1_Emptier
-    function emptyAndPause(
+    function emptyAndRestore(
         address genesisV1,
         address[] calldata depositors,
         address peggedReceiver,
-        address leveragedReceiver,
-        address pauser
+        address leveragedReceiver
     ) external onlyOwner {
         uint256 pegged = _sendAll(IGenesis(genesisV1).PEGGED_TOKEN(), peggedReceiver);
         uint256 leveraged = _sendAll(IGenesis(genesisV1).LEVERAGED_TOKEN(), leveragedReceiver);
@@ -66,7 +65,7 @@ contract Genesis_v1_Emptier is Initializable, UUPSUpgradeable, HarborFixedOwnabl
         $.genesisEnded = false;
         emit GenesisEmptied(pegged, leveraged, depositors.length);
 
-        upgradeToAndCall(pauser, "");
+        upgradeToAndCall(genesisV1, "");
     }
 
     /// @inheritdoc UUPSUpgradeable

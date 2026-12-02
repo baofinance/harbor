@@ -16,16 +16,17 @@ import {IMinter_v2_Emptier} from "@harbor-script/EmptyMarket_v2/IMinter_v2_Empti
 
 /// @title Minter_v2_Emptier
 /// @notice One-shot throwaway implementation that empties a paused Minter_v2 for a second genesis, run atomically as a
-///         TEMPORARY proxy implementation between two pauses. `emptyAndPause`, in one transaction:
+///         TEMPORARY proxy implementation between the pauser and the minter's own Minter_v2. `emptyAndRestore`, in one
+///         transaction:
 ///           1. burns all the minter holds of its pegged and its leveraged token, and refuses unless each supply is then
 ///              zero, so no token of the market is left outstanding;
 ///           2. pays each payment in wrapped collateral, and the rest of the wrapped collateral to the owner;
 ///           3. sets the recorded pegged count and backing to zero, what an empty minter records;
-///           4. upgrades the proxy to the pauser.
-///         The tokens are read from the Minter_v2 implementation the minter ran, so the caller does not name them. It
-///         reads no price: the payments are fixed by the caller.
+///           4. upgrades the proxy back to the Minter_v2 implementation the minter ran.
+///         The tokens are read from that implementation, so the caller does not name them. It reads no price: the
+///         payments are fixed by the caller.
 /// @dev Owner-gated and single-shot by construction: it upgrades away from itself in the same transaction, so
-///      `emptyAndPause` can never run twice. Storage safety: it reaches the minter's namespace through Minter_v2's own
+///      `emptyAndRestore` can never run twice. Storage safety: it reaches the minter's namespace through Minter_v2's own
 ///      struct type at the namespace's ERC-7201 slot, which storage-successor verifies against its canonical hash; the
 ///      bao-upgrades-from below makes storage-successor compare that struct against Minter_v2's same namespace. OZ sees
 ///      only @custom:oz-upgrades and validates it in isolation.
@@ -47,7 +48,7 @@ contract Minter_v2_Emptier is Initializable, UUPSUpgradeable, HarborFixedOwnable
     }
 
     /// @inheritdoc IMinter_v2_Emptier
-    function emptyAndPause(address minterV2, Payment[] calldata payments, address pauser) external onlyOwner {
+    function emptyAndRestore(address minterV2, Payment[] calldata payments) external onlyOwner {
         _burnAllHeld(IMinter(minterV2).PEGGED_TOKEN());
         _burnAllHeld(IMinter(minterV2).LEVERAGED_TOKEN());
 
@@ -63,7 +64,7 @@ contract Minter_v2_Emptier is Initializable, UUPSUpgradeable, HarborFixedOwnable
         $.peggedTokenBalance = 0;
         $.underlyingCollateral = 0;
 
-        upgradeToAndCall(pauser, "");
+        upgradeToAndCall(minterV2, "");
     }
 
     /// @inheritdoc UUPSUpgradeable
