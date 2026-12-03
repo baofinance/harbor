@@ -30,10 +30,19 @@ lib/bao-base/run verify-batch <batch file> --network mainnet [--local] --block <
   decoded, `reverted GenesisIsNotEnded()`; revert data no error of the build decodes stays in hex.
   It compares them, with the execution's transfers, role updates and ether, every address named, with the file a
   reviewer approved beside the check, `<Script>_Deploy.<folder>.approved.tsv` or
-  `<Script>_Batch.<folder>.approved.tsv`; `#` starts a note, which the comparison ignores. An address the approved
+  `<Script>_Batch.<folder>.approved.tsv`; `#` starts a note, which the comparison ignores. Each section's word is
+  followed by a note of what its columns hold, for the execution each kind of line's: `transfer`, `roles`, `ether`.
+  An address the approved
   file does not name is proposed one, marked `# proposed`: a contract's key or an implementation's label from the
   state files, else a name the check knows (`CheckNamesLib`: the multisig, the collateral tokens, each market's price
-  oracle), `address(0)`, or `address(` and its first four hex digits `)`, more digits where those are taken. The
+  oracle), `address(0)`, or `address(` and its first four hex digits `)`, more digits where those are taken. A rule
+  in the approved file's `rules` section takes many changes at once, counting them: four Python regular expressions,
+  for the contract, the reading, the value before and the value after, each matching the whole field, then the count,
+  tab-separated. SILVER's genesis views that revert once the genesis is reset are the contract `SILVER::.*::genesis`,
+  the reading and the value before `.*`, the value after `reverted GenesisIsNotEnded\(\)`, and the count `46`. The
+  first matching rule takes a change; the count is compared, and the changes each rule took are listed in the check
+  folder's `ruled.tsv`. A fact that needs logic (an amount computed, values related to each other) is asserted by a
+  forge test in the check, which the rule's note names. The
   first run writes the approved file with nothing approved, so its diff is every change. A difference fails the
   command, prints the diff, and leaves `<...>.received.tsv` beside the approved file, which git ignores (`yarn
   doctor` reports one it does not); the command prints the `git difftool` line that opens both in the reviewer's diff
