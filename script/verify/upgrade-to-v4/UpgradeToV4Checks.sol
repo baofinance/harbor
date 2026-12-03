@@ -11,6 +11,7 @@ import {pegNamed} from "@harbor-script/src/AllMintersConfig.sol";
 import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 
+import {CheckNamesLib} from "@harbor-script/verify/CheckNamesLib.sol";
 import {EmptyAnchorsUpgradeSetUp} from "@harbor-script/verify/upgrade-to-v4/EmptyAnchorsUpgradeSetUp.sol";
 import {EmptyMarketsOpenOnV4Checks} from "@harbor-script/verify/upgrade-to-v4/EmptyMarketsOpenOnV4Checks.sol";
 import {
@@ -41,7 +42,8 @@ abstract contract UpgradeToV4NodeChecks is EmptyAnchorsUpgradeSetUp, NodeCheck {
     }
 
     /// @dev The check of the proxies under the anchor's key, read at the multisig's and the treasury's addresses beside
-    ///      those the check finds, its readings in a folder named after the anchor.
+    ///      those the check finds, with the names `CheckNamesLib` gives the anchor's markets, its readings in a folder
+    ///      named after the anchor.
     function _pointCheck() internal returns (DeploymentCheckLib.PointCheck memory) {
         address[] memory known = new address[](2);
         (known[0], known[1]) = (upgrade.owner(), upgrade.treasury());
@@ -50,6 +52,7 @@ abstract contract UpgradeToV4NodeChecks is EmptyAnchorsUpgradeSetUp, NodeCheck {
                 listing: _listing(),
                 prefix: string.concat(_peg(), "::"),
                 known: known,
+                named: CheckNamesLib.named(upgrade, _markets()),
                 folder: string.concat(_checksFolder(), "/", _peg())
             });
     }
@@ -100,9 +103,9 @@ abstract contract UpgradeToV4DeployChecks is UpgradeToV4NodeChecks {
 
     // The anchor's contracts, read at the reference block and at the node's head, for the runner to compare with the
     // approved file: the deploy writes none of them. Each implementation the batch installs is the build's code of its
-    // type, and so is each library it links, as the node holds them.
+    // type, and so is each library it links, as the node holds them, but one each proxy ran at the reference block.
     function test_readsTheAnchorsContracts() public {
-        checkTheDeploy(_pointCheck(), _referenceBlock());
+        checkTheDeploy(_pointCheck(), _referenceBlock(), _referenceBlock());
     }
 
     // The batch upgrades each of the anchor's contracts once, in the order the builder queues them, each to an

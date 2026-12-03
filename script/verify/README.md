@@ -21,15 +21,22 @@ lib/bao-base/run verify-batch <batch file> --network mainnet [--local] --block <
   updates to `role-updates.tsv`, and the accounts those name to `parties.tsv`. The check replays the transactions to
   find each slot they wrote, and writes the ether they moved to `ether.tsv`.
 - Each compares the code of every implementation the batch installs, and of each library it links, with the build's,
-  each code asked of the node. An implementation that each proxy it goes into ran at the check's implementations
-  block, read on mainnet, restores code that proxy ran, and is not compared.
-- Each check reads its contracts at a reference block of mainnet and on the node. The command compares the state on
-  the node, with the execution's transfers, role updates and ether, every address named, with the file a reviewer
-  approved beside the check, `<Script>_Deploy.<folder>.approved.tsv` or `<Script>_Batch.<folder>.approved.tsv`;
-  `#` starts a note, which the comparison ignores. The first run writes the approved file from the state at the
-  reference block. A difference fails the command, prints the diff, and leaves `<...>.received.tsv` beside the
-  approved file; the command prints the `git difftool` line that opens both in the reviewer's diff tool, where
-  approving is saving the received lines, with their notes, into the approved file.
+  each code asked of the node. An implementation that each proxy it goes into ran at a block the check names for a
+  restore, read on mainnet, restores code that proxy ran, and is not compared.
+- Each check reads its contracts at a reference block of mainnet and on the node: a deploy's check at the state the
+  deploy found, a batch's before the activity began. The command writes the changes
+  between the two: a line per reading whose value differs, with its value at each, `(absent)` where one has none, a
+  blank line between contracts.
+  It compares them, with the execution's transfers, role updates and ether, every address named, with the file a
+  reviewer approved beside the check, `<Script>_Deploy.<folder>.approved.tsv` or
+  `<Script>_Batch.<folder>.approved.tsv`; `#` starts a note, which the comparison ignores. An address the approved
+  file does not name is proposed one, marked `# proposed`: a contract's key or an implementation's label from the
+  state files, else a name the check knows (`CheckNamesLib`: the multisig, the collateral tokens, each market's price
+  oracle), `zero`, or `address-` and its first four hex digits. The first run writes the
+  approved file with nothing approved, so its diff is every change. A difference fails the command, prints the diff,
+  and leaves `<...>.received.tsv` beside the approved file, which git ignores (`yarn doctor` reports one it does
+  not); the command prints the `git difftool` line that opens both in the reviewer's diff tool, where approving is
+  saving the received lines, with their notes, into the approved file.
 - forge runs tests only from its test directory: a filter outside it finds nothing and exits 0. Each command points
   forge's test directory at this folder, and fails unless a test ran.
 - Each builds into `out/_verify` and `cache/_verify`. forge starts its cache afresh when the test directory changes,

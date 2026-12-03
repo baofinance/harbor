@@ -14,6 +14,7 @@ import {RestorePausedMarkets} from "@harbor-script/src/RestorePausedMarkets.sol"
 import {RestoreMarketsRun} from "@harbor-script/src/RestoreMarketsRun.sol";
 
 import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
+import {CheckNamesLib} from "@harbor-script/verify/CheckNamesLib.sol";
 import {EmptyRelease12MarketChecks} from "@harbor-script/verify/EmptyRelease12MarketChecks.sol";
 
 /// @title RestoreMarketsChecks
@@ -114,11 +115,14 @@ abstract contract MarketsRestoredChecks is RestoreMarketsChecks, EmptyRelease12M
 /// @title RestoreMarketsNodeChecks
 /// @notice What the checks of an anchor's restore read on a node share: the anchor's contracts, read at the multisig's
 ///         address beside those the check finds.
-/// @dev Each check reads the node and mainnet at `MANAGERS_BEFORE_THEIR_PAUSE`, where every minter, pool and manager
-///      runs its release 1.2 implementation and answers; the runner compares the node's readings with the file the
-///      reviewer approved beside the check.
+/// @dev Each check reads the node and a block of mainnet: the deploy's `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE`, the
+///      markets as the pause left them; the batch's `MANAGERS_BEFORE_THEIR_PAUSE`, where every minter, pool and manager
+///      runs its release 1.2 implementation and answers. Each passes a restore of what a proxy ran at
+///      `MANAGERS_BEFORE_THEIR_PAUSE`. The runner compares the changes between the two with the file the reviewer
+///      approved beside the check.
 abstract contract RestoreMarketsNodeChecks is RestoreMarketsChecks, NodeCheck {
-    /// @dev The check of the proxies under the anchor's key, its readings in a folder named after the anchor.
+    /// @dev The check of the proxies under the anchor's key, with the names `CheckNamesLib` gives the anchor's markets,
+    ///      its readings in a folder named after the anchor.
     function _pointCheck() internal returns (DeploymentCheckLib.PointCheck memory) {
         address[] memory known = new address[](1);
         known[0] = run.owner();
@@ -127,6 +131,7 @@ abstract contract RestoreMarketsNodeChecks is RestoreMarketsChecks, NodeCheck {
                 listing: _listing(),
                 prefix: string.concat(_anchor(), "::"),
                 known: known,
+                named: CheckNamesLib.named(run, _markets()),
                 folder: string.concat(_checksFolder(), "/", _anchor())
             });
     }
@@ -141,11 +146,11 @@ abstract contract RestoreMarketsDeployChecks is RestoreMarketsNodeChecks {
         selectTheNodeHead();
     }
 
-    // The anchor's contracts, read at `MANAGERS_BEFORE_THEIR_PAUSE` and at the node's head, for the runner to compare
-    // with the approved file. Each implementation the batch installs is the one its proxy ran at
+    // The anchor's contracts, read at `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE` and at the node's head, for the runner to
+    // compare with the approved file. Each implementation the batch installs is the one its proxy ran at
     // `MANAGERS_BEFORE_THEIR_PAUSE`, or the build's code of its type.
     function test_readsTheAnchorsContracts() public {
-        checkTheDeploy(_pointCheck(), MANAGERS_BEFORE_THEIR_PAUSE);
+        checkTheDeploy(_pointCheck(), MANAGERS_BEFORE_THEIR_PAUSE, ALL_MARKETS_PAUSED_FOR_V3_UPGRADE);
     }
 
     // The read the batch is built from passes at the head: a restore of each minter, pool and manager, each on the

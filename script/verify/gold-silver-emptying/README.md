@@ -32,18 +32,21 @@ it takes.
 
 ## What the checks read
 
-Each check reads the node the deploy or the batch ran on, and mainnet at `MANAGERS_BEFORE_THEIR_PAUSE`, where every
-minter, pool and manager runs its release 1.2 implementation and answers. It deploys, builds and executes nothing.
-At the capture's block, 26,248,723, the anchor's contracts differ from that block only in each manager's
-implementation, the pauser (read 2026-12-03). The minters and pools are paused from `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE`
-on, so what they hold and record at the capture is what they hold and record until the batch. Each check first reads
-the emptying as the script reads it, at the capture's block on mainnet, so `mainnet` needs archival access, for a
-local node too.
+Each check reads the node the deploy or the batch ran on, and a block of mainnet. It deploys, builds and executes
+nothing. The deploy's check reads `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE`, where every minter, pool and manager is on the
+pauser, as the deploy finds them. The batch's reads `MANAGERS_BEFORE_THEIR_PAUSE`, where every minter, pool and
+manager runs its release 1.2 implementation and answers. At the capture's block, 26,248,723, the anchor's contracts
+differ from that block only in each manager's implementation, the pauser (read 2026-12-03). The minters and pools are
+paused from `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE` on, so what they hold and record at the capture is what they hold and
+record until the batch. Each check first reads the emptying as the script reads it, at the capture's block on mainnet,
+so `mainnet` needs archival access, for a local node too.
 
 `EmptyMarkets_<ANCHOR>_mainnet_Deploy`, at the node's head after the deploy:
-- the anchor's contracts as the approved file holds them: the deploy writes none of them, so it holds the pauses'
-  changes alone, each minter, pool and manager on the pauser. Each implementation the batch installs is the build's code of its type, but each manager's restore,
-  which is the implementation the manager ran at `MANAGERS_BEFORE_THEIR_PAUSE`;
+- the changes to the anchor's contracts since `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE`, as the approved file holds them:
+  the deploy writes none of them, so the file holds only what has moved since the pause, a holder moving a token,
+  say (SILVER's: none, 2026-12-03). Each implementation the batch
+  installs is the build's code of its type, but each manager's restore, which is the implementation the manager ran
+  at `MANAGERS_BEFORE_THEIR_PAUSE`;
 - the batch installs the three emptiers, and the burner where it takes a holding, each owned by the multisig;
 - each minter, pool and manager is on the pauser, each genesis on its Genesis_v1, and the read the batch is built from
   passes there: each genesis and pool holds what it held at the capture, every token of the anchor is held by its
@@ -56,10 +59,10 @@ local node too.
   and record at zero, each holding taken gone from its holder, every pool empty by the v3 upgrade's test, every
   genesis as one before its first deposit, every contract on the implementation it ran before the pause, and a retail
   mint of either token and a rebalance refused (`../EmptyRelease12MarketChecks.sol`);
-- the anchor's contracts as the approved file holds them (`EmptyingChecks.sol` names what is read), with each slot
-  the execution wrote, and the execution's transfers, role updates and ether: all each contract held, to its
-  receiver; each payment, what its minter's own Minter_v2 redeems at the capture's block; each refund, from the
-  multisig's list.
+- the changes to the anchor's contracts since `MANAGERS_BEFORE_THEIR_PAUSE`, as the approved file holds them
+  (`EmptyingChecks.sol` names what is read), each slot the execution wrote among them, and the execution's
+  transfers, role updates and ether: all each contract held, to its receiver; each payment, what its minter's own
+  Minter_v2 redeems at the capture's block; each refund, from the multisig's list.
 
 The checks write each anchor's readings at both blocks to `tmp/verify/<check>/checks/<ANCHOR>/`, beside the listing
 and, for a batch, the transfers and role updates its execution logged. The approved files are

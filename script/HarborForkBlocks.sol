@@ -14,13 +14,16 @@ abstract contract HarborForkBlocks is BaoForkBlocks {
 
     /// @notice The last block before the pause of every market's stability pool manager (`Pause_AllStabilityPoolManagers`'
     ///         batch, which took effect at 26,241,030): each minter, pool and manager of GOLD, SILVER and MCAP runs its
-    ///         release 1.2 implementation there, which their emptying and restore put it back on. The checks of both
-    ///         compare the node with it (script/verify/gold-silver-emptying/, script/verify/mcap-restore/).
+    ///         release 1.2 implementation there, which their emptying and restore put it back on. Their batch checks
+    ///         compare the node with it, and their deploy and batch checks pass a restore of what a proxy ran there
+    ///         (script/verify/gold-silver-emptying/, script/verify/mcap-restore/).
     uint256 internal constant MANAGERS_BEFORE_THEIR_PAUSE = 26_241_029;
 
     /// @notice The block the pause of every market's minters and pools took effect, for the v3 upgrade: the one after
     ///         the holder capture the upgrade read, script/UpgradeStabilityPool_v2_v3/holders-26248723. The tests take
-    ///         the capture's block from its manifest, plus one.
+    ///         the capture's block from its manifest, plus one. GOLD's, SILVER's and MCAP's minters, pools and managers
+    ///         are on the pauser there, as their emptying's and restore's deploys find them: those deploy checks
+    ///         compare the node with it.
     uint256 internal constant ALL_MARKETS_PAUSED_FOR_V3_UPGRADE = 26_248_724;
 
     /// @notice After the USD markets' oracles were deployed, which `SHARED_FORK_BLOCK` predates.

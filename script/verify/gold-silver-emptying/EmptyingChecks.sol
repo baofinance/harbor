@@ -11,8 +11,12 @@ import {NodeCheck} from "@bao-script/snap/NodeCheck.sol";
 
 import {IMultipleRewardDistributor} from "@harbor/interfaces/IMultipleRewardDistributor.sol";
 
+import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
+import {pegNamed} from "@harbor-script/src/AllMintersConfig.sol";
 import {EmptyMarketsForSecondGenesis} from "@harbor-script/src/EmptyMarketsForSecondGenesis.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
+
+import {CheckNamesLib} from "@harbor-script/verify/CheckNamesLib.sol";
 
 import {
     AnchorEmptiedChecks,
@@ -22,21 +26,25 @@ import {
 /// @title AnchorEmptyingNodeChecks
 /// @notice What the checks of an anchor's emptying read on a node share: the anchor's contracts, and the addresses
 ///         their entries are read at.
-/// @dev Each check reads the node and mainnet at `MANAGERS_BEFORE_THEIR_PAUSE`, where every minter, pool and manager
-///      runs its release 1.2 implementation and answers; the runner compares the node's readings with the file the
+/// @dev Each check reads the node and a block of mainnet: the deploy's `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE`, the
+///      markets as the pause left them and the deploy finds them; the batch's `MANAGERS_BEFORE_THEIR_PAUSE`, where
+///      every minter, pool and manager runs its release 1.2 implementation and answers. Each passes a restore of what a
+///      proxy ran at `MANAGERS_BEFORE_THEIR_PAUSE`. The runner compares the changes between the two with the file the
 ///      reviewer approved beside the check. The read the batch is built from is made again where a check starts
 ///      (`_read`), as the script made it.
 abstract contract AnchorEmptyingNodeChecks is EmptyMarketsForSecondGenesisChecks, NodeCheck {
-    /// @dev The check of the proxies under the anchor's key, read at `_known`'s addresses, its readings in a folder
-    ///      named after the anchor.
+    /// @dev The check of the proxies under the anchor's key, read at `_known`'s addresses, with the names
+    ///      `CheckNamesLib` gives the anchor's markets, its readings in a folder named after the anchor.
     function _pointCheck(
         EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory input
     ) internal returns (DeploymentCheckLib.PointCheck memory) {
+        (, Config_MinterMarket[] memory markets) = pegNamed(_anchor());
         return
             DeploymentCheckLib.PointCheck({
                 listing: _listing(),
                 prefix: string.concat(_anchor(), "::"),
                 known: _known(input),
+                named: CheckNamesLib.named(run, markets),
                 folder: string.concat(_checksFolder(), "/", _anchor())
             });
     }
@@ -87,11 +95,11 @@ abstract contract AnchorEmptyingDeployChecks is AnchorEmptyingNodeChecks {
         selectTheNodeHead();
     }
 
-    // The anchor's contracts, read at `MANAGERS_BEFORE_THEIR_PAUSE` and at the node's head, for the runner to compare
-    // with the approved file: the deploy writes none of them. Each implementation the batch installs is the build's
-    // code of its type, but a manager's restore: the implementation it ran at `MANAGERS_BEFORE_THEIR_PAUSE`.
+    // The anchor's contracts, read at `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE` and at the node's head, for the runner to
+    // compare with the approved file: the deploy writes none of them. Each implementation the batch installs is the
+    // build's code of its type, but a manager's restore: the implementation it ran at `MANAGERS_BEFORE_THEIR_PAUSE`.
     function test_readsTheAnchorsContracts() public {
-        checkTheDeploy(_pointCheck(_read(_anchor())), MANAGERS_BEFORE_THEIR_PAUSE);
+        checkTheDeploy(_pointCheck(_read(_anchor())), MANAGERS_BEFORE_THEIR_PAUSE, ALL_MARKETS_PAUSED_FOR_V3_UPGRADE);
     }
 
     // The batch installs the three emptiers, and the burner where it takes a holding, in the order its calls first

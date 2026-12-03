@@ -27,9 +27,9 @@ the batch. It deploys, builds and executes nothing. Each check first makes the r
 script makes it, at the capture's block on mainnet, so `mainnet` needs archival access, for a local node too.
 
 `UpgradeMarketsToV4_<PEG>_mainnet_Deploy`, at the node's head after the deploy:
-- the anchor's contracts as the approved file holds them, read at `MCAP_USD_BEFORE_RELEASE_1_4` and at the head: the
-  deploy writes none of them. Each implementation the batch installs is the build's code of its type, with each
-  library it links;
+- the changes to the anchor's contracts between `MCAP_USD_BEFORE_RELEASE_1_4` and the head, as the approved file
+  holds them: the deploy writes none of them. Each implementation the batch installs is the build's code of its
+  type, with each library it links;
 - the batch upgrades each of the anchor's contracts once, in the order the builder queues them, to an implementation
   the listing names by the contract's 1.4 type;
 - the read the batch is built from passes there: each market holds nothing, and its genesis has not ended.
@@ -41,9 +41,9 @@ script makes it, at the capture's block on mainnet, so `mainnet` needs archival 
   in this folder): each market refuses retail before its genesis ends,
   opens through its genesis, mints and redeems both its tokens, harvests at its config's terms, and holds the settings
   a native 1.4 deploy holds;
-- the anchor's contracts as the approved file holds them (`UpgradeToV4Checks.sol`), with each slot the execution
-  wrote, and the execution's transfers, role updates and ether. A holder's roles are kept where no storage layout
-  names them, so the approved file holds them as the `RolesUpdated` logs give them.
+- the changes to the anchor's contracts, as the approved file holds them (`UpgradeToV4Checks.sol`), each slot the
+  execution wrote among them, and the execution's transfers, role updates and ether. A holder's roles are kept
+  where no storage layout names them, so the approved file holds them as the `RolesUpdated` logs give them.
 
 Each code is asked of the node (`eth_getCode`). The deploy places each library the minter links at the address
 forge's deterministic deployer (`0x4e59…`, salt zero) gives it, and forge places the build's copy of each library at

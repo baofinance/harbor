@@ -19,7 +19,7 @@ out/
 lcov.info
 log/
 tmp*/
-# a check's received state, left beside its approved file for the reviewer's diff tool
+# a check's received changes, left beside its approved file for the reviewer's diff tool
 *.received.*
 
 # yarn files (see https://yarnpkg.com/getting-started/qa#which-files-should-be-gitignored)
