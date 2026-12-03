@@ -32,23 +32,26 @@ it takes.
 
 ## What the checks read
 
-Each check reads the node the deploy or the batch ran on, and mainnet at `MARKETS_CAPTURED_BEFORE_THE_PAUSE`, the
-capture's block, where every minter and pool answers; the managers already run the pauser there. It deploys, builds
-and executes nothing. The anchor's contracts are paused from `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE` on, so what they hold
-and record at the capture is what they hold and record until the batch. Each check first reads the emptying as the
-script reads it, at the capture's block on mainnet, so `mainnet` needs archival access, for a local node too.
+Each check reads the node the deploy or the batch ran on, and mainnet at `MANAGERS_BEFORE_THEIR_PAUSE`, where every
+minter, pool and manager runs its release 1.2 implementation and answers. It deploys, builds and executes nothing.
+At the capture's block, 26,248,723, the anchor's contracts differ from that block only in each manager's
+implementation, the pauser (read 2026-12-03). The minters and pools are paused from `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE`
+on, so what they hold and record at the capture is what they hold and record until the batch. Each check first reads
+the emptying as the script reads it, at the capture's block on mainnet, so `mainnet` needs archival access, for a
+local node too.
 
 `EmptyMarkets_<ANCHOR>_mainnet_Deploy`, at the node's head after the deploy:
-- the anchor's contracts as the approved file holds them: the deploy writes none of them, so it holds the pause's
-  changes alone. Each implementation the batch installs is the build's code of its type;
+- the anchor's contracts as the approved file holds them: the deploy writes none of them, so it holds the pauses'
+  changes alone, each minter, pool and manager on the pauser. Each implementation the batch installs is the build's code of its type, but each manager's restore,
+  which is the implementation the manager ran at `MANAGERS_BEFORE_THEIR_PAUSE`;
 - the batch installs the three emptiers, and the burner where it takes a holding, each owned by the multisig;
 - each minter, pool and manager is on the pauser, each genesis on its Genesis_v1, and the read the batch is built from
   passes there: each genesis and pool holds what it held at the capture, every token of the anchor is held by its
   contracts or the multisig, and each holder whose leveraged token is taken holds some.
 
 `EmptyMarkets_<ANCHOR>_mainnet_Batch`, at the block the batch ran in:
-- each implementation the batch installs is the build's code of its type, as the deploy check finds it, and the
-  execution, replayed, leaves each slot it wrote as the node holds it;
+- each implementation the batch installs is the build's code of its type, or a manager's restore, as the deploy check
+  finds it, and the execution, replayed, leaves each slot it wrote as the node holds it;
 - the end state of `EmptyMarketsForSecondGenesisChecks.sol` (`AnchorEmptiedChecks`), in this folder: every supply, count
   and record at zero, each holding taken gone from its holder, every pool empty by the v3 upgrade's test, every
   genesis as one before its first deposit, every contract on the implementation it ran before the pause, and a retail

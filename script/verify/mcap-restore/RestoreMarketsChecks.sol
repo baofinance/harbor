@@ -114,10 +114,9 @@ abstract contract MarketsRestoredChecks is RestoreMarketsChecks, EmptyRelease12M
 /// @title RestoreMarketsNodeChecks
 /// @notice What the checks of an anchor's restore read on a node share: the anchor's contracts, read at the multisig's
 ///         address beside those the check finds.
-/// @dev Each check reads the node and mainnet at `MARKETS_CAPTURED_BEFORE_THE_PAUSE`, where every minter and pool
-///      answers; the runner compares the node's readings with the file the reviewer approved beside the check. The
-///      implementations the proxies ran are read at `MANAGERS_BEFORE_THEIR_PAUSE`, the last block where the managers
-///      ran theirs.
+/// @dev Each check reads the node and mainnet at `MANAGERS_BEFORE_THEIR_PAUSE`, where every minter, pool and manager
+///      runs its release 1.2 implementation and answers; the runner compares the node's readings with the file the
+///      reviewer approved beside the check.
 abstract contract RestoreMarketsNodeChecks is RestoreMarketsChecks, NodeCheck {
     /// @dev The check of the proxies under the anchor's key, its readings in a folder named after the anchor.
     function _pointCheck() internal returns (DeploymentCheckLib.PointCheck memory) {
@@ -142,11 +141,11 @@ abstract contract RestoreMarketsDeployChecks is RestoreMarketsNodeChecks {
         selectTheNodeHead();
     }
 
-    // The anchor's contracts, read at `MARKETS_CAPTURED_BEFORE_THE_PAUSE` and at the node's head, for the runner to
-    // compare with the approved file. Each implementation the batch installs is the one its proxy ran at
+    // The anchor's contracts, read at `MANAGERS_BEFORE_THEIR_PAUSE` and at the node's head, for the runner to compare
+    // with the approved file. Each implementation the batch installs is the one its proxy ran at
     // `MANAGERS_BEFORE_THEIR_PAUSE`, or the build's code of its type.
     function test_readsTheAnchorsContracts() public {
-        checkTheDeploy(_pointCheck(), MARKETS_CAPTURED_BEFORE_THE_PAUSE, MANAGERS_BEFORE_THEIR_PAUSE);
+        checkTheDeploy(_pointCheck(), MANAGERS_BEFORE_THEIR_PAUSE);
     }
 
     // The read the batch is built from passes at the head: a restore of each minter, pool and manager, each on the
@@ -169,11 +168,11 @@ abstract contract RestoreMarketsBatchChecks is MarketsRestoredChecks, RestoreMar
         selectTheBatchBlock();
     }
 
-    // The anchor's contracts, read at `MARKETS_CAPTURED_BEFORE_THE_PAUSE` and at the batch's block, with each slot the
+    // The anchor's contracts, read at `MANAGERS_BEFORE_THEIR_PAUSE` and at the batch's block, with each slot the
     // execution wrote, for the runner to compare with the approved file. Each implementation the batch installs is the
     // one its proxy ran at `MANAGERS_BEFORE_THEIR_PAUSE`, or the build's code, as the deploy check finds it; the
     // execution replayed leaves each slot it wrote as the node holds it.
     function test_readsTheAnchorsContracts() public {
-        checkTheBatch(_pointCheck(), MARKETS_CAPTURED_BEFORE_THE_PAUSE, MANAGERS_BEFORE_THEIR_PAUSE);
+        checkTheBatch(_pointCheck(), MANAGERS_BEFORE_THEIR_PAUSE);
     }
 }

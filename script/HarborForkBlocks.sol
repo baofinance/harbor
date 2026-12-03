@@ -13,19 +13,15 @@ abstract contract HarborForkBlocks is BaoForkBlocks {
     uint256 internal constant MCAP_FXUSD_MEASURED = 25_272_609;
 
     /// @notice The last block before the pause of every market's stability pool manager (`Pause_AllStabilityPoolManagers`'
-    ///         batch, which took effect at 26,241,030): each manager of GOLD, SILVER and MCAP runs its own
-    ///         StabilityPoolManager_v1 there, which their emptying and restore upgrade it back to.
+    ///         batch, which took effect at 26,241,030): each minter, pool and manager of GOLD, SILVER and MCAP runs its
+    ///         release 1.2 implementation there, which their emptying and restore put it back on. The checks of both
+    ///         compare the node with it (script/verify/gold-silver-emptying/, script/verify/mcap-restore/).
     uint256 internal constant MANAGERS_BEFORE_THEIR_PAUSE = 26_241_029;
 
     /// @notice The block the pause of every market's minters and pools took effect, for the v3 upgrade: the one after
     ///         the holder capture the upgrade read, script/UpgradeStabilityPool_v2_v3/holders-26248723. The tests take
     ///         the capture's block from its manifest, plus one.
     uint256 internal constant ALL_MARKETS_PAUSED_FOR_V3_UPGRADE = 26_248_724;
-
-    /// @notice The holder capture's block, the last before that pause: every minter and pool of a market paused there
-    ///         answers, and the managers already run the pauser. The checks of GOLD's and SILVER's emptying compare the
-    ///         node with it (script/verify/gold-silver-emptying/).
-    uint256 internal constant MARKETS_CAPTURED_BEFORE_THE_PAUSE = ALL_MARKETS_PAUSED_FOR_V3_UPGRADE - 1;
 
     /// @notice After the USD markets' oracles were deployed, which `SHARED_FORK_BLOCK` predates.
     uint256 internal constant USD_ORACLES_LIVE = 26_308_489;
@@ -45,19 +41,18 @@ abstract contract HarborForkBlocks is BaoForkBlocks {
     bytes32 internal constant BTC_STETH_EXPLOIT = 0xb8701591c0fa3ee44a9f42379d167261f70e0532f7c0cea6fcda26ef999df3db;
 
     function _forkBlocks() internal pure virtual override returns (ForkBlock[] memory) {
-        ForkBlock[] memory own = new ForkBlock[](8);
+        ForkBlock[] memory own = new ForkBlock[](7);
         own[0] = ForkBlock("mcap-fxusd-measured", MCAP_FXUSD_MEASURED, bytes32(0));
         own[1] = ForkBlock("managers-before-their-pause", MANAGERS_BEFORE_THEIR_PAUSE, bytes32(0));
         own[2] = ForkBlock("all-markets-paused-for-v3-upgrade", ALL_MARKETS_PAUSED_FOR_V3_UPGRADE, bytes32(0));
-        own[3] = ForkBlock("markets-captured-before-the-pause", MARKETS_CAPTURED_BEFORE_THE_PAUSE, bytes32(0));
-        own[4] = ForkBlock("usd-oracles-live", USD_ORACLES_LIVE, bytes32(0));
-        own[5] = ForkBlock(
+        own[3] = ForkBlock("usd-oracles-live", USD_ORACLES_LIVE, bytes32(0));
+        own[4] = ForkBlock(
             "gold-silver-before-emptying-for-second-genesis",
             GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS,
             bytes32(0)
         );
-        own[6] = ForkBlock("mcap-usd-before-release-1-4", MCAP_USD_BEFORE_RELEASE_1_4, bytes32(0));
-        own[7] = ForkBlock("btc-steth-exploit", 0, BTC_STETH_EXPLOIT);
+        own[5] = ForkBlock("mcap-usd-before-release-1-4", MCAP_USD_BEFORE_RELEASE_1_4, bytes32(0));
+        own[6] = ForkBlock("btc-steth-exploit", 0, BTC_STETH_EXPLOIT);
         return _extended(super._forkBlocks(), own);
     }
 }

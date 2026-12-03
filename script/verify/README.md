@@ -16,11 +16,13 @@ lib/bao-base/run verify-batch <batch file> --network mainnet [--local] --block <
 ```
 
 - `verify-script` runs `<Script>_Deploy` at the node's head, with the newest batch file the script saved there.
-- `verify-batch` runs `<Script>_Batch` at block n. It first checks that block n holds the batch file's calls, and
-  writes the transfers their execution logged to `transfers.tsv`, and its role updates to `role-updates.tsv`. The
-  check replays the execution to find each slot it wrote.
+- `verify-batch` runs `<Script>_Batch` at block n. It first checks that block n holds the batch file's calls. It
+  writes the execution's transactions to `transactions.tsv`, the transfers they logged to `transfers.tsv`, their role
+  updates to `role-updates.tsv`, and the accounts those name to `parties.tsv`. The check replays the transactions to
+  find each slot they wrote, and writes the ether they moved to `ether.tsv`.
 - Each compares the code of every implementation the batch installs, and of each library it links, with the build's,
-  each code asked of the node.
+  each code asked of the node. An implementation that each proxy it goes into ran at the check's implementations
+  block, read on mainnet, restores code that proxy ran, and is not compared.
 - Each check reads its contracts at a reference block of mainnet and on the node. The command compares the state on
   the node, with the execution's transfers, role updates and ether, every address named, with the file a reviewer
   approved beside the check, `<Script>_Deploy.<folder>.approved.tsv` or `<Script>_Batch.<folder>.approved.tsv`;
