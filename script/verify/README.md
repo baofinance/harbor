@@ -26,17 +26,18 @@ lib/bao-base/run verify-batch <batch file> --network mainnet [--local] --block <
 - Each check reads its contracts at a reference block of mainnet and on the node: a deploy's check at the state the
   deploy found, a batch's before the activity began. The command writes the changes
   between the two: a line per reading whose value differs, with its value at each, `(absent)` where one has none, a
-  blank line between contracts.
+  blank line between contracts. A view that reverts reads as the error the check's build has for it, its arguments
+  decoded, `reverted GenesisIsNotEnded()`; revert data no error of the build decodes stays in hex.
   It compares them, with the execution's transfers, role updates and ether, every address named, with the file a
   reviewer approved beside the check, `<Script>_Deploy.<folder>.approved.tsv` or
   `<Script>_Batch.<folder>.approved.tsv`; `#` starts a note, which the comparison ignores. An address the approved
   file does not name is proposed one, marked `# proposed`: a contract's key or an implementation's label from the
   state files, else a name the check knows (`CheckNamesLib`: the multisig, the collateral tokens, each market's price
-  oracle), `zero`, or `address-` and its first four hex digits. The first run writes the
-  approved file with nothing approved, so its diff is every change. A difference fails the command, prints the diff,
-  and leaves `<...>.received.tsv` beside the approved file, which git ignores (`yarn doctor` reports one it does
-  not); the command prints the `git difftool` line that opens both in the reviewer's diff tool, where approving is
-  saving the received lines, with their notes, into the approved file.
+  oracle), `address(0)`, or `address(` and its first four hex digits `)`, more digits where those are taken. The
+  first run writes the approved file with nothing approved, so its diff is every change. A difference fails the
+  command, prints the diff, and leaves `<...>.received.tsv` beside the approved file, which git ignores (`yarn
+  doctor` reports one it does not); the command prints the `git difftool` line that opens both in the reviewer's diff
+  tool, where approving is saving the received lines, with their notes, into the approved file.
 - forge runs tests only from its test directory: a filter outside it finds nothing and exits 0. Each command points
   forge's test directory at this folder, and fails unless a test ran.
 - Each builds into `out/_verify` and `cache/_verify`. forge starts its cache afresh when the test directory changes,
