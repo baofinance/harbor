@@ -93,17 +93,19 @@ abstract contract UpgradeToV4NodeChecks is EmptyAnchorsUpgradeSetUp, NodeCheck {
 }
 
 /// @title UpgradeToV4DeployChecks
-/// @notice An anchor's 1.4 upgrade deployed, read at the node's head: the anchor's contracts for approval, the batch
-///         upgrading each of them to the build's code of its 1.4 type, and the markets as the batch expects them.
+/// @notice An anchor's 1.4 upgrade deployed, read on the node as the deploy left it: the anchor's contracts for
+///         approval, the batch upgrading each of them to the build's code of its 1.4 type, and the markets as the batch
+///         expects them.
 /// @dev verify-script runs `UpgradeMarketsToV4_<PEG>_mainnet_Deploy` (README.md).
 abstract contract UpgradeToV4DeployChecks is UpgradeToV4NodeChecks {
     function _fork() internal override {
-        selectTheNodeHead();
+        selectTheDeployBlock();
     }
 
-    // The anchor's contracts, read at the reference block and at the node's head, for the runner to compare with the
-    // approved file: the deploy writes none of them. Each implementation the batch installs is the build's code of its
-    // type, and so is each library it links, as the node holds them, but one each proxy ran at the reference block.
+    // The anchor's contracts, read at the reference block and as the deploy left the node, for the runner to compare
+    // with the approved file: the deploy writes none of them. Each implementation the batch installs is the build's
+    // code of its type, and so is each library it links, as the node holds them, but one each proxy ran at the
+    // reference block.
     function test_readsTheAnchorsContracts() public {
         checkTheDeploy(_pointCheck(), _referenceBlock(), _referenceBlock());
     }
@@ -127,7 +129,7 @@ abstract contract UpgradeToV4DeployChecks is UpgradeToV4NodeChecks {
         }
     }
 
-    // The anchor's markets are as the batch expects them at the head: the read the batch is built from passes there,
+    // The anchor's markets are as the batch expects them there: the read the batch is built from passes there,
     // each market of the peg holding nothing and its genesis not ended.
     function test_findsTheMarketsAsTheBatchExpects() public {
         (, Config_MinterMarket[] memory markets) = pegNamed(_peg());

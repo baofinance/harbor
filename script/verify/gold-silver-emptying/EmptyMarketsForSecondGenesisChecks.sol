@@ -28,8 +28,9 @@ import {EmptyRelease12MarketChecks} from "@harbor-script/verify/EmptyRelease12Ma
 ///         scripts do, the fork the checks start on, and the reads.
 /// @dev The checks start forked at `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`: in CI (test/upgrade/EmptyMarketsForSecondGenesis.t.sol),
 ///      which builds and executes the batch there in memory, and in the batch's check on a node
-///      (script/verify/gold-silver-emptying/), which compares the node with that block. The deploy's check starts at
-///      the node's head. Each needs archival access to mainnet at the capture's block, which the emptying reads.
+///      (script/verify/gold-silver-emptying/), which compares the node with that block. The deploy's check starts on
+///      the node as the deploy left it. Each needs archival access to mainnet at the capture's block, which the
+///      emptying reads.
 abstract contract EmptyMarketsForSecondGenesisChecks is Test, HarborForkBlocks {
     /// @dev The pauser the emptied contracts are left on, by its type.
     string internal constant PAUSER_TYPE = "BaoPauser_v1";

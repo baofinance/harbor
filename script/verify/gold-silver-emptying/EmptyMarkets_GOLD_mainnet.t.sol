@@ -7,7 +7,8 @@ import {
 } from "@harbor-script/verify/gold-silver-emptying/EmptyingChecks.sol";
 
 /// @title EmptyMarkets_GOLD_mainnet_Deploy
-/// @notice GOLD's emptying deployed, read at the node's head: `verify-script EmptyMarkets_GOLD_mainnet` (README.md).
+/// @notice GOLD's emptying deployed, read on the node as the deploy left it: `verify-script EmptyMarkets_GOLD_mainnet`
+///         (README.md).
 contract EmptyMarkets_GOLD_mainnet_Deploy is AnchorEmptyingDeployChecks {
     function _anchor() internal pure override returns (string memory) {
         return "GOLD";

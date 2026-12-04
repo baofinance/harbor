@@ -41,7 +41,7 @@ paused from `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE` on, so what they hold and record
 record until the batch. Each check first reads the emptying as the script reads it, at the capture's block on mainnet,
 so `mainnet` needs archival access, for a local node too.
 
-`EmptyMarkets_<ANCHOR>_mainnet_Deploy`, at the node's head after the deploy:
+`EmptyMarkets_<ANCHOR>_mainnet_Deploy`, on the node as the deploy left it:
 - the changes to the anchor's contracts since `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE`, as the approved file holds them:
   the deploy writes none of them, so the file holds only what has moved since the pause, a holder moving a token,
   say (SILVER's: none, 2026-12-03). Each implementation the batch

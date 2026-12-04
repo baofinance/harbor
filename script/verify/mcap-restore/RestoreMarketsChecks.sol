@@ -22,8 +22,9 @@ import {EmptyRelease12MarketChecks} from "@harbor-script/verify/EmptyRelease12Ma
 ///         the fork the checks start on, and the anchor's markets.
 /// @dev The checks start forked at `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`, where the anchor's markets are
 ///      paused: in CI (test/upgrade/RestorePausedMarkets.t.sol), which builds and executes the batch there in memory,
-///      and in the batch's check on a node. The deploy's check starts at the node's head. Each needs archival access
-///      to mainnet at the capture's block and at the block before the managers' pause, which the restore reads.
+///      and in the batch's check on a node. The deploy's check starts on the node as the deploy left it. Each needs
+///      archival access to mainnet at the capture's block and at the block before the managers' pause, which the
+///      restore reads.
 abstract contract RestoreMarketsChecks is Test, HarborForkBlocks {
     RestoreMarketsRun internal run;
 
@@ -138,22 +139,22 @@ abstract contract RestoreMarketsNodeChecks is RestoreMarketsChecks, NodeCheck {
 }
 
 /// @title RestoreMarketsDeployChecks
-/// @notice An anchor's restore saved, read at the node's head: the anchor's contracts for approval, and the markets as
-///         the batch expects them. The script deploys nothing.
+/// @notice An anchor's restore saved, read on the node as the deploy left it: the anchor's contracts for approval, and
+///         the markets as the batch expects them. The script deploys nothing.
 /// @dev verify-script runs `RestoreMarkets_<ANCHOR>_mainnet_Deploy`.
 abstract contract RestoreMarketsDeployChecks is RestoreMarketsNodeChecks {
     function _fork() internal override {
-        selectTheNodeHead();
+        selectTheDeployBlock();
     }
 
-    // The anchor's contracts, read at `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE` and at the node's head, for the runner to
-    // compare with the approved file. Each implementation the batch installs is the one its proxy ran at
+    // The anchor's contracts, read at `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE` and as the deploy left the node, for the
+    // runner to compare with the approved file. Each implementation the batch installs is the one its proxy ran at
     // `MANAGERS_BEFORE_THEIR_PAUSE`, or the build's code of its type.
     function test_readsTheAnchorsContracts() public {
         checkTheDeploy(_pointCheck(), MANAGERS_BEFORE_THEIR_PAUSE, ALL_MARKETS_PAUSED_FOR_V3_UPGRADE);
     }
 
-    // The read the batch is built from passes at the head: a restore of each minter, pool and manager, each on the
+    // The read the batch is built from passes there: a restore of each minter, pool and manager, each on the
     // pauser there.
     function test_findsTheMarketsAsTheBatchExpects() public {
         Config_MinterMarket[] memory markets = _markets();

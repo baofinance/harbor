@@ -26,8 +26,8 @@ Each check reads the node the deploy or the batch ran on, and compares it with m
 the batch. It deploys, builds and executes nothing. Each check first makes the read the batch is built from, as the
 script makes it, at the capture's block on mainnet, so `mainnet` needs archival access, for a local node too.
 
-`UpgradeMarketsToV4_<PEG>_mainnet_Deploy`, at the node's head after the deploy:
-- the changes to the anchor's contracts between `MCAP_USD_BEFORE_RELEASE_1_4` and the head, as the approved file
+`UpgradeMarketsToV4_<PEG>_mainnet_Deploy`, on the node as the deploy left it:
+- the changes to the anchor's contracts between `MCAP_USD_BEFORE_RELEASE_1_4` and that block, as the approved file
   holds them: the deploy writes none of them. Each implementation the batch installs is the build's code of its
   type, with each library it links;
 - the batch upgrades each of the anchor's contracts once, in the order the builder queues them, to an implementation

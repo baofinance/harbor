@@ -15,7 +15,8 @@ lib/bao-base/run verify-script <Script> --salt harbor_v1 --network mainnet [--lo
 lib/bao-base/run verify-batch <batch file> --network mainnet [--local] --block <n> <forge arguments>
 ```
 
-- `verify-script` runs `<Script>_Deploy` at the node's head, with the newest batch file the script saved there.
+- `verify-script` runs `<Script>_Deploy` at the node's head, with the newest batch file the script saved there. Once
+  a batch has run after the deploy, `--block <n>` names the block the deploy left the node at, which the check reads.
 - `verify-batch` runs `<Script>_Batch` at block n. It first checks that block n holds the batch file's calls. It
   writes the execution's transactions to `transactions.tsv`, the transfers they logged to `transfers.tsv`, their role
   updates to `role-updates.tsv`, and the accounts those name to `parties.tsv`. The check replays the transactions to
@@ -96,6 +97,10 @@ lib/bao-base/run anvil --network mainnet --block latest --state copy
 - It listens on port 8545. foundry.toml's `local` alias reads `LOCAL_URL`, which must name it: `http://localhost:8545`.
 - A wallet or a UI can connect to it there, chain id 1, at any step.
 - Ctrl-C stops it, and what it held is gone. The next node starts again at step 1.
+- No price feed is updated on it. The first `--local` command has it stamp each new block 12 seconds after the last,
+  whatever the wall clock, so a feed goes stale only after its heartbeat's worth of blocks: ETH/USD's is an hour, 300
+  blocks, less the feed's age at the fork. A view that reads a stale feed reverts `StaleFeedData`; a new node starts
+  afresh.
 - A second node beside it, for a trial: `anvil --fork-url mainnet --auto-impersonate --port <p>`, with
   `LOCAL_URL=http://127.0.0.1:<p>`. A fork of a local node does not overwrite forge's cached mainnet state:
   each cache entry records the host it came from.
@@ -111,8 +116,8 @@ lib/bao-base/run run-script <Script> --salt harbor_v1 --network mainnet --local
 - forge simulates the run on the node and deploys nothing.
 - It saves the batch in `deployments/local/mainnet/batch/`, for review only: its calls can target contracts that were
   never deployed.
-- It still prepares the node, as every local run does: it sends BaoFactory's owner 1 ETH, and makes anvil's first
-  account a BaoFactory operator.
+- It still prepares the node, as every local run does: it has the node stamp each new block 12 seconds after the
+  last, sends BaoFactory's owner 1 ETH, and makes anvil's first account a BaoFactory operator.
 
 Then the deploy:
 
@@ -156,6 +161,25 @@ Where the script has checks, at the block step 3 printed:
 lib/bao-base/run verify-batch <the batch file step 2 names> --network mainnet --local --block <n> -vv
 ```
 
+### Steps 2 to 4 in one command
+
+```
+lib/bao-base/run run-and-verify <Script> --salt harbor_v1 --network mainnet --local --broadcast -vv
+```
+
+- It runs the deploy, its check at the deploy's block, then each batch the deploy saved and its check at the block the
+  batch landed in.
+- Each step's section opens with the command that does that step alone, its block included.
+- `-vv`, and any other forge argument, goes to both checks.
+- Without `--broadcast` nothing is sent: the deploy is a dry run, and the command stops after it.
+- A failed deploy or batch stops it. A failed check does not: the batch still runs, so one run leaves both received
+  files to review.
+- What the node holds already is not run again: the deploy, when the node holds each transaction of one of forge's
+  records of the script's broadcasts; a batch, when a block after the deploy holds it. So, after approving the received
+  files, the same command runs the checks alone. A deploy that sent no transaction (MCAP's restore) is run again.
+- It ends with each step's result, and fails when any step did. Its last line is the command that does the same on
+  mainnet.
+
 ### 5. The next batch
 
 Run steps 2 to 4 for each batch, on the same node, in the order the batches run on mainnet:
@@ -198,6 +222,23 @@ The same steps, without `--local`, with the signers in place of step 3.
    ```
    lib/bao-base/run verify-batch <the batch file> --network mainnet --block <n> -vv
    ```
+
+### Steps 2 to 4 in one command, on mainnet
+
+```
+lib/bao-base/run run-and-verify <Script> --salt harbor_v1 --network mainnet --broadcast --account <name> -vv
+```
+
+- The first run deploys, checks the deploy at its block, then stops at the first batch: it names the batch file for the
+  Safe app, and the command to run again once the signers have executed it.
+- The next run finds the deploy and each batch the Safe executed, and checks each at its block. It stops again at the
+  next batch the Safe has not executed.
+- It finds the deploy in forge's records, `broadcast/<Script>.s.sol/1/`, which a local run of the script writes to as
+  well: the deploy is the newest record whose every transaction mainnet holds.
+- It finds a batch by the multisig's Safe nonce, which each execution raises by one: about 16 reads of the nonce per
+  execution after the deploy.
+- Without `--broadcast` the deploy is a dry run, which saves its batch in `deployments/mainnet/batch/`, which git
+  tracks: delete the file after review.
 
 ## Deployed on mainnet, executed first on a local node
 

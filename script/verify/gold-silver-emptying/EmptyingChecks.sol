@@ -87,17 +87,18 @@ abstract contract AnchorEmptyingNodeChecks is EmptyMarketsForSecondGenesisChecks
 }
 
 /// @title AnchorEmptyingDeployChecks
-/// @notice An anchor's emptying deployed, read at the node's head: what the batch installs is in place, and the markets
-///         are as the batch expects them.
+/// @notice An anchor's emptying deployed, read on the node as the deploy left it: what the batch installs is in place,
+///         and the markets are as the batch expects them.
 /// @dev verify-script runs `EmptyMarkets_<ANCHOR>_mainnet_Deploy` (README.md).
 abstract contract AnchorEmptyingDeployChecks is AnchorEmptyingNodeChecks {
     function _fork() internal override {
-        selectTheNodeHead();
+        selectTheDeployBlock();
     }
 
-    // The anchor's contracts, read at `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE` and at the node's head, for the runner to
-    // compare with the approved file: the deploy writes none of them. Each implementation the batch installs is the
-    // build's code of its type, but a manager's restore: the implementation it ran at `MANAGERS_BEFORE_THEIR_PAUSE`.
+    // The anchor's contracts, read at `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE` and as the deploy left the node, for the
+    // runner to compare with the approved file: the deploy writes none of them. Each implementation the batch installs
+    // is the build's code of its type, but a manager's restore: the implementation it ran at
+    // `MANAGERS_BEFORE_THEIR_PAUSE`.
     function test_readsTheAnchorsContracts() public {
         checkTheDeploy(_pointCheck(_read(_anchor())), MANAGERS_BEFORE_THEIR_PAUSE, ALL_MARKETS_PAUSED_FOR_V3_UPGRADE);
     }
@@ -134,7 +135,7 @@ abstract contract AnchorEmptyingDeployChecks is AnchorEmptyingNodeChecks {
         }
     }
 
-    // The anchor's markets are as the batch expects them at the head. Each minter, pool and manager is on the pauser,
+    // The anchor's markets are as the batch expects them there. Each minter, pool and manager is on the pauser,
     // and each genesis on the Genesis_v1 the read names. The read the batch is built from passes there: each genesis
     // and pool holds what it held at the capture, every token of the anchor is held by its contracts or the multisig,
     // and each holder whose leveraged token is taken holds some.

@@ -7,7 +7,8 @@ import {
 } from "@harbor-script/verify/mcap-restore/RestoreMarketsChecks.sol";
 
 /// @title RestoreMarkets_MCAP_mainnet_Deploy
-/// @notice MCAP's restore saved, read at the node's head: `verify-script RestoreMarkets_MCAP_mainnet` (../README.md).
+/// @notice MCAP's restore saved, read on the node as the deploy left it: `verify-script RestoreMarkets_MCAP_mainnet`
+///         (../README.md).
 contract RestoreMarkets_MCAP_mainnet_Deploy is RestoreMarketsDeployChecks {
     function _anchor() internal pure override returns (string memory) {
         return "MCAP";

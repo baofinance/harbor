@@ -7,8 +7,8 @@ import {
 } from "@harbor-script/verify/upgrade-to-v4/UpgradeToV4Checks.sol";
 
 /// @title UpgradeMarketsToV4_USD_mainnet_Deploy
-/// @notice USD's 1.4 upgrade deployed, read at the node's head: `verify-script UpgradeMarketsToV4_USD_mainnet`
-///         (README.md).
+/// @notice USD's 1.4 upgrade deployed, read on the node as the deploy left it: `verify-script
+///         UpgradeMarketsToV4_USD_mainnet` (README.md).
 contract UpgradeMarketsToV4_USD_mainnet_Deploy is UpgradeToV4DeployChecks {
     function _peg() internal pure override returns (string memory) {
         return "USD";
