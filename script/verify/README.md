@@ -25,28 +25,35 @@ lib/bao-base/run verify-batch <batch file> --network mainnet [--local] --block <
   restore, read on mainnet, restores code that proxy ran, and is not compared.
 - Each check reads its contracts at a reference block of mainnet and on the node: a deploy's check at the state the
   deploy found, a batch's before the activity began. The command writes the changes
-  between the two: a line per reading whose value differs, with its value at each, `(absent)` where one has none, a
-  blank line between contracts. A view that reverts reads as the error the check's build has for it, its arguments
-  decoded, `reverted GenesisIsNotEnded()`; revert data no error of the build decodes stays in hex.
+  between the two: an entry a line per reading whose value differs, with its value at each, `(absent)` where one has
+  none, a blank line between contracts and before each section. A view that reverts reads as the error the check's
+  build has for it, its arguments decoded, `reverted GenesisIsNotEnded()`; revert data no error of the build decodes
+  stays in hex.
   It compares them, with the execution's transfers, role updates and ether, every address named, with the file a
-  reviewer approved beside the check, `<Script>_Deploy.<folder>.approved.tsv` or
-  `<Script>_Batch.<folder>.approved.tsv`; `#` starts a note, which the comparison ignores. Each section's word is
-  followed by a note of what its columns hold, for the execution each kind of line's: `transfer`, `roles`, `ether`.
+  reviewer approved beside the check, `<Script>_Deploy.<folder>.approved.toml` or
+  `<Script>_Batch.<folder>.approved.toml`: a TOML array for each section, `names`, `rules`, `state`, then, for a
+  batch, `transfers`, `roles` and `ether`. Every entry is a row of values on a line of its own, ending with a comma,
+  values in single quotes. `#` starts a note. The comparison reads the values, so notes, blank lines, spacing and the
+  kind of quote take no part: a Tab an editor turns into spaces changes nothing. Each section's opening line is
+  followed by a note naming its columns.
   An address the approved
   file does not name is proposed one, marked `# proposed`: a contract's key or an implementation's label from the
   state files, else a name the check knows (`CheckNamesLib`: the multisig, the collateral tokens, each market's price
   oracle), `address(0)`, or `address(` and its first four hex digits `)`, more digits where those are taken. A rule
   in the approved file's `rules` section takes many changes at once, counting them: four Python regular expressions,
-  for the contract, the reading, the value before and the value after, each matching the whole field, then the count,
-  tab-separated. SILVER's genesis views that revert once the genesis is reset are the contract `SILVER::.*::genesis`,
-  the reading and the value before `.*`, the value after `reverted GenesisIsNotEnded\(\)`, and the count `46`. The
+  for the contract, the reading, the value before and the value after, each matching the whole field, then the count.
+  SILVER's genesis views that revert once the genesis is reset are
+  `['SILVER::.*::genesis', 'claimable\(.*\)', '.*', 'reverted GenesisIsNotEnded\(\)', 46],`:
+  single quotes take each backslash as written. The
   first matching rule takes a change; the count is compared, and the changes each rule took are listed in the check
   folder's `ruled.tsv`. A fact that needs logic (an amount computed, values related to each other) is asserted by a
   forge test in the check, which the rule's note names. The
   first run writes the approved file with nothing approved, so its diff is every change. A difference fails the
-  command, prints the diff, and leaves `<...>.received.tsv` beside the approved file, which git ignores (`yarn
+  command, prints the diff, and leaves `<...>.received.toml` beside the approved file, which git ignores (`yarn
   doctor` reports one it does not); the command prints the `git difftool` line that opens both in the reviewer's diff
-  tool, where approving is saving the received lines, with their notes, into the approved file.
+  tool, where approving is saving the received lines, with their notes, into the approved file. A file the command
+  cannot read is refused: one that is not TOML with the line and column where the parser stopped, a line in the wrong
+  form quoted, with how its entry is written.
 - forge runs tests only from its test directory: a filter outside it finds nothing and exits 0. Each command points
   forge's test directory at this folder, and fails unless a test ran.
 - Each builds into `out/_verify` and `cache/_verify`. forge starts its cache afresh when the test directory changes,
@@ -74,7 +81,7 @@ harbor's permanent tests of the upgrade, at a pinned block, as CI runs them. Eac
 
 ### 1. Start the node
 
-In a terminal of its own:
+In a terminal of its own, from harbor's folder, the one the other commands run from:
 
 ```
 lib/bao-base/run anvil --network mainnet --block latest --state copy
@@ -82,7 +89,9 @@ lib/bao-base/run anvil --network mainnet --block latest --state copy
 
 - It forks mainnet at its head and impersonates every account.
 - `--state copy` makes `deployments/local/mainnet/` a copy of `deployments/mainnet/`'s state files, and empties its
-  batch folder.
+  batch folder. It acts on the folder of the project it runs in, and prints that folder's full path.
+- The `--local` commands below refuse a `deployments/local/mainnet/` that records a contract the node holds no code
+  at, naming each: a node started from another folder, or with `--state keep`, leaves it describing an earlier node.
 - It listens on port 8545. foundry.toml's `local` alias reads `LOCAL_URL`, which must name it: `http://localhost:8545`.
 - A wallet or a UI can connect to it there, chain id 1, at any step.
 - Ctrl-C stops it, and what it held is gone. The next node starts again at step 1.

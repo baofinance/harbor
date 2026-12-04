@@ -1,0 +1,79 @@
+names = [  # name, address
+  ['fxUSD::SILVER::wrappedPriceAggregator', '0x14816ff286f2eA46AB48c3275401Fd4b1ef817B5'],  # proposed
+  ['SILVER::fxUSD::minter', '0x177bb50574CDA129BDd0B0F50d4E061d38AA75Ef'],  # proposed
+  ['SILVER::stETH::stabilityPoolCollateral', '0x1C9c1cF9aa9fc86dF980086CbC5a5607522cFc3E'],  # proposed
+  ['SILVER::fxUSD::stabilityPoolManager', '0x1EF76C3f4B426dFeC271a8a3904035dE0A6E6d75'],  # proposed
+  ['address(1a91)', '0x1a9152528AEFbcD9E5df4E0770f4F510e7056913'],  # proposed
+  ['SILVER::stETH::minter', '0x1c0067BEe039A293804b8BE951B368D2Ec65b3e9'],  # proposed
+  ['SILVER::fxUSD::stabilityPoolLeveraged', '0x24AEf2d27146497B18df180791424b1010bf1889'],  # proposed
+  ['SILVER::stETH::stabilityPoolLeveraged', '0x4C0F988b3c0C58F5ea323238E9d62B79582738e6'],  # proposed
+  ['SILVER::stETH::leveraged', '0x5BB5672be4553E648c1D20F093826faf77386d34'],  # proposed
+  ['SILVER::fxUSD::genesis', '0x66d18B9Dd5d1cd51957DFea0e0373b54E06118C8'],  # proposed
+  ['stETH::SILVER::wrappedPriceAggregator', '0x7223E17bD4527AcbE44644300eA0F09A4AeBC995'],  # proposed
+  ['SILVER::fxUSD::leveraged', '0x74692d22a0CB924e4299785cc299291e560dF9cf'],  # proposed
+  ['SILVER::fxUSD::stabilityPoolCollateral', '0x7619664fe05c9cbDA5B622455856D7CA11Cb8800'],  # proposed
+  ['fxSAVE', '0x7743e50F534a7f9F1791DdE7dCD89F7783Eefc39'],  # proposed
+  ['SILVER::stETH::reservePool', '0x77AC9343621402B938d5A39727Da76891aFFA419'],  # proposed
+  ['SILVER::pegged', '0x7dE413B0Abee6f685a8ff7fB53330E3C56523e74'],  # proposed
+  ['wstETH', '0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0'],  # proposed
+  ['SILVER::stETH::genesis', '0x8f655Ca32A1Fa8032955989c19e91886F26439dc'],  # proposed
+  ['harbor_multisig', '0x9bABfC1A1952a6ed2caC1922BFfE80c0506364a2'],  # proposed
+  ['address(ae7d)', '0xAE7Dbb17bc40D53A6363409c6B1ED88d3cFdc31e'],  # proposed
+  ['SILVER::fxUSD::reservePool', '0xDBF9F31795DAEa636e3e1305f897BFa8D2aA017d'],  # proposed
+  ['address(b9ab)', '0xb9ab9578a34a05c86124c399735fdE44dEc80E7F'],  # proposed
+  ['SILVER::stETH::stabilityPoolManager', '0xbA6b54ED8D76bD4f6B4efD4f1f2344B2Ec386c3E'],  # proposed
+  ['address(0)', '0x0000000000000000000000000000000000000000'],  # proposed
+]
+
+rules = [  # contract, reading, before, after: each a regular expression matching the whole field; then taken, how many changes the rule took
+  # each genesis is not ended, so its claimable() refuses (test_leavesEveryGenesisAsBeforeItsFirstDeposit)
+  ['SILVER::.*::genesis', 'claimable\(.*\)', '.*', 'reverted GenesisIsNotEnded\(\)', 46],
+  # each genesis's shares and totals at its end zero (test_leavesEveryGenesisAsBeforeItsFirstDeposit)
+  ['SILVER::.*::genesis', 'bao\.storage\.Genesis\..*', '.*', '0', 7],
+  # no anchor or leveraged token outstanding, every holding taken (test_leavesEverySupplyCountAndRecordAtZero, test_takesEachListedHolding)
+  ['SILVER::.*', 'balanceOf\(.*\)|totalSupply\(\)|openzeppelin\.storage\.ERC20\.(_totalSupply|_balances\[.*\])', '.*', '0', 19],
+  # each minter counts and records nothing (test_leavesEverySupplyCountAndRecordAtZero)
+  ['SILVER::.*::minter', '[a-zA-Z]+TokenBalance\(\)|bao\.storage\.Minter\..*', '.*', '0', 8],
+  # each pool has no supply and every reward stream record zero (test_leavesEveryPoolEmptyByTheV3ToolsTest)
+  ['SILVER::.*', 'totalAssetSupply\(\)|bao\.storage\.StabilityPool\..*|bao\.storage\.LinearMultipleRewardDistributor\..*', '.*', '0', 29],
+  # each pool's reward views read zero (test_leavesEveryPoolEmptyByTheV3ToolsTest)
+  ['SILVER::.*', '(rewardData|pendingRewards)\(.*\)', '.*', '\(0(, 0)*\)', 8],
+  # the records the emptier writes are stamped with the batch's block time (no test: the time is the block's)
+  ['SILVER::.*', '.*', '.*', '<block time>', 8],
+]
+
+state = [  # contract, reading, value before, value after
+  ['SILVER::fxUSD::genesis', 'bao.storage.Genesis.genesisEnded', 'true', 'false'],
+  ['SILVER::fxUSD::genesis', 'genesisIsEnded()', 'true', 'false'],
+
+  ['SILVER::fxUSD::minter', 'collateralRatio()', '1000000000000000000000000000000000000', '1000000000000000000'],
+  ['SILVER::fxUSD::minter', 'leverageRatio()', '1000000000000000000', '20000000000000000000'],
+  ['SILVER::fxUSD::minter', 'leveragedTokenPrice()', '8711264274495421', '1000000000000000000'],
+
+  ['SILVER::fxUSD::stabilityPoolCollateral', 'assetBalanceOf(address(1a91))', '10000000000000000', '0'],
+  ['SILVER::fxUSD::stabilityPoolCollateral', 'getWithdrawalRequest(address(1a91))', '(1787164271, 1787254271)', '(0, 0)'],
+
+  ['SILVER::fxUSD::stabilityPoolManager', 'rebalanceable()', 'false', 'true'],
+
+  ['SILVER::stETH::genesis', 'bao.storage.Genesis.genesisEnded', 'true', 'false'],
+  ['SILVER::stETH::genesis', 'genesisIsEnded()', 'true', 'false'],
+
+  ['SILVER::stETH::minter', 'collateralRatio()', '1824971224279863824', '1000000000000000000'],
+  ['SILVER::stETH::minter', 'harvestable()', '329321434940045', '0'],
+  ['SILVER::stETH::minter', 'leverageRatio()', '2212163491972611264', '20000000000000000000'],
+  ['SILVER::stETH::minter', 'leveragedTokenPrice()', '2346944687069252776', '1000000000000000000'],
+
+  ['SILVER::stETH::stabilityPoolLeveraged', 'assetBalanceOf(address(b9ab))', '10000000000000000', '0'],
+
+  ['SILVER::stETH::stabilityPoolManager', 'harvestable()', '329321434940045', '0'],
+  ['SILVER::stETH::stabilityPoolManager', 'rebalanceable()', 'false', 'true'],
+]
+
+transfers = [  # token, from, to, amount in wei
+]
+
+roles = [  # contract, holder, its roles after the update
+]
+
+ether = [  # from, to, amount in wei
+]

@@ -51,7 +51,7 @@ that same address in the check's own environment; a fork holds that copy there, 
 
 The checks write each anchor's readings at both blocks to `tmp/verify/<check>/checks/<PEG>/`, beside the listing
 and, for a batch, the transfers and role updates its execution logged. The approved files are
-`UpgradeMarketsToV4_<PEG>_mainnet_{Deploy,Batch}.<PEG>.approved.tsv` in this folder.
+`UpgradeMarketsToV4_<PEG>_mainnet_{Deploy,Batch}.<PEG>.approved.toml` in this folder.
 
 ## Running them
 

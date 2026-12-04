@@ -66,7 +66,7 @@ so `mainnet` needs archival access, for a local node too.
 
 The checks write each anchor's readings at both blocks to `tmp/verify/<check>/checks/<ANCHOR>/`, beside the listing
 and, for a batch, the transfers and role updates its execution logged. The approved files are
-`EmptyMarkets_<ANCHOR>_mainnet_{Deploy,Batch}.<ANCHOR>.approved.tsv` in this folder.
+`EmptyMarkets_<ANCHOR>_mainnet_{Deploy,Batch}.<ANCHOR>.approved.toml` in this folder.
 
 ## Running them
 
