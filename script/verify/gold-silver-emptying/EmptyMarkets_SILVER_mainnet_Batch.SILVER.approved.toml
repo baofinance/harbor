@@ -43,33 +43,84 @@ rules = [  # contract, reading, before, after: each a regular expression matchin
 ]
 
 state = [  # contract, reading, value before, value after
-  ['SILVER::fxUSD::genesis', 'bao.storage.Genesis.genesisEnded', 'true', 'false'],
-  ['SILVER::fxUSD::genesis', 'genesisIsEnded()', 'true', 'false'],
+  ['SILVER::fxUSD::genesis', 'bao.storage.Genesis.genesisEnded', 'true', 'false'], # re-opening genesis is the goal
+  ['SILVER::fxUSD::genesis', 'genesisIsEnded()', 'true', 'false'],  # re-opening genesis is the goal
 
-  ['SILVER::fxUSD::minter', 'collateralRatio()', '1000000000000000000000000000000000000', '1000000000000000000'],
-  ['SILVER::fxUSD::minter', 'leverageRatio()', '1000000000000000000', '20000000000000000000'],
-  ['SILVER::fxUSD::minter', 'leveragedTokenPrice()', '8711264274495421', '1000000000000000000'],
+  ['SILVER::fxUSD::minter', 'collateralRatio()', '1e36', '1e18'], # CR starts at 1
+  ['SILVER::fxUSD::minter', 'leverageRatio()', '1e18', '2e19'],
+  ['SILVER::fxUSD::minter', 'leveragedTokenPrice()', '8711264274495421 [8.711e15]', '1e18'],
+  # each incentive ratio is the one config() gives the band the CR is in: before, the top band (CR 1e36, no anchor
+  # against 1 wei); after, CR 1's band (0/0 counts as 1), a minter's before its first mint
+  ['SILVER::fxUSD::minter', 'mintLeveragedTokenIncentiveRatio()', '1e16', '-2.5e16'],  # a 2.5% discount
+  ['SILVER::fxUSD::minter', 'mintPeggedTokenIncentiveRatio()', '2.5e15', '1e18'],  # 100%: minting disallowed
+  ['SILVER::fxUSD::minter', 'redeemLeveragedTokenIncentiveRatio()', '1e16', '4e16'],  # a 4% fee
+  ['SILVER::fxUSD::minter', 'redeemPeggedTokenIncentiveRatio()', '5e15', '-7.5e15'],  # a 0.75% discount: band 1, as a bound of 1e18 counts as just below 1
 
-  ['SILVER::fxUSD::stabilityPoolCollateral', 'assetBalanceOf(address(1a91))', '10000000000000000', '0'],
-  ['SILVER::fxUSD::stabilityPoolCollateral', 'getWithdrawalRequest(address(1a91))', '(1787164271, 1787254271)', '(0, 0)'],
+  ['SILVER::fxUSD::stabilityPoolCollateral', 'assetBalanceOf(address(1a91))', '1e16', '0'],
+  ['SILVER::fxUSD::stabilityPoolCollateral', 'bao.storage.StabilityPool.totalAssetSupplyHistoryLength', '8', '9'],  # the emptier appends the empty supply to the history
+  ['SILVER::fxUSD::stabilityPoolCollateral', 'getWithdrawalRequest(address(1a91))', '(1787164271 [1.787e9], 1787254271 [1.787e9])', '(0, 0)'],
+  ['SILVER::fxUSD::stabilityPoolCollateral', 'slot 0x6b6332cfd73f4a8fde8e54e265c2a00632eca14bfc5e680e8f584c1b80e86c89', '0x0000000000000000000000000000000000000000000000000000000000000000', '0x0000000000000000000000000000000000c097ce7bc90715b34b9f1000000000'],  # that history entry, index 8: loss product 1e36 (its start), amount 0; its time, the next slot, is the <block time> rule's
+
+  ['SILVER::fxUSD::stabilityPoolLeveraged', 'bao.storage.StabilityPool.totalAssetSupplyHistoryLength', '1', '2'],  # the emptier appends the empty supply to the history
+  ['SILVER::fxUSD::stabilityPoolLeveraged', 'slot 0x475270f77ca138a63738e2362992654f3c0abbc122a44360646c04dcb9abb1c7', '0x0000000000000000000000000000000000000000000000000000000000000000', '0x0000000000000000000000000000000000c097ce7bc90715b34b9f1000000000'],  # that history entry, index 1: loss product 1e36, amount 0
 
   ['SILVER::fxUSD::stabilityPoolManager', 'rebalanceable()', 'false', 'true'],
 
   ['SILVER::stETH::genesis', 'bao.storage.Genesis.genesisEnded', 'true', 'false'],
   ['SILVER::stETH::genesis', 'genesisIsEnded()', 'true', 'false'],
 
-  ['SILVER::stETH::minter', 'collateralRatio()', '1824971224279863824', '1000000000000000000'],
-  ['SILVER::stETH::minter', 'harvestable()', '329321434940045', '0'],
-  ['SILVER::stETH::minter', 'leverageRatio()', '2212163491972611264', '20000000000000000000'],
-  ['SILVER::stETH::minter', 'leveragedTokenPrice()', '2346944687069252776', '1000000000000000000'],
+  ['SILVER::stETH::minter', 'collateralRatio()', '1824971224279863824 [1.824e18]', '1e18'],
+  ['SILVER::stETH::minter', 'harvestable()', '329321434940045 [3.293e14]', '0'],
+  ['SILVER::stETH::minter', 'leverageRatio()', '2212163491972611264 [2.212e18]', '2e19'],
+  ['SILVER::stETH::minter', 'leveragedTokenPrice()', '2346944687069252776 [2.346e18]', '1e18'],
+  # as the fxUSD minter's: after, CR 1's band; before, CR 1.82's
+  ['SILVER::stETH::minter', 'mintLeveragedTokenIncentiveRatio()', '2.5e15', '-2.5e16'],  # a 2.5% discount
+  ['SILVER::stETH::minter', 'mintPeggedTokenIncentiveRatio()', '2.5e15', '1e18'],  # 100%: minting disallowed
+  ['SILVER::stETH::minter', 'redeemLeveragedTokenIncentiveRatio()', '1e16', '4e16'],  # a 4% fee
+  ['SILVER::stETH::minter', 'redeemPeggedTokenIncentiveRatio()', '5e15', '-7.5e15'],  # a 0.75% discount
 
-  ['SILVER::stETH::stabilityPoolLeveraged', 'assetBalanceOf(address(b9ab))', '10000000000000000', '0'],
+  ['SILVER::stETH::stabilityPoolCollateral', 'bao.storage.StabilityPool.totalAssetSupplyHistoryLength', '1', '2'],  # the emptier appends the empty supply to the history
+  ['SILVER::stETH::stabilityPoolCollateral', 'slot 0x475270f77ca138a63738e2362992654f3c0abbc122a44360646c04dcb9abb1c7', '0x0000000000000000000000000000000000000000000000000000000000000000', '0x0000000000000000000000000000000000c097ce7bc90715b34b9f1000000000'],  # that history entry, index 1: loss product 1e36, amount 0
 
-  ['SILVER::stETH::stabilityPoolManager', 'harvestable()', '329321434940045', '0'],
+  ['SILVER::stETH::stabilityPoolLeveraged', 'assetBalanceOf(address(b9ab))', '1e16', '0'],
+  ['SILVER::stETH::stabilityPoolLeveraged', 'bao.storage.StabilityPool.totalAssetSupplyHistoryLength', '3', '4'],  # the emptier appends the empty supply to the history
+  ['SILVER::stETH::stabilityPoolLeveraged', 'slot 0xb1e52475aed978685fe709d4d9dbec5a4ccab45b406458838d979462ffa91011', '0x0000000000000000000000000000000000000000000000000000000000000000', '0x0000000000000000000000000000000000c097ce7bc90715b34b9f1000000000'],  # that history entry, index 3: loss product 1e36, amount 0
+
+  ['SILVER::stETH::stabilityPoolManager', 'harvestable()', '329321434940045 [3.293e14]', '0'],
   ['SILVER::stETH::stabilityPoolManager', 'rebalanceable()', 'false', 'true'],
 ]
 
 transfers = [  # token, from, to, amount in wei
+  # each genesis sends its anchors to the stETH minter, which redeems them, its leveraged token to its own minter, its
+  # wrapped collateral to the multisig; a transfer of 0 is a balance of nothing sent
+  ['SILVER::pegged', 'SILVER::stETH::genesis', 'SILVER::stETH::minter', '10840809573222151 [1.084e16]'],  # ae7d's unclaimed anchors
+  ['SILVER::stETH::leveraged', 'SILVER::stETH::genesis', 'SILVER::stETH::minter', '10840809573222152 [1.084e16]'],  # ae7d's unclaimed sail
+  ['wstETH', 'SILVER::stETH::genesis', 'harbor_multisig', '0'],
+  ['SILVER::pegged', 'SILVER::fxUSD::genesis', 'SILVER::stETH::minter', '1'],  # the genesis's rounding, nobody's
+  ['SILVER::fxUSD::leveraged', 'SILVER::fxUSD::genesis', 'SILVER::fxUSD::minter', '2'],  # the genesis's rounding, nobody's
+  ['fxSAVE', 'SILVER::fxUSD::genesis', 'harbor_multisig', '0'],
+  # each pool sends its anchors to the stETH minter, everything else it holds to the multisig
+  ['SILVER::pegged', 'SILVER::stETH::stabilityPoolCollateral', 'SILVER::stETH::minter', '0'],  # it never had a depositor
+  ['wstETH', 'SILVER::stETH::stabilityPoolCollateral', 'harbor_multisig', '2.2e14'],  # the multisig's own top-ups
+  ['SILVER::pegged', 'SILVER::stETH::stabilityPoolLeveraged', 'SILVER::stETH::minter', '1e16'],  # b9ab's deposit, the pool's floor
+  ['wstETH', 'SILVER::stETH::stabilityPoolLeveraged', 'harbor_multisig', '371005 [3.71e5]'],  # dust the reward payouts left
+  ['SILVER::stETH::leveraged', 'SILVER::stETH::stabilityPoolLeveraged', 'harbor_multisig', '0'],
+  ['SILVER::pegged', 'SILVER::fxUSD::stabilityPoolCollateral', 'SILVER::stETH::minter', '1e16'],  # 1a91's deposit, the pool's floor
+  ['fxSAVE', 'SILVER::fxUSD::stabilityPoolCollateral', 'harbor_multisig', '277486 [2.774e5]'],  # dust the reward payouts left
+  ['SILVER::pegged', 'SILVER::fxUSD::stabilityPoolLeveraged', 'SILVER::stETH::minter', '0'],  # it never had a depositor
+  ['fxSAVE', 'SILVER::fxUSD::stabilityPoolLeveraged', 'harbor_multisig', '4e18'],  # the multisig's own top-ups
+  ['SILVER::fxUSD::leveraged', 'SILVER::fxUSD::stabilityPoolLeveraged', 'harbor_multisig', '0'],
+  # each minter burns what it received, pays each holder in wrapped collateral what it redeems for their tokens
+  # (test_paysEachBeneficiaryWhatItsMinterRedeems), and the rest to the multisig (test_paysTheExcessToTheMultisig)
+  ['SILVER::pegged', 'SILVER::stETH::minter', 'address(0)', '30840809573222152 [3.084e16]'],  # all it received: 10840809573222151 + 1 + 1e16 + 1e16
+  ['SILVER::stETH::leveraged', 'SILVER::stETH::minter', 'address(0)', '10840809573222152 [1.084e16]'],  # all it received
+  ['wstETH', 'SILVER::stETH::minter', 'address(ae7d)', '683184616828012 [6.831e14]'],  # for ae7d's anchors and sail
+  ['wstETH', 'SILVER::stETH::minter', 'address(b9ab)', '183926501437827 [1.839e14]'],  # for b9ab's 1e16 anchors
+  ['wstETH', 'SILVER::stETH::minter', 'address(1a91)', '183926501437827 [1.839e14]'],  # for 1a91's 1e16 anchors
+  ['wstETH', 'SILVER::stETH::minter', 'harbor_multisig', '329386468398290 [3.293e14]'],  # the rest: the four payments are the 1380424088101956 [1.38e15] it held, 0 after
+  ['SILVER::pegged', 'SILVER::fxUSD::minter', 'address(0)', '0'],  # it received none
+  ['SILVER::fxUSD::leveraged', 'SILVER::fxUSD::minter', 'address(0)', '2'],  # the 2 wei it received
+  ['fxSAVE', 'SILVER::fxUSD::minter', 'harbor_multisig', '0'],
 ]
 
 roles = [  # contract, holder, its roles after the update

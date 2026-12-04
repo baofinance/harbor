@@ -33,7 +33,8 @@ lib/bao-base/run verify-batch <batch file> --network mainnet [--local] --block <
   reviewer approved beside the check, `<Script>_Deploy.<folder>.approved.toml` or
   `<Script>_Batch.<folder>.approved.toml`: a TOML array for each section, `names`, `rules`, `state`, then, for a
   batch, `transfers`, `roles` and `ether`. Every entry is a row of values on a line of its own, ending with a comma,
-  values in single quotes. `#` starts a note. The comparison reads the values, so notes, blank lines, spacing and the
+  values in single quotes. A whole number of 10,000 or more is written as forge and cast print it,
+  `8711264274495421 [8.711e15]`, the short form alone where it holds every figure, `1e18`. `#` starts a note. The comparison reads the values, so notes, blank lines, spacing and the
   kind of quote take no part: a Tab an editor turns into spaces changes nothing. Each section's opening line is
   followed by a note naming its columns.
   An address the approved
