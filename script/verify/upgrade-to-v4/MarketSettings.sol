@@ -283,7 +283,8 @@ contract MarketSettings {
         );
     }
 
-    /// @notice The genesis's settings: its owner, the minter and the three tokens it names, and whether it has ended.
+    /// @notice The genesis's settings: its owner, the minter and the three tokens it names. Whether it has ended is its
+    ///         market's stage, which the owner's `endGenesis` sets, not a setting.
     function serializeGenesis(
         string memory objectKey,
         HarborDeployer deployment,
@@ -298,8 +299,7 @@ contract MarketSettings {
             _vm.toString(IGenesis(genesis).WRAPPED_COLLATERAL_TOKEN())
         );
         _vm.serializeString(objectKey, "genesis_peggedToken", _vm.toString(IGenesis(genesis).PEGGED_TOKEN()));
-        _vm.serializeString(objectKey, "genesis_leveragedToken", _vm.toString(IGenesis(genesis).LEVERAGED_TOKEN()));
-        json = _vm.serializeString(objectKey, "genesis_ended", _vm.toString(IGenesis(genesis).genesisIsEnded()));
+        json = _vm.serializeString(objectKey, "genesis_leveragedToken", _vm.toString(IGenesis(genesis).LEVERAGED_TOKEN()));
     }
 
     /// @dev Serialize `key` as `target`, a contract the minter names; `key`_owner as its owner; and `key`_rolesOf_minter

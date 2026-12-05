@@ -5,6 +5,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {IBaoOwnable} from "@bao/interfaces/IBaoOwnable.sol";
+import {IGenesis} from "@harbor/interfaces/IGenesis.sol";
 import {IMinter} from "@harbor/interfaces/IMinter.sol";
 import {IMultipleRewardDistributor} from "@harbor/interfaces/IMultipleRewardDistributor.sol";
 import {IPeggedToken_v1} from "@harbor/interfaces/IPeggedToken_v1.sol";
@@ -52,7 +53,8 @@ abstract contract LiveMarketsCarryOnV4Checks is UpgradedMarketsMatchANativeDeplo
 
     // Every holder in the anchor's contracts holds after the batch what it held before: the anchor's supply; each
     // market's leveraged supply; the wrapped collateral its minter, reserve pool and genesis hold; the anchors and
-    // leveraged its genesis holds for its depositors; and each pool's deposits and each reward token it holds.
+    // leveraged its genesis holds for its depositors, and whether its genesis has ended; and each pool's deposits and
+    // each reward token it holds.
     function test_holdersKeepWhatTheyHeld() public {
         Config_MinterMarket[] memory markets = _markets();
         string memory before = _holdings("holdings before the batch", markets);
@@ -259,6 +261,11 @@ abstract contract LiveMarketsCarryOnV4Checks is UpgradedMarketsMatchANativeDeplo
             _serializeBalance(objectKey, string.concat(market, "genesis_wrappedCollateral"), a.wrappedCollateral, genesis);
             _serializeBalance(objectKey, string.concat(market, "genesis_anchors"), a.pegged, genesis);
             _serializeBalance(objectKey, string.concat(market, "genesis_leveraged"), a.leveraged, genesis);
+            vm.serializeString(
+                objectKey,
+                string.concat(market, "genesis_ended"),
+                vm.toString(IGenesis(genesis).genesisIsEnded())
+            );
             json = _poolHoldings(objectKey, string.concat(market, "collateralPool_"), a.collateralPool);
             json = _poolHoldings(objectKey, string.concat(market, "leveragedPool_"), a.leveragedPool);
         }
