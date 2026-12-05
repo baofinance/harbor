@@ -36,7 +36,7 @@ script makes it, at the capture's block on mainnet, so `mainnet` needs archival 
   the listing names by the contract's 1.4 type;
 - the read the batch is built from passes there: the anchor holds nothing, and each genesis has not ended.
 
-`UpgradeMarketsToV4_<PEG>_mainnet_Batch`, at the block the batch ran in:
+`UpgradeMarketsToV4_<PEG>_mainnet_Batch`, just after the batch's execution:
 - each implementation the batch installs is the build's code of its type, with each library it links, as the deploy
   check finds it;
 - the end state CI checks on a fork (`EmptyMarketsOpenOnV4Checks.sol`, `UpgradedMarketsMatchANativeDeployChecks.sol`,

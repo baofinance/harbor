@@ -122,7 +122,7 @@ abstract contract EmptyMarketsForSecondGenesisChecks is Test, HarborForkBlocks {
 ///         token refused, and a rebalance refused.
 /// @dev Each check reads the emptying on the fork the checks start on, then reaches the state after the batch
 ///      (`_afterTheBatch`): here by building and executing it in memory; in the batch's check on a node, by selecting
-///      the block it ran in.
+///      the node just after its execution.
 abstract contract AnchorEmptiedChecks is EmptyMarketsForSecondGenesisChecks, EmptyRelease12MarketChecks {
     /// @dev Reach the state after the batch from the fork the checks start on: here, by building the batch as the
     ///      script builds it, deploying the emptiers on the fork, then executing it as the multisig executes it.

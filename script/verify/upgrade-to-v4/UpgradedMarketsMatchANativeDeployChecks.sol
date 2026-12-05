@@ -21,8 +21,8 @@ import {MarketSettings} from "@harbor-script/verify/upgrade-to-v4/MarketSettings
 ///      the live oracles and owned and paid as production's. `MarketSettings` reads both alike, and each address the
 ///      native deploy placed is read as the upgraded market's at the same deploy key. Every difference is logged before
 ///      the test fails. Run by test/upgrade/UpgradedMarketsMatchANativeDeploy.t.sol, one contract per anchor not live,
-///      by `LiveMarketsCarryOnV4Checks` for each live one, and on a node at the batch's block by the upgrade's batch
-///      check (script/verify/upgrade-to-v4/).
+///      by `LiveMarketsCarryOnV4Checks` for each live one, and on a node just after the batch's execution by the
+///      upgrade's batch check (script/verify/upgrade-to-v4/).
 abstract contract UpgradedMarketsMatchANativeDeployChecks is AnchorsUpgradeSetUp {
     /// @dev The salt prefix the native deploy runs under, beside the live one.
     string private constant NATIVE_SALT_PREFIX = "native_v4";

@@ -138,12 +138,12 @@ abstract contract UpgradeToV4DeployChecks is UpgradeToV4NodeChecks {
 }
 
 /// @title UpgradeToV4BatchChecks
-/// @notice An anchor's 1.4 upgrade executed, read at the batch's block on the node: the end state CI checks - each
-///         market refuses retail before its genesis ends, opens through it, mints, redeems and harvests at its config's
-///         terms, and holds a native 1.4 deploy's settings - and the anchor's contracts with the execution's transfers,
-///         role updates and ether, for the runner to compare with the approved file.
+/// @notice An anchor's 1.4 upgrade executed, read on the node just after the batch's execution: the end state CI
+///         checks - each market refuses retail before its genesis ends, opens through it, mints, redeems and harvests
+///         at its config's terms, and holds a native 1.4 deploy's settings - and the anchor's contracts with the
+///         execution's transfers, role updates and ether, for the runner to compare with the approved file.
 /// @dev verify-batch runs `UpgradeMarketsToV4_<PEG>_mainnet_Batch` (README.md). The end-state checks reach the state
-///      after the batch by selecting the block it ran in (`_upgraded`).
+///      after the batch by selecting the node just after its execution (`_upgraded`).
 abstract contract UpgradeToV4BatchChecks is
     EmptyMarketsOpenOnV4Checks,
     UpgradedMarketsMatchANativeDeployChecks,
@@ -157,15 +157,15 @@ abstract contract UpgradeToV4BatchChecks is
         super._fork();
     }
 
-    /// @dev The state after the batch: the node at the block the batch ran in.
+    /// @dev The state after the batch: the node just after its execution.
     function _upgraded() internal override returns (Config_MinterMarket[] memory) {
-        selectTheBatchBlock();
+        selectAfterTheBatch();
         return _markets();
     }
 
-    // The anchor's contracts, read at the reference block and at the batch's block, with each slot the execution
-    // wrote, for the runner to compare with the approved file. Each implementation the batch installs is the build's
-    // code, with each library it links, and the execution replayed leaves each slot it wrote as the node holds it.
+    // The anchor's contracts, read at the reference block and just after the batch's execution, with each slot the
+    // execution wrote, for the runner to compare with the approved file. Each implementation the batch installs, and
+    // each library it links, is the build's code. The execution, replayed, writes each slot as the node holds it.
     function test_readsTheAnchorsContracts() public {
         checkTheBatch(_pointCheck(), _referenceBlock(), _referenceBlock());
     }

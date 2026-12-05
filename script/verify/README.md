@@ -269,9 +269,9 @@ deploy and of its batch, read on the node they ran on. What they check and how t
 The restore of MCAP's two paused markets to the implementations they ran before the pause, one Safe batch, by
 `script/RestoreMarkets_MCAP_mainnet.s.sol`, which deploys nothing: the checks of its deploy and of its batch, read on
 the node they ran on (`RestoreMarketsChecks.sol`). The batch check runs the end state CI runs
-(`test/upgrade/RestorePausedMarkets.t.sol`) at the batch's block: each minter, pool and manager on the implementation
-it ran before the pause, and a retail mint and a rebalance refused (`EmptyRelease12MarketChecks.sol`, in this folder's
-parent). Both checks compare the node with mainnet at `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE`, the markets paused, as the
+(`test/upgrade/RestorePausedMarkets.t.sol`) just after the batch's execution: each minter, pool and manager on the
+implementation it ran before the pause, and a retail mint and a rebalance refused (`EmptyRelease12MarketChecks.sol`, in
+this folder's parent). Both checks compare the node with mainnet at `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE`, the markets paused, as the
 deploy and the batch find them: the batch's approved file holds each implementation the batch puts back, and each view
 the pauser hid answering again. Run them as the steps above give, with `RestoreMarkets_MCAP_mainnet` as the script.
 

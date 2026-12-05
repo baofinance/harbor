@@ -158,21 +158,22 @@ abstract contract AnchorEmptyingDeployChecks is AnchorEmptyingNodeChecks {
 }
 
 /// @title AnchorEmptyingBatchChecks
-/// @notice An anchor's emptying executed, read at the batch's block on the node: the end state (`AnchorEmptiedChecks`),
-///         and the anchor's contracts with the execution's transfers, role updates and ether, for the runner to compare
-///         with the approved file.
+/// @notice An anchor's emptying executed, read on the node just after the batch's execution: the end state
+///         (`AnchorEmptiedChecks`), and the anchor's contracts with the execution's transfers, role updates and ether,
+///         for the runner to compare with the approved file.
 /// @dev verify-batch runs `EmptyMarkets_<ANCHOR>_mainnet_Batch` (README.md). Each check starts at
-///      `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`, where it reads the emptying, then selects the batch's block.
+///      `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`, where it reads the emptying, then selects the node just after
+///      the batch's execution.
 abstract contract AnchorEmptyingBatchChecks is AnchorEmptiedChecks, AnchorEmptyingNodeChecks {
-    /// @dev The state after the batch: the node at the block the batch ran in.
+    /// @dev The state after the batch: the node just after its execution.
     function _afterTheBatch(EmptyMarketsForSecondGenesis.AnchorEmptyingInput memory) internal override {
-        selectTheBatchBlock();
+        selectAfterTheBatch();
     }
 
-    // The anchor's contracts, read at `MANAGERS_BEFORE_THEIR_PAUSE` and at the batch's block, with each slot the
-    // execution wrote, for the runner to compare with the approved file. Each implementation the batch installs is the
-    // build's code, but a manager's restore, as the deploy check finds it; the execution replayed leaves each slot it
-    // wrote as the node holds it.
+    // The anchor's contracts, read at `MANAGERS_BEFORE_THEIR_PAUSE` and just after the batch's execution, with each
+    // slot the execution wrote, for the runner to compare with the approved file. Each implementation the batch
+    // installs is the build's code, but a manager's restore, as the deploy check finds it. The execution, replayed,
+    // writes each slot as the node holds it.
     function test_readsTheAnchorsContracts() public {
         checkTheBatch(_pointCheck(_read(_anchor())), MANAGERS_BEFORE_THEIR_PAUSE, MANAGERS_BEFORE_THEIR_PAUSE);
     }

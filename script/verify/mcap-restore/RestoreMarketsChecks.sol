@@ -53,7 +53,7 @@ abstract contract RestoreMarketsChecks is Test, HarborForkBlocks {
 ///         implementation it ran before the pause, a retail mint of either token refused, and a rebalance refused.
 /// @dev Each check reads the restore on the fork the checks start on, then reaches the state after the batch
 ///      (`_afterTheRestore`): here by building and executing it in memory; in the batch's check on a node, by selecting
-///      the block it ran in.
+///      the node just after its execution.
 abstract contract MarketsRestoredChecks is RestoreMarketsChecks, EmptyRelease12MarketChecks {
     /// @dev Reach the state after the batch from the fork the checks start on: here, by queueing the batch as the script
     ///      does, then executing it as the multisig executes it.
@@ -162,19 +162,20 @@ abstract contract RestoreMarketsDeployChecks is RestoreMarketsNodeChecks {
 }
 
 /// @title RestoreMarketsBatchChecks
-/// @notice An anchor's restore executed, read at the batch's block on the node: the end state (`MarketsRestoredChecks`),
-///         and the anchor's contracts with the execution's transfers, role updates and ether, for the runner to compare
-///         with the approved file.
+/// @notice An anchor's restore executed, read on the node just after the batch's execution: the end state
+///         (`MarketsRestoredChecks`), and the anchor's contracts with the execution's transfers, role updates and
+///         ether, for the runner to compare with the approved file.
 /// @dev verify-batch runs `RestoreMarkets_<ANCHOR>_mainnet_Batch`. Each check starts at
-///      `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`, where it reads the restore, then selects the batch's block.
+///      `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`, where it reads the restore, then selects the node just after
+///      the batch's execution.
 abstract contract RestoreMarketsBatchChecks is MarketsRestoredChecks, RestoreMarketsNodeChecks {
-    /// @dev The state after the batch: the node at the block the batch ran in.
+    /// @dev The state after the batch: the node just after its execution.
     function _afterTheRestore(RestorePausedMarkets.ContractRestore[] memory) internal override {
-        selectTheBatchBlock();
+        selectAfterTheBatch();
     }
 
-    // The anchor's contracts, read at `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE`, the state the batch found, and at the
-    // batch's block, with each slot the execution wrote, for the runner to compare with the approved file. Each
+    // The anchor's contracts, read at `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE`, the state the batch found, and just after
+    // the batch's execution, with each slot the execution wrote, for the runner to compare with the approved file. Each
     // implementation the batch installs is the one its proxy ran at `MANAGERS_BEFORE_THEIR_PAUSE`, or the build's code,
     // as the deploy check finds it; the execution replayed leaves each slot it wrote as the node holds it.
     function test_readsTheAnchorsContracts() public {

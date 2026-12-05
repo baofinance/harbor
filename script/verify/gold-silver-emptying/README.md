@@ -52,7 +52,7 @@ so `mainnet` needs archival access, for a local node too.
   passes there: each genesis and pool holds what it held at the capture, every token of the anchor is held by its
   contracts or the multisig, and each holder whose leveraged token is taken holds some.
 
-`EmptyMarkets_<ANCHOR>_mainnet_Batch`, at the block the batch ran in:
+`EmptyMarkets_<ANCHOR>_mainnet_Batch`, just after the batch's execution:
 - each implementation the batch installs is the build's code of its type, or a manager's restore, as the deploy check
   finds it, and the execution, replayed, leaves each slot it wrote as the node holds it;
 - the end state of `EmptyMarketsForSecondGenesisChecks.sol` (`AnchorEmptiedChecks`), in this folder: every supply, count
