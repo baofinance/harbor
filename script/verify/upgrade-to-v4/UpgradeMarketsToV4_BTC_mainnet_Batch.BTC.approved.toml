@@ -1,0 +1,122 @@
+names = [ # name, address
+  ['Genesis_v1(BTC::fxUSD::genesis)', '0xa3a03e0077feF127Bbd6638E8d3Cb3a371BeeAa1'], # proposed
+  ['Genesis_v2(BTC::fxUSD::genesis)', '0x5e0cfb749b3f6E6215cb3b133bC4E35C0c86aeF0'], # proposed
+  ['address(0)', '0x0000000000000000000000000000000000000000'], # proposed
+  ['MintableBurnableERC20_v1(BTC::fxUSD::leveraged)', '0xAA6E345De9B9E86dFcDBE1f75a9e5b5610AfE773'], # proposed
+  ['MintableBurnableERC20_v2(BTC::fxUSD::leveraged)', '0x9AE4dcb6aFA0f4aB64b8D8F1CC468f0Bf5631747'], # proposed
+  ['Minter_v3(BTC::fxUSD::minter)', '0x40c2663aCa8D4B2FbF946B0A0ED673dA9f63312B'], # proposed
+  ['Minter_v4(BTC::fxUSD::minter)', '0x61B3Ddcd41706A883003CBD18c29f902CEBC1027'], # proposed
+  ['ReservePool_v1(BTC::fxUSD::reservePool)', '0x1cabe71747D3650F7D94A42Fcd89d92001c26E5F'], # proposed
+  ['ReservePool_v2(BTC::fxUSD::reservePool)', '0x276215Da5c0c13B2760C5E22b665E2312BE0Ec7e'], # proposed
+  ['StabilityPool_v3(BTC::fxUSD::stabilityPoolCollateral,2026-11)', '0xd7877c580d9a348f5B684380f59Fe6332E99eECb'], # proposed
+  ['StabilityPool_v3(BTC::fxUSD::stabilityPoolCollateral,2026-12)', '0x75D1d3474A5087ad54652b16727eE966d60Bb63A'], # proposed
+  ['StabilityPool_v3(BTC::fxUSD::stabilityPoolLeveraged,2026-11)', '0x386866891C90a9F98b434Ea86a233FA224A16213'], # proposed
+  ['StabilityPool_v3(BTC::fxUSD::stabilityPoolLeveraged,2026-12)', '0xcE8FC658cadCA0164f034D9E825F12B6Def80c1F'], # proposed
+  ['StabilityPoolManager_v2(BTC::fxUSD::stabilityPoolManager)', '0x13E1eB52876fb7c5A802e881b144809894E9A394'], # proposed
+  ['StabilityPoolManager_v3(BTC::fxUSD::stabilityPoolManager)', '0x10421610849C7fEa5e643f4319D0E11ca51F8F70'], # proposed
+  ['MintableBurnableERC20_v1(BTC::pegged)', '0x8d6B59B2D07C1e70BE2B167a4fD07807df133582'], # proposed
+  ['PeggedToken_v1(BTC::pegged)', '0xD8ad58b276A17091d95508b5754D97e8a116050B'], # proposed
+  ['BTC::fxUSD::minter', '0x33e32ff4d0677862fa31582CC654a25b9b1e4888'], # proposed
+  ['BTC::stETH::minter', '0xF42516EB885E737780EB864dd07cEc8628000919'], # proposed
+  ['BTC::pegged', '0x25bA4A826E1A1346dcA2Ab530831dbFF9C08bEA7'], # proposed
+  ['BTC::stETH::stabilityPoolManagerFeeReceiver', '0x3fdd1D4E5f4DAAeC4650b212935832DaECF62B1c'], # proposed
+  ['stETH::BTC::wrappedPriceAggregator', '0x42018953e5174dC07058BeEE0618aa569fbFBE90'], # proposed
+  ['BTC::fxUSD::genesis', '0x42cc9a19b358a2A918f891D8a6199d8b05F0BC1C'], # proposed
+  ['BTC::stETH::reservePool', '0x515ECa19Ac381b0f37D616F99628136906fC5355'], # proposed
+  ['BTC::stETH::stabilityPoolManager', '0x5e9Bcaa1EDfD665c09a9e6693B447581d61A85A1'], # proposed
+  ['BTC::stETH::stabilityPoolCollateral', '0x667Ceb303193996697A5938cD6e17255EeAcef51'], # proposed
+  ['BTC::fxUSD::minterFeeReceiver', '0x70DdA12032335656b63435840Cd55ff7A19dDAb7'], # proposed
+  ['BTC::fxUSD::stabilityPoolManager', '0x768E0a386e1972eB5995429Fe21E7aC0f22F516e'], # proposed
+  ['fxSAVE', '0x7743e50F534a7f9F1791DdE7dCD89F7783Eefc39'], # proposed
+  ['wstETH', '0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0'], # proposed
+  ['BTC::stETH::leveraged', '0x817ADaE288eD46B8618AAEffE75ACD26A0a1b0FD'], # proposed
+  ['BTC::fxUSD::stabilityPoolCollateral', '0x86561cdB34ebe8B9abAbb0DD7bEA299fA8532a49'], # proposed
+  ['BTC::fxUSD::leveraged', '0x9567c243F647f9Ac37efb7Fc26BD9551Dce0BE1B'], # proposed
+  ['harbor_multisig', '0x9bABfC1A1952a6ed2caC1922BFfE80c0506364a2'], # proposed
+  ['BTC::fxUSD::stabilityPoolLeveraged', '0x9e56F1E1E80EBf165A1dAa99F9787B41cD5bFE40'], # proposed
+  ['BTC::stETH::stabilityPoolLeveraged', '0xCB4F3e21DE158bf858Aa03E63e4cEc7342177013'], # proposed
+  ['fxUSD::BTC::wrappedPriceAggregator', '0xF7657CD7890904d108384E289997c993e2e2bBc0'], # proposed
+  ['BTC::fxUSD::stabilityPoolManagerFeeReceiver', '0xbB44740D2FA2310888f491A9dB8B1474c741BD0f'], # proposed
+  ['BTC::stETH::minterFeeReceiver', '0xc3a97138a5aDCC7d28A1375E28EC3440aeaeDF3e'], # proposed
+  ['BTC::stETH::genesis', '0xc64Fc46eED431e92C1b5e24DC296b5985CE6Cc00'], # proposed
+  ['BTC::fxUSD::reservePool', '0xfDE46D4425138aA01319bB8587Cb935a0393DfE3'], # proposed
+  ['Genesis_v1(BTC::stETH::genesis)', '0x93E71d996C5ccD1554f1ddAE4977EA857abeb89C'], # proposed
+  ['Genesis_v2(BTC::stETH::genesis)', '0x8967c0b3E8BA62883FE6a007746d2AF7e2f4F39E'], # proposed
+  ['MintableBurnableERC20_v1(BTC::stETH::leveraged)', '0xA580AF59522c9BA0Fca82Ae8D9Aaa10Fa212F0A1'], # proposed
+  ['MintableBurnableERC20_v2(BTC::stETH::leveraged)', '0x234248869a12a096dD9E56Ce23A2543ccfB3057F'], # proposed
+  ['Minter_v3(BTC::stETH::minter)', '0x790Af56Acb88B5e353722c47B88d5871A57af57D'], # proposed
+  ['Minter_v4(BTC::stETH::minter)', '0xD82726aB1B7f8852C5036094254DCFb656E64f1a'], # proposed
+  ['ReservePool_v1(BTC::stETH::reservePool)', '0xd904b61EBa087DfE7d984259B50324Cc1808c88F'], # proposed
+  ['ReservePool_v2(BTC::stETH::reservePool)', '0x43Dcb83127a2b023b5F21856261fACf43C22d8ab'], # proposed
+  ['StabilityPool_v3(BTC::stETH::stabilityPoolCollateral,2026-11)', '0x87446B8110BB01064e706Da570b99a046544a428'], # proposed
+  ['StabilityPool_v3(BTC::stETH::stabilityPoolCollateral,2026-12)', '0x0A83bf713655762dA598E9AcBae86958369cB1be'], # proposed
+  ['StabilityPool_v3(BTC::stETH::stabilityPoolLeveraged,2026-11)', '0x6c4C6E3D13984E464DB7c07EE76bdd707d783D69'], # proposed
+  ['StabilityPool_v3(BTC::stETH::stabilityPoolLeveraged,2026-12)', '0xD0b6E88bA07bC67c3F0f36F8E7996bC15c6D8CFA'], # proposed
+  ['StabilityPoolManager_v2(BTC::stETH::stabilityPoolManager)', '0xDACe407d79dAfDa98C973E4c75695155ee7C2321'], # proposed
+  ['StabilityPoolManager_v3(BTC::stETH::stabilityPoolManager)', '0x80D400990463fFB9666812AE6468155f08fEFBb1'], # proposed
+]
+
+rules = [ # contract, reading, before, after: each a regular expression matching the whole field, which can refer to a group an earlier one captures; then taken, how many changes the rule took
+  ['BTC::pegged', 'marketOf\(.*\)', '\(absent\)', '\(false, false, 0\)', 22], # proposed
+  ['BTC::pegged', 'mintedBy\(.*\)', '\(absent\)', '0', 22], # proposed
+  ['BTC::pegged', 'rolesOf\(.*\)', '0', '\(absent\)', 22], # proposed
+  ['BTC::(.*)::genesis', 'ERC-1967 implementation', 'Genesis_v1\(BTC::\1::genesis\) \(Genesis_v1\)', 'Genesis_v2\(BTC::\1::genesis\) \(Genesis_v2\)', 2], # proposed
+  ['BTC::.*::genesis', 'STABILITY_POOL_COLLATERAL\(\)', 'address\(0\)', '\(absent\)', 2], # proposed
+  ['BTC::.*::genesis', 'STABILITY_POOL_LEVERAGED\(\)', 'address\(0\)', '\(absent\)', 2], # proposed
+  ['BTC::(.*)::leveraged', 'ERC-1967 implementation', 'MintableBurnableERC20_v1\(BTC::\1::leveraged\) \(MintableBurnableERC20_v1\)', 'MintableBurnableERC20_v2\(BTC::\1::leveraged\) \(MintableBurnableERC20_v2\)', 2], # proposed
+  ['BTC::(.*)::minter', 'ERC-1967 implementation', 'Minter_v3\(BTC::\1::minter\) \(Minter_v3\)', 'Minter_v4\(BTC::\1::minter\) \(Minter_v4\)', 2], # proposed
+  ['BTC::.*::minter', 'bao\.storage\.Minter\.incentiveConfig\[1\]\.slot1', '0x00000000002625a00016e360000f424000000000ffd23940ff8d8f20ff676980', '0x00000000002625a00016e360000f424000000000ffd23940ff8d8f2000000000', 2], # proposed
+  ['BTC::.*::minter', 'config\(\)\.redeemPeggedIncentiveConfig\.incentiveRatios\[0\]', '-1e16', '0', 2], # proposed
+  ['BTC::(.*)::reservePool', 'ERC-1967 implementation', 'ReservePool_v1\(BTC::\1::reservePool\) \(ReservePool_v1\)', 'ReservePool_v2\(BTC::\1::reservePool\) \(ReservePool_v2\)', 2], # proposed
+  ['BTC::(.*)::stabilityPoolCollateral', 'ERC-1967 implementation', 'StabilityPool_v3\(BTC::\1::stabilityPoolCollateral,2026-11\) \(StabilityPool_v3\)', 'StabilityPool_v3\(BTC::\1::stabilityPoolCollateral,2026-12\) \(StabilityPool_v3\)', 2], # proposed
+  ['BTC::(.*)::stabilityPoolLeveraged', 'ERC-1967 implementation', 'StabilityPool_v3\(BTC::\1::stabilityPoolLeveraged,2026-11\) \(StabilityPool_v3\)', 'StabilityPool_v3\(BTC::\1::stabilityPoolLeveraged,2026-12\) \(StabilityPool_v3\)', 2], # proposed
+  ['BTC::(.*)::stabilityPoolManager', 'ERC-1967 implementation', 'StabilityPoolManager_v2\(BTC::\1::stabilityPoolManager\) \(StabilityPoolManager_v2\)', 'StabilityPoolManager_v3\(BTC::\1::stabilityPoolManager\) \(StabilityPoolManager_v3\)', 2], # proposed
+  ['BTC::pegged', 'bao\.storage\.PeggedToken\.marketByAddress\[.*\]\.listed', 'false', 'true', 2], # proposed
+  ['BTC::pegged', 'bao\.storage\.PeggedToken\.marketByAddress\[.*\]\.mints', 'false', 'true', 2], # proposed
+  ['BTC::pegged', 'rolesOf\(.*\)', '3', '\(absent\)', 2], # proposed
+]
+
+state = [ # contract, reading, value before, value after
+  ['BTC::fxUSD::minter', 'peggedTokenBalance()', '24004029004695 [2.4e13]', '(absent)'],
+
+  ['BTC::pegged', 'BURNER_ROLE()', '2', '(absent)'],
+  ['BTC::pegged', 'ERC-1967 implementation', 'MintableBurnableERC20_v1(BTC::pegged) (MintableBurnableERC20_v1)', 'PeggedToken_v1(BTC::pegged) (PeggedToken_v1)'],
+  ['BTC::pegged', 'MINTER_ROLE()', '1', '(absent)'],
+  ['BTC::pegged', 'bao.storage.PeggedToken.marketByAddress[BTC::fxUSD::minter].minted', '0', '24004029004695 [2.4e13]'],
+  ['BTC::pegged', 'bao.storage.PeggedToken.marketByAddress[BTC::stETH::minter].minted', '0', '421919091325816276 [4.219e17]'],
+  ['BTC::pegged', 'bao.storage.PeggedToken.markets.length', '0', '2'],
+  ['BTC::pegged', 'fairValue()', '(absent)', '1e18'],
+  ['BTC::pegged', 'marketOf(BTC::fxUSD::minter)', '(absent)', '(true, true, 24004029004695 [2.4e13])'],
+  ['BTC::pegged', 'marketOf(BTC::stETH::minter)', '(absent)', '(true, true, 421919091325816276 [4.219e17])'],
+  ['BTC::pegged', 'markets().length', '(absent)', '2'],
+  ['BTC::pegged', 'markets()[0]', '(absent)', 'BTC::fxUSD::minter'],
+  ['BTC::pegged', 'markets()[1]', '(absent)', 'BTC::stETH::minter'],
+  ['BTC::pegged', 'mintedBy(BTC::fxUSD::minter)', '(absent)', '24004029004695 [2.4e13]'],
+  ['BTC::pegged', 'mintedBy(BTC::stETH::minter)', '(absent)', '421919091325816276 [4.219e17]'],
+  ['BTC::pegged', 'openzeppelin.storage.Initializable._initialized', '1', '2'],
+  ['BTC::pegged', 'slot 0x80122996f0854801740b5bf79db0f4d566cca33b2a86c1af33ced807379af18b', '0x0000000000000000000000000000000000000000000000000000000000000000', '0x00000000000000000000000033e32ff4d0677862fa31582cc654a25b9b1e4888'],
+  ['BTC::pegged', 'slot 0x80122996f0854801740b5bf79db0f4d566cca33b2a86c1af33ced807379af18c', '0x0000000000000000000000000000000000000000000000000000000000000000', '0x000000000000000000000000f42516eb885e737780eb864dd07cec8628000919'],
+
+  ['BTC::stETH::minter', 'peggedTokenBalance()', '421919091325816276 [4.219e17]', '(absent)'],
+]
+
+transfers = [ # token, from, to, amount in wei
+]
+
+roles = [ # contract, holder, its roles after the update
+  ['BTC::fxUSD::leveraged', 'BTC::fxUSD::minter', '3'],
+  ['BTC::fxUSD::reservePool', 'BTC::fxUSD::minter', '1'],
+  ['BTC::fxUSD::minter', 'BTC::fxUSD::stabilityPoolManager', '3'],
+  ['BTC::fxUSD::minter', 'BTC::fxUSD::genesis', '1'],
+  ['BTC::fxUSD::stabilityPoolCollateral', 'BTC::fxUSD::stabilityPoolManager', '6'],
+  ['BTC::fxUSD::stabilityPoolLeveraged', 'BTC::fxUSD::stabilityPoolManager', '6'],
+  ['BTC::stETH::leveraged', 'BTC::stETH::minter', '3'],
+  ['BTC::stETH::reservePool', 'BTC::stETH::minter', '1'],
+  ['BTC::stETH::minter', 'BTC::stETH::stabilityPoolManager', '3'],
+  ['BTC::stETH::minter', 'BTC::stETH::genesis', '1'],
+  ['BTC::stETH::stabilityPoolCollateral', 'BTC::stETH::stabilityPoolManager', '6'],
+  ['BTC::stETH::stabilityPoolLeveraged', 'BTC::stETH::stabilityPoolManager', '6'],
+]
+
+ether = [ # from, to, amount in wei
+]
