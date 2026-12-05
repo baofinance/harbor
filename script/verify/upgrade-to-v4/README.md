@@ -74,7 +74,14 @@ On mainnet, the same commands without `--local`, and `--block` the block of the 
 the terminal: to keep it, add `2>&1 | tee <file>`.
 
 GOLD's and SILVER's 1.4 batches have no checks yet: their reference block is one after their emptying has executed on
-mainnet, which is registered then.
+mainnet, which is registered then. BTC's, ETH's and EUR's have none on a node: their markets are live, so they change
+between any registered block and the batch.
 
-harbor's permanent suite runs the end-state checks for all four anchors on every change, forked at a pinned block before
-the emptying (`test/upgrade/EmptyMarketsOpenOnV4.t.sol`, `test/upgrade/UpgradedMarketsMatchANativeDeploy.t.sol`).
+harbor's permanent suite runs the upgrade of every anchor on every change, forked at `BEFORE_RELEASE_1_4`:
+- the end-state checks for the four anchors not live (`test/upgrade/EmptyMarketsOpenOnV4.t.sol`,
+  `test/upgrade/UpgradedMarketsMatchANativeDeploy.t.sol`);
+- for BTC, ETH and EUR, live on release 1.3 (`test/upgrade/LiveMarketsCarryOnV4.t.sol`, `LiveMarketsCarryOnV4Checks.sol`
+  in this folder): each holder keeps what it held; each setting is as before but the minter's config, which becomes
+  its market config's, and as a native deploy's; anchors minted before the batch redeem through the anchor token; a
+  deposit made before it is withdrawn; and each market harvests at its config's terms;
+- for every anchor, the anchor token counting each market by its minter (`test/upgrade/AnchorTokenCountsEachMarket.t.sol`).

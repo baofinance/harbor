@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {console} from "forge-std/Test.sol";
-
 import {BaoFactoryForkLib} from "@bao-script/deployment/BaoFactoryForkLib.sol";
 
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
@@ -14,16 +12,17 @@ import {AnchorsUpgradeSetUp} from "@harbor-script/verify/upgrade-to-v4/AnchorsUp
 import {MarketSettings} from "@harbor-script/verify/upgrade-to-v4/MarketSettings.sol";
 
 /// @title UpgradedMarketsMatchANativeDeployChecks
-/// @notice Each of an anchor's markets not live, upgraded to release 1.4 (`AnchorsUpgradeSetUp`), holds the
-///         settings a native 1.4 deploy of the same markets holds: those of its anchor token, its minter with its
+/// @notice Each of an anchor's markets, upgraded to release 1.4 (`AnchorsUpgradeSetUp`), holds the settings a native
+///         1.4 deploy of the same markets holds: those of its anchor token, its minter with its
 ///         reserve pool and tokens, both its pools, its manager and its genesis - config, owners, roles, the addresses
 ///         each names, limits, windows, reward tokens and listings. A market that passes behaves as a native market
 ///         would.
 /// @dev The production deploy deploys the anchor's markets beside the upgraded ones, under a salt of its own, wired to
 ///      the live oracles and owned and paid as production's. `MarketSettings` reads both alike, and each address the
 ///      native deploy placed is read as the upgraded market's at the same deploy key. Every difference is logged before
-///      the test fails. Run by test/upgrade/UpgradedMarketsMatchANativeDeploy.t.sol, one contract per anchor, and on a
-///      node at the batch's block by the upgrade's batch check (script/verify/upgrade-to-v4/).
+///      the test fails. Run by test/upgrade/UpgradedMarketsMatchANativeDeploy.t.sol, one contract per anchor not live,
+///      by `LiveMarketsCarryOnV4Checks` for each live one, and on a node at the batch's block by the upgrade's batch
+///      check (script/verify/upgrade-to-v4/).
 abstract contract UpgradedMarketsMatchANativeDeployChecks is AnchorsUpgradeSetUp {
     /// @dev The salt prefix the native deploy runs under, beside the live one.
     string private constant NATIVE_SALT_PREFIX = "native_v4";
@@ -136,53 +135,19 @@ abstract contract UpgradedMarketsMatchANativeDeployChecks is AnchorsUpgradeSetUp
     }
 
     /// @dev How many settings of the contract `label` differ between the upgraded market's record, `upgradedJson`, and
-    ///      the native one's, `nativeJson`, each logged: a setting only one record holds, or a value that differs once
-    ///      an address the native deploy placed is read as the upgraded market's at the same deploy key.
+    ///      the native one's, `nativeJson`, each logged (`MarketSettings.differences`): an address the native deploy
+    ///      placed is read as the upgraded market's at the same deploy key.
     function _differences(
         Comparison memory c,
         string memory label,
         string memory upgradedJson,
         string memory nativeJson
-    ) private view returns (uint256 count) {
-        string[] memory keys = vm.parseJsonKeys(upgradedJson, "$");
-        for (uint256 k = 0; k < keys.length; ++k) {
-            string memory path = string.concat(".", keys[k]);
-            string memory upgradedValue = vm.parseJsonString(upgradedJson, path);
-            if (!vm.keyExistsJson(nativeJson, path)) {
-                console.log(string.concat(label, " ", keys[k], ": upgraded ", upgradedValue, ", native has none"));
-                ++count;
-            } else {
-                string memory nativeValue = vm.parseJsonString(nativeJson, path);
-                for (uint256 a = 0; a < c.nativeAddresses.length; ++a) {
-                    if (keccak256(bytes(nativeValue)) == keccak256(bytes(vm.toString(c.nativeAddresses[a])))) {
-                        nativeValue = vm.toString(c.upgradedAddresses[a]);
-                        break;
-                    }
-                }
-                if (keccak256(bytes(upgradedValue)) != keccak256(bytes(nativeValue))) {
-                    console.log(
-                        string.concat(label, " ", keys[k], ": upgraded ", upgradedValue, ", native ", nativeValue)
-                    );
-                    ++count;
-                }
-            }
-        }
-        string[] memory nativeKeys = vm.parseJsonKeys(nativeJson, "$");
-        for (uint256 k = 0; k < nativeKeys.length; ++k) {
-            string memory path = string.concat(".", nativeKeys[k]);
-            if (!vm.keyExistsJson(upgradedJson, path)) {
-                console.log(
-                    string.concat(
-                        label,
-                        " ",
-                        nativeKeys[k],
-                        ": native ",
-                        vm.parseJsonString(nativeJson, path),
-                        ", upgraded has none"
-                    )
-                );
-                ++count;
-            }
-        }
+    ) private view returns (uint256) {
+        return
+            c.settings.differences(
+                MarketSettings.Records(label, "upgraded", upgradedJson, "native", nativeJson),
+                c.nativeAddresses,
+                c.upgradedAddresses
+            );
     }
 }

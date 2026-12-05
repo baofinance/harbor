@@ -1,24 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {Script} from "forge-std/Script.sol";
+import {UpgradeAnchorToV4Script} from "@harbor-script/src/UpgradeAnchorToV4Script.sol";
 
-import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
-import {pegNamed} from "@harbor-script/src/AllMintersConfig.sol";
-import {UpgradeMarketToV4} from "@harbor-script/src/UpgradeMarketToV4.sol";
-
-/// @notice Upgrade USD's four markets, never opened, to release 1.4, as one Safe batch, by the two steps of
-///         `UpgradeMarketToV4` the tests run: read them at the chain's head, refusing a market that holds anything,
-///         then deploy the 1.4 implementations and save the batch.
-/// @dev Run with: lib/bao-base/run run-script UpgradeMarketsToV4_USD_mainnet --salt harbor_v1 --network mainnet
-contract UpgradeMarketsToV4_USD_mainnet is Script, UpgradeMarketToV4 {
-    function build() internal override {
-        // The config objects are script-side inputs, created outside the broadcast so they are not deployed.
-        (, Config_MinterMarket[] memory markets) = pegNamed("USD");
-        AnchorUpgradeInput memory input = readAnchorUpgrade("USD", markets);
-
-        vm.startBroadcast();
-        upgradeAnchorToV4(input, "mainnet");
-        vm.stopBroadcast();
+/// @notice Upgrade USD's markets, never opened, to release 1.4 (`UpgradeAnchorToV4Script`).
+contract UpgradeMarketsToV4_USD_mainnet is UpgradeAnchorToV4Script {
+    function _peg() internal pure override returns (string memory) {
+        return "USD";
     }
 }

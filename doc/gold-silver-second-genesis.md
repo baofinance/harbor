@@ -134,7 +134,7 @@ Decided (2026-11-18): GOLD's batch takes the sail and refunds the collateral the
 ## The upgrade and the second genesis (later)
 
 The 1.4 upgrade is built by `script/src/UpgradeMarketToV4.sol`, one Safe batch per anchor, saved by the anchor's script:
-`script/UpgradeMarketsToV4_<PEG>_mainnet.s.sol`, for GOLD, SILVER, MCAP and USD. GOLD's and SILVER's run once their
+`script/UpgradeMarketsToV4_<PEG>_mainnet.s.sol`, one per anchor, each naming its peg (`UpgradeAnchorToV4Script`). GOLD's and SILVER's run once their
 emptying has executed, and MCAP's once its restore has; the read refuses an anchor that holds anything off release 1.3.
 Each runs with
 `lib/bao-base/run run-script UpgradeMarketsToV4_<PEG>_mainnet --salt harbor_v1 --network mainnet`, which saves the

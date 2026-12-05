@@ -2,6 +2,7 @@
 pragma solidity >=0.8.28 <0.9.0;
 
 import {Vm} from "forge-std/Vm.sol";
+import {console} from "forge-std/console.sol";
 import {ERC1967Utils} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Utils.sol";
 import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 
@@ -18,18 +19,76 @@ import {IYieldVaultManager} from "@harbor/interfaces/IYieldVaultManager.sol";
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 
-/// @title MarketSettings - the settings of a 1.4 market's contracts
+/// @title MarketSettings - the settings of a market's contracts
 /// @notice What a deploy writes to a 1.4 market's contracts - their config, owners and roles, the addresses each names,
 ///         its limits and windows, the reward tokens a pool distributes, the markets the anchor token lists - as against
 ///         what holders' actions write, its holdings. Each value is serialized as a string into the JSON object the
 ///         caller names, and the object is returned. The anchor token keeps no roles: a market mints and burns it by
-///         being listed on it, which is read instead.
+///         being listed on it, which is read instead. A release 1.3 market's minter, pools, manager and genesis read
+///         alike; its anchor token lists no markets.
 /// @dev Held by `UpgradedMarketsMatchANativeDeploy`, which compares an upgraded market's settings with a native
-///      deploy's. A market's contracts are found by the deploy's own address functions on `deployment`, the run that
+///      deploy's, and by `LiveMarketsCarryOnV4`, which compares a live market's settings and holdings before and after
+///      its upgrade. A market's contracts are found by the deploy's own address functions on `deployment`, the run that
 ///      deployed or upgraded it, and by what those contracts name.
 contract MarketSettings {
     // The well-known forge cheatcode address, referenced directly: this is not a test contract.
     Vm private constant _vm = Vm(0x7109709ECfa91a80626fF3989D68f67F5b1DD12D);
+
+    /// @notice Two records of one contract, each a JSON object of string values, as a serialize function returns them:
+    ///         the record `first`, named `firstName` in the log, and `second`, named `secondName`; `label` names the
+    ///         contract.
+    struct Records {
+        string label;
+        string firstName;
+        string first;
+        string secondName;
+        string second;
+    }
+
+    /// @notice How many entries differ between the two `records`, each logged: an entry only one record holds, or a
+    ///         value that differs once each address in `from` is read, in the second record, as the one at the same index
+    ///         of `to`.
+    function differences(
+        Records memory records,
+        address[] memory from,
+        address[] memory to
+    ) external view returns (uint256 count) {
+        string[] memory keys = _vm.parseJsonKeys(records.first, "$");
+        for (uint256 k = 0; k < keys.length; ++k) {
+            string memory path = string.concat(".", keys[k]);
+            string memory value = _vm.parseJsonString(records.first, path);
+            if (!_vm.keyExistsJson(records.second, path)) {
+                console.log(
+                    string.concat(records.label, " ", keys[k], ": ", records.firstName, " ", value, ", ", records.secondName, " has none")
+                );
+                ++count;
+            } else {
+                string memory other = _vm.parseJsonString(records.second, path);
+                for (uint256 a = 0; a < from.length; ++a) {
+                    if (keccak256(bytes(other)) == keccak256(bytes(_vm.toString(from[a])))) {
+                        other = _vm.toString(to[a]);
+                        break;
+                    }
+                }
+                if (keccak256(bytes(value)) != keccak256(bytes(other))) {
+                    console.log(
+                        string.concat(records.label, " ", keys[k], ": ", records.firstName, " ", value, ", ", records.secondName, " ", other)
+                    );
+                    ++count;
+                }
+            }
+        }
+        keys = _vm.parseJsonKeys(records.second, "$");
+        for (uint256 k = 0; k < keys.length; ++k) {
+            string memory path = string.concat(".", keys[k]);
+            if (!_vm.keyExistsJson(records.first, path)) {
+                console.log(
+                    string.concat(records.label, " ", keys[k], ": ", records.secondName, " ", _vm.parseJsonString(records.second, path), ", ", records.firstName, " has none")
+                );
+                ++count;
+            }
+        }
+    }
 
     /// @notice The minter's settings: its owner and config; the wrapped collateral, oracle and fee receiver it names,
     ///         with the implementation the oracle runs from its ERC-1967 slot; the roles the manager and genesis hold on

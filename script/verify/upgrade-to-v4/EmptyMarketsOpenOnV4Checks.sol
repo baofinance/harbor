@@ -35,12 +35,6 @@ abstract contract EmptyMarketsOpenOnV4Checks is AnchorsUpgradeSetUp, MarketHarve
         keeper = makeAddr("keeper");
     }
 
-    /// @dev Give the minter `amount` more wrapped collateral than its record needs, which is what yield is to its
-    ///      harvestable. A rate that had grown would do the same, and a fork's clock cannot grow it.
-    function _addYield(MarketAddresses memory a, uint256 amount) internal {
-        deal(a.wrappedCollateral, a.minter, IERC20(a.wrappedCollateral).balanceOf(a.minter) + amount);
-    }
-
     // Each upgraded market refuses a retail mint of either token: empty, it reads a collateral ratio of one, under the
     // minimum.
     function test_refusesRetailBeforeTheGenesis() public {

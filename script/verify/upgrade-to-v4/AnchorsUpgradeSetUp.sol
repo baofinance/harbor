@@ -127,6 +127,12 @@ abstract contract AnchorsUpgradeSetUp is Test, HarborForkBlocks {
         return dollars * IHarborConfig(address(config)).aboutADollarInWrappedCollateral();
     }
 
+    /// @dev Give the minter `amount` more wrapped collateral than its record needs, which is what yield is to its
+    ///      harvestable. A rate that had grown would do the same, and a fork's clock cannot grow it.
+    function _addYield(MarketAddresses memory a, uint256 amount) internal {
+        deal(a.wrappedCollateral, a.minter, IERC20(a.wrappedCollateral).balanceOf(a.minter) + amount);
+    }
+
     /// @dev `account` holding `amount` of `token`, approved to `spender`.
     function _fund(address token, address account, address spender, uint256 amount) internal {
         deal(token, account, amount);
