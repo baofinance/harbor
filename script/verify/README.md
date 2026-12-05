@@ -176,7 +176,8 @@ lib/bao-base/run run-and-verify <Script> --salt harbor_v1 --network mainnet --lo
   files to review.
 - What the node holds already is not run again: the deploy, when the node holds each transaction of one of forge's
   records of the script's broadcasts; a batch, when a block after the deploy holds it. So, after approving the received
-  files, the same command runs the checks alone. A deploy that sent no transaction (MCAP's restore) is run again.
+  files, the same command runs the checks alone. A deploy that sends no transaction (MCAP's restore) leaves forge no
+  record: it is found by its newest save of batches, at the block stamped with the time they were built at.
 - It ends with each step's result, and fails when any step did. Its last line is the command that does the same on
   mainnet.
 
@@ -199,8 +200,8 @@ Run steps 2 to 4 for each batch, on the same node, in the order the batches run 
 - GOLD's and SILVER's 1.4 batches have no checks yet: each check compares the node with a block of mainnet before its
   activity, and theirs is a block after their emptying has executed on mainnet, which is registered then. CI tests
   their upgrade in memory (`test/upgrade/`).
-- A 1.4 upgrade's build refuses a market that holds anything. So GOLD's and SILVER's need their emptying on the node
-  first.
+- A 1.4 upgrade's build refuses an anchor that holds anything off release 1.3. So GOLD's and SILVER's need their
+  emptying on the node first.
 
 ## A batch on mainnet
 
@@ -270,7 +271,9 @@ The restore of MCAP's two paused markets to the implementations they ran before 
 the node they ran on (`RestoreMarketsChecks.sol`). The batch check runs the end state CI runs
 (`test/upgrade/RestorePausedMarkets.t.sol`) at the batch's block: each minter, pool and manager on the implementation
 it ran before the pause, and a retail mint and a rebalance refused (`EmptyRelease12MarketChecks.sol`, in this folder's
-parent). Run them as the steps above give, with `RestoreMarkets_MCAP_mainnet` as the script.
+parent). Both checks compare the node with mainnet at `ALL_MARKETS_PAUSED_FOR_V3_UPGRADE`, the markets paused, as the
+deploy and the batch find them: the batch's approved file holds each implementation the batch puts back, and each view
+the pauser hid answering again. Run them as the steps above give, with `RestoreMarkets_MCAP_mainnet` as the script.
 
 ### [upgrade-to-v4/](upgrade-to-v4/)
 

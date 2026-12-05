@@ -30,15 +30,17 @@ abstract contract HarborForkBlocks is BaoForkBlocks {
     uint256 internal constant USD_ORACLES_LIVE = 26_308_489;
 
     /// @notice A block after the markets' pause and before GOLD's and SILVER's emptying for a second genesis, which the
-    ///         emptying's and the 1.4 upgrade's tests fork at. They retire, or move to a block after it, once the
-    ///         emptying has executed.
+    ///         emptying's and the restore's tests fork at. They retire, or move to a block after it, once the emptying
+    ///         has executed.
     uint256 internal constant GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS = 26_308_489;
 
-    /// @notice A block before MCAP's and USD's upgrade to release 1.4, which the checks of its deploy and of its batches
-    ///         compare the node with (script/verify/upgrade-to-v4/). Their markets' contracts read at it as at
-    ///         `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`. The highest block harbor registers, and so `LATEST`,
-    ///         until a later one is registered.
-    uint256 internal constant MCAP_USD_BEFORE_RELEASE_1_4 = 26_508_190;
+    /// @notice A block before every anchor's upgrade to release 1.4, which the 1.4 upgrade's tests fork at, and which
+    ///         the checks of MCAP's and USD's deploy and batches compare the node with (script/verify/upgrade-to-v4/).
+    ///         BTC's, ETH's and EUR's minters and managers run release 1.3 there, and each anchor's minters' counts sum
+    ///         to its supply. GOLD's, SILVER's and MCAP's markets read at it as at
+    ///         `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS`, paused. The highest block harbor registers, and so
+    ///         `LATEST`, until a later one is registered.
+    uint256 internal constant BEFORE_RELEASE_1_4 = 26_508_190;
 
     /// @notice The BTC::stETH rebalance dilution exploit.
     bytes32 internal constant BTC_STETH_EXPLOIT = 0xb8701591c0fa3ee44a9f42379d167261f70e0532f7c0cea6fcda26ef999df3db;
@@ -54,7 +56,7 @@ abstract contract HarborForkBlocks is BaoForkBlocks {
             GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS,
             bytes32(0)
         );
-        own[5] = ForkBlock("mcap-usd-before-release-1-4", MCAP_USD_BEFORE_RELEASE_1_4, bytes32(0));
+        own[5] = ForkBlock("before-release-1-4", BEFORE_RELEASE_1_4, bytes32(0));
         own[6] = ForkBlock("btc-steth-exploit", 0, BTC_STETH_EXPLOIT);
         return _extended(super._forkBlocks(), own);
     }

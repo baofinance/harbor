@@ -330,9 +330,8 @@ checks each count against its Minter, and their sum against the supply, before t
 **USD** runs `Minter_v2` and `StabilityPoolManager_v1`, with nothing minted. `Minter_v2` reports
 `peggedTokenBalance()`, so its anchor moves the same way.
 
-**GOLD and SILVER** are zeroed first, by a remediation of their own. Their Minters are paused, so
-their counts cannot be read. Once their supplies are zero, their tokens upgrade with an empty list,
-and each market is added with `addMarket` when it opens again on `Minter_v4`.
+**GOLD and SILVER** are zeroed first, by a remediation of their own, and **MCAP** restored, each
+back on `Minter_v2`, unpaused, with nothing minted. Each anchor then moves as USD's does.
 
 ### 8.6 Where R1–R6 are enforced
 

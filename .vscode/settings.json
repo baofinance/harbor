@@ -14,6 +14,11 @@
     "lib/bao-base/bin/ruff"
   ],
   "ruff.configuration": "pyproject.toml",
-  // bao-base's taplo formatting rules: the approved files keep an entry a line
-  "evenBetterToml.taplo.configFile.path": "lib/bao-base/.taplo.toml"
+  // bao-base's taplo formatting rules: a check's approved and received files keep an entry a line
+  "evenBetterToml.rules": [
+    {
+      "include": ["**/*.approved.toml", "**/*.received.toml"],
+      "formatting": { "array_auto_expand": false, "array_auto_collapse": false, "align_comments": false }
+    }
+  ]
 }

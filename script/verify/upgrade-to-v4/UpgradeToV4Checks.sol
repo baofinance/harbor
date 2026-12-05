@@ -12,7 +12,7 @@ import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 
 import {CheckNamesLib} from "@harbor-script/verify/CheckNamesLib.sol";
-import {EmptyAnchorsUpgradeSetUp} from "@harbor-script/verify/upgrade-to-v4/EmptyAnchorsUpgradeSetUp.sol";
+import {AnchorsUpgradeSetUp} from "@harbor-script/verify/upgrade-to-v4/AnchorsUpgradeSetUp.sol";
 import {EmptyMarketsOpenOnV4Checks} from "@harbor-script/verify/upgrade-to-v4/EmptyMarketsOpenOnV4Checks.sol";
 import {
     UpgradedMarketsMatchANativeDeployChecks
@@ -24,7 +24,7 @@ import {
 /// @dev Each check reads the node and mainnet at `_referenceBlock()`, a block before the upgrade's deploy, at which the
 ///      anchor's contracts read as they do until the batch; the runner compares the node's readings with the file the
 ///      reviewer approved beside the check.
-abstract contract UpgradeToV4NodeChecks is EmptyAnchorsUpgradeSetUp, NodeCheck {
+abstract contract UpgradeToV4NodeChecks is AnchorsUpgradeSetUp, NodeCheck {
     /// @dev An upgrade the batch makes, as the builder queues it: the contract's key, its proxy, and the 1.4 type it
     ///      upgrades to.
     struct Expected {
@@ -129,8 +129,8 @@ abstract contract UpgradeToV4DeployChecks is UpgradeToV4NodeChecks {
         }
     }
 
-    // The anchor's markets are as the batch expects them there: the read the batch is built from passes there,
-    // each market of the peg holding nothing and its genesis not ended.
+    // The anchor's markets are as the batch expects them there: the read the batch is built from passes there, the
+    // anchor holding nothing with each genesis not ended, or each minter and manager on release 1.3.
     function test_findsTheMarketsAsTheBatchExpects() public {
         (, Config_MinterMarket[] memory markets) = pegNamed(_peg());
         assertEq(upgrade.read(_peg(), markets).markets.length, markets.length, "the read names each market of the peg");
@@ -149,11 +149,11 @@ abstract contract UpgradeToV4BatchChecks is
     UpgradedMarketsMatchANativeDeployChecks,
     UpgradeToV4NodeChecks
 {
-    function setUp() public override(EmptyAnchorsUpgradeSetUp, EmptyMarketsOpenOnV4Checks) {
+    function setUp() public override(AnchorsUpgradeSetUp, EmptyMarketsOpenOnV4Checks) {
         super.setUp();
     }
 
-    function _fork() internal override(EmptyAnchorsUpgradeSetUp, UpgradeToV4NodeChecks) {
+    function _fork() internal override(AnchorsUpgradeSetUp, UpgradeToV4NodeChecks) {
         super._fork();
     }
 
@@ -167,6 +167,6 @@ abstract contract UpgradeToV4BatchChecks is
     // wrote, for the runner to compare with the approved file. Each implementation the batch installs is the build's
     // code, with each library it links, and the execution replayed leaves each slot it wrote as the node holds it.
     function test_readsTheAnchorsContracts() public {
-        checkTheBatch(_pointCheck(), _referenceBlock());
+        checkTheBatch(_pointCheck(), _referenceBlock(), _referenceBlock());
     }
 }

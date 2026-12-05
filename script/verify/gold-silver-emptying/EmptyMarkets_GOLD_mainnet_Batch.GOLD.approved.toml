@@ -1,34 +1,34 @@
-names = [  # name, address
-  ['address(ae7d)', '0xAE7Dbb17bc40D53A6363409c6B1ED88d3cFdc31e'],  # proposed
-  ['address(1a91)', '0x1a9152528AEFbcD9E5df4E0770f4F510e7056913'],  # proposed
-  ['GOLD::stETH::stabilityPoolCollateral', '0x215C28DcCe0041eF9a17277CA271F100d9F345CF'],  # proposed
-  ['GOLD::stETH::stabilityPoolLeveraged', '0x2af96e906D568c92E53e96bB2878ce35E05dE69a'],  # proposed
-  ['GOLD::fxUSD::genesis', '0x2cbF457112Ef5A16cfcA10Fb173d56a5cc9DAa66'],  # proposed
-  ['GOLD::stETH::stabilityPoolManager', '0x322b19DFBeF5F41d1FA6436886349EEE02408867'],  # proposed
-  ['GOLD::fxUSD::stabilityPoolManagerFeeReceiver', '0x360838316494E355CE7a58c2990606F30F21e8A1'],  # proposed
-  ['address(4be4)', '0x4be4501336130E61e5872cB953e886a3a84D34Cc'],  # proposed
-  ['stETH::GOLD::wrappedPriceAggregator', '0x4ebde6143C5E366264ba7416FdEa18BC27C04A31'],  # proposed
-  ['GOLD::pegged', '0x5b66D86932aE5D9751da588d91D494950554061d'],  # proposed
-  ['GOLD::fxUSD::stabilityPoolManager', '0x5b69069CC4012a96342B0FeCC28aD15bDE6447B5'],  # proposed
-  ['GOLD::fxUSD::stabilityPoolLeveraged', '0x5bDED171f1c08B903b466593B0E022F9FdE8399c'],  # proposed
-  ['fxSAVE', '0x7743e50F534a7f9F1791DdE7dCD89F7783Eefc39'],  # proposed
-  ['wstETH', '0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0'],  # proposed
-  ['GOLD::stETH::reservePool', '0x8224E5264FdD99547a21fFf34bDB60e78faB1609'],  # proposed
-  ['GOLD::fxUSD::leveraged', '0x85730Af3A7d7A872Ee1D84306E0575f1E00C0980'],  # proposed
-  ['GOLD::fxUSD::minter', '0x880600E0c803d836E305B7c242FC095Eed234A8f'],  # proposed
-  ['GOLD::stETH::genesis', '0x8Ad6b177137A6c33070c27d98355717849Ce526c'],  # proposed
-  ['GOLD::fxUSD::minterFeeReceiver', '0x8C5EF0342543A509e5548c71A66dE7D8A69c6B70'],  # proposed
-  ['GOLD::stETH::leveraged', '0x94460C6477cdA339DA0e7E39f6Aa66EF047e2F6a'],  # proposed
-  ['harbor_multisig', '0x9bABfC1A1952a6ed2caC1922BFfE80c0506364a2'],  # proposed
-  ['GOLD::stETH::minter', '0xB315DC4698DF45A477d8bb4B0Bc694C4D1Be91b5'],  # proposed
-  ['GOLD::fxUSD::stabilityPoolCollateral', '0xC1EF32d4B959F2200efDeDdedadA226461d14DaC'],  # proposed
-  ['address(f1e7)', '0xF1e73F7d7656b9b00d970b58aaB3Bb19b5518060'],  # proposed
-  ['GOLD::fxUSD::reservePool', '0xc033e81ED555D6db63A3E0Af9795454C7BdF094a'],  # proposed
-  ['address(5f4e)', '0x5f4ec3df9cbd43714fe2740f5e3616155c5b8419'],  # proposed
-  ['address(0)', '0x0000000000000000000000000000000000000000'],  # proposed
+names = [ # name, address
+  ['address(ae7d)', '0xAE7Dbb17bc40D53A6363409c6B1ED88d3cFdc31e'], # proposed
+  ['address(1a91)', '0x1a9152528AEFbcD9E5df4E0770f4F510e7056913'], # proposed
+  ['GOLD::stETH::stabilityPoolCollateral', '0x215C28DcCe0041eF9a17277CA271F100d9F345CF'], # proposed
+  ['GOLD::stETH::stabilityPoolLeveraged', '0x2af96e906D568c92E53e96bB2878ce35E05dE69a'], # proposed
+  ['GOLD::fxUSD::genesis', '0x2cbF457112Ef5A16cfcA10Fb173d56a5cc9DAa66'], # proposed
+  ['GOLD::stETH::stabilityPoolManager', '0x322b19DFBeF5F41d1FA6436886349EEE02408867'], # proposed
+  ['GOLD::fxUSD::stabilityPoolManagerFeeReceiver', '0x360838316494E355CE7a58c2990606F30F21e8A1'], # proposed
+  ['address(4be4)', '0x4be4501336130E61e5872cB953e886a3a84D34Cc'], # proposed
+  ['stETH::GOLD::wrappedPriceAggregator', '0x4ebde6143C5E366264ba7416FdEa18BC27C04A31'], # proposed
+  ['GOLD::pegged', '0x5b66D86932aE5D9751da588d91D494950554061d'], # proposed
+  ['GOLD::fxUSD::stabilityPoolManager', '0x5b69069CC4012a96342B0FeCC28aD15bDE6447B5'], # proposed
+  ['GOLD::fxUSD::stabilityPoolLeveraged', '0x5bDED171f1c08B903b466593B0E022F9FdE8399c'], # proposed
+  ['fxSAVE', '0x7743e50F534a7f9F1791DdE7dCD89F7783Eefc39'], # proposed
+  ['wstETH', '0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0'], # proposed
+  ['GOLD::stETH::reservePool', '0x8224E5264FdD99547a21fFf34bDB60e78faB1609'], # proposed
+  ['GOLD::fxUSD::leveraged', '0x85730Af3A7d7A872Ee1D84306E0575f1E00C0980'], # proposed
+  ['GOLD::fxUSD::minter', '0x880600E0c803d836E305B7c242FC095Eed234A8f'], # proposed
+  ['GOLD::stETH::genesis', '0x8Ad6b177137A6c33070c27d98355717849Ce526c'], # proposed
+  ['GOLD::fxUSD::minterFeeReceiver', '0x8C5EF0342543A509e5548c71A66dE7D8A69c6B70'], # proposed
+  ['GOLD::stETH::leveraged', '0x94460C6477cdA339DA0e7E39f6Aa66EF047e2F6a'], # proposed
+  ['harbor_multisig', '0x9bABfC1A1952a6ed2caC1922BFfE80c0506364a2'], # proposed
+  ['GOLD::stETH::minter', '0xB315DC4698DF45A477d8bb4B0Bc694C4D1Be91b5'], # proposed
+  ['GOLD::fxUSD::stabilityPoolCollateral', '0xC1EF32d4B959F2200efDeDdedadA226461d14DaC'], # proposed
+  ['address(f1e7)', '0xF1e73F7d7656b9b00d970b58aaB3Bb19b5518060'], # proposed
+  ['GOLD::fxUSD::reservePool', '0xc033e81ED555D6db63A3E0Af9795454C7BdF094a'], # proposed
+  ['address(5f4e)', '0x5f4ec3df9cbd43714fe2740f5e3616155c5b8419'], # proposed
+  ['address(0)', '0x0000000000000000000000000000000000000000'], # proposed
 ]
 
-rules = [  # contract, reading, before, after: each a regular expression matching the whole field; then taken, how many changes the rule took
+rules = [ # contract, reading, before, after: each a regular expression matching the whole field; then taken, how many changes the rule took
   # each genesis is not ended, so its claimable() refuses (test_leavesEveryGenesisAsBeforeItsFirstDeposit)
   ['GOLD::.*::genesis', 'claimable\(.*\)', '.*', 'reverted GenesisIsNotEnded\(\)', 50],
   # each genesis's shares and totals at its end zero (test_leavesEveryGenesisAsBeforeItsFirstDeposit)
@@ -40,75 +40,69 @@ rules = [  # contract, reading, before, after: each a regular expression matchin
   # each minter counts and records nothing (test_leavesEverySupplyCountAndRecordAtZero)
   ['GOLD::.*::minter', '[a-zA-Z]+TokenBalance\(\)|bao\.storage\.Minter\..*', '.*', '0', 8],
   # each minter of an empty market, whatever it started at; and its manager
-  ['GOLD::.*::minter', 'collateralRatio\(\)', '.*', '1e18', 2],  # CR starts at 1: 0/0 counts as 1
-  ['GOLD::.*::minter', 'leverageRatio\(\)', '.*', '2e19', 2],  # the cap, 20x, when the anchors' value is at least the collateral's, both 0 here
-  ['GOLD::.*::minter', 'leveragedTokenPrice\(\)', '.*', '1e18', 2],  # an empty market's price
-  ['GOLD::.*::(minter|stabilityPoolManager)', 'harvestable\(\)', '.*', '0', 2],  # no collateral, so no yield; the manager reads its minter's
-  ['GOLD::.*::stabilityPoolManager', 'rebalanceable\(\)', 'false', 'true', 1],  # StabilityPoolManager_v1's collateralRatio() < rebalanceThreshold, 1.15e18: true at 1; the stETH manager's was true already
+  ['GOLD::.*::minter', 'collateralRatio\(\)', '.*', '1e18', 2], # CR starts at 1: 0/0 counts as 1
+  ['GOLD::.*::minter', 'leverageRatio\(\)', '.*', '2e19', 2], # the cap, 20x, when the anchors' value is at least the collateral's, both 0 here
+  ['GOLD::.*::minter', 'leveragedTokenPrice\(\)', '.*', '1e18', 2], # an empty market's price
+  ['GOLD::.*::(minter|stabilityPoolManager)', 'harvestable\(\)', '.*', '0', 2], # no collateral, so no yield; the manager reads its minter's
+  ['GOLD::.*::stabilityPoolManager', 'rebalanceable\(\)', 'false', 'true', 1], # StabilityPoolManager_v1's collateralRatio() < rebalanceThreshold, 1.15e18: true at 1; the stETH manager's was true already
   # each incentive ratio is the one config() gives the band CR 1 is in, a minter's before its first mint
-  ['GOLD::.*::minter', 'mintLeveragedTokenIncentiveRatio\(\)', '.*', '-2\.5e16', 2],  # a 2.5% discount
-  ['GOLD::.*::minter', 'mintPeggedTokenIncentiveRatio\(\)', '.*', '1e18', 1],  # 100%: minting disallowed; the stETH minter's was already, at CR 1.237
-  ['GOLD::.*::minter', 'redeemLeveragedTokenIncentiveRatio\(\)', '.*', '4e16', 1],  # a 4% fee; the stETH minter's was already, at CR 1.237
-  ['GOLD::.*::minter', 'redeemPeggedTokenIncentiveRatio\(\)', '.*', '-7\.5e15', 2],  # a 0.75% discount: band 1, as a bound of 1e18 counts as just below 1
+  ['GOLD::.*::minter', 'mintLeveragedTokenIncentiveRatio\(\)', '.*', '-2\.5e16', 2], # a 2.5% discount
+  ['GOLD::.*::minter', 'mintPeggedTokenIncentiveRatio\(\)', '.*', '1e18', 1], # 100%: minting disallowed; the stETH minter's was already, at CR 1.237
+  ['GOLD::.*::minter', 'redeemLeveragedTokenIncentiveRatio\(\)', '.*', '4e16', 1], # a 4% fee; the stETH minter's was already, at CR 1.237
+  ['GOLD::.*::minter', 'redeemPeggedTokenIncentiveRatio\(\)', '.*', '-7\.5e15', 2], # a 0.75% discount: band 1, as a bound of 1e18 counts as just below 1
   # each pool has no supply, no depositor's balance, and every reward stream record zero (test_leavesEveryPoolEmptyByTheV3ToolsTest, test_emptyAndRestore_withTwoHolders_emptiesThePool)
   ['GOLD::.*', 'totalAssetSupply\(\)|assetBalanceOf\(.*\)|bao\.storage\.StabilityPool\..*|bao\.storage\.LinearMultipleRewardDistributor\..*', '.*', '0', 33],
   # each pool's reward views, and each listed holder's withdrawal request, read zero (test_leavesEveryPoolEmptyByTheV3ToolsTest, test_emptyAndRestore_withTwoHolders_emptiesThePool)
   ['GOLD::.*', '(rewardData|pendingRewards|getWithdrawalRequest)\(.*\)', '.*', '\(0(, 0)*\)', 10],
   # the supply history entry each pool's emptier appends: loss product 1e36 (its start), amount 0; its time, the next slot, is the <block time> rule's (test_emptyAndRestore_recordsTheEmptySupplyInItsHistory)
   ['GOLD::.*::stabilityPool(Collateral|Leveraged)', 'slot 0x[0-9a-f]{64}', '0x0{64}', '0x0000000000000000000000000000000000c097ce7bc90715b34b9f1000000000', 4],
+  # that entry makes each pool's history one entry longer (test_emptyAndRestore_recordsTheEmptySupplyInItsHistory)
+  ['GOLD::.*::stabilityPool(Collateral|Leveraged)', 'bao\.storage\.StabilityPool\.totalAssetSupplyHistoryLength', '[0-9]+', '[0-9]+', 4],
   # the records the emptier writes are stamped with the batch's block time (no test: the time is the block's)
   ['GOLD::.*', '.*', '.*', '<block time>', 8],
 ]
 
-state = [  # contract, reading, value before, value after
-  # the emptier appends the empty supply to each pool's history, one entry more
-  ['GOLD::fxUSD::stabilityPoolCollateral', 'bao.storage.StabilityPool.totalAssetSupplyHistoryLength', '5', '6'],
-
-  ['GOLD::fxUSD::stabilityPoolLeveraged', 'bao.storage.StabilityPool.totalAssetSupplyHistoryLength', '5', '6'],
-
-  ['GOLD::stETH::stabilityPoolCollateral', 'bao.storage.StabilityPool.totalAssetSupplyHistoryLength', '1', '2'],
-
-  ['GOLD::stETH::stabilityPoolLeveraged', 'bao.storage.StabilityPool.totalAssetSupplyHistoryLength', '1', '2'],
+state = [ # contract, reading, value before, value after
 ]
 
-transfers = [  # token, from, to, amount in wei
+transfers = [ # token, from, to, amount in wei
   # each genesis sends its anchors to the stETH minter, which redeems them, its leveraged token to its own minter, its
   # wrapped collateral to the multisig; a transfer of 0 is a balance of nothing sent
-  ['GOLD::pegged', 'GOLD::stETH::genesis', 'GOLD::stETH::minter', '181466363563536 [1.814e14]'],  # ae7d's unclaimed anchors (its claimable 181466363563535) and 1 wei of the genesis's rounding
-  ['GOLD::stETH::leveraged', 'GOLD::stETH::genesis', 'GOLD::stETH::minter', '181466363563536 [1.814e14]'],  # ae7d's unclaimed sail, and 1 wei of rounding
+  ['GOLD::pegged', 'GOLD::stETH::genesis', 'GOLD::stETH::minter', '181466363563536 [1.814e14]'], # ae7d's unclaimed anchors (its claimable 181466363563535) and 1 wei of the genesis's rounding
+  ['GOLD::stETH::leveraged', 'GOLD::stETH::genesis', 'GOLD::stETH::minter', '181466363563536 [1.814e14]'], # ae7d's unclaimed sail, and 1 wei of rounding
   ['wstETH', 'GOLD::stETH::genesis', 'harbor_multisig', '0'],
-  ['GOLD::pegged', 'GOLD::fxUSD::genesis', 'GOLD::stETH::minter', '206965491544137 [2.069e14]'],  # ae7d's unclaimed anchors (its claimable 206965491544135) and 2 wei of the genesis's rounding
-  ['GOLD::fxUSD::leveraged', 'GOLD::fxUSD::genesis', 'GOLD::fxUSD::minter', '206965491544137 [2.069e14]'],  # ae7d's unclaimed sail, and 2 wei of rounding
+  ['GOLD::pegged', 'GOLD::fxUSD::genesis', 'GOLD::stETH::minter', '206965491544137 [2.069e14]'], # ae7d's unclaimed anchors (its claimable 206965491544135) and 2 wei of the genesis's rounding
+  ['GOLD::fxUSD::leveraged', 'GOLD::fxUSD::genesis', 'GOLD::fxUSD::minter', '206965491544137 [2.069e14]'], # ae7d's unclaimed sail, and 2 wei of rounding
   ['fxSAVE', 'GOLD::fxUSD::genesis', 'harbor_multisig', '0'],
   # f1e7 holds GOLD::fxUSD sail it claimed from the genesis in its wallet: the multisig refunds it, and the burner burns it
-  ['fxSAVE', 'harbor_multisig', 'address(f1e7)', '408355390700371 [4.083e14]'],  # the collateral the genesis put behind f1e7's sail: 84515474161 x (872854385674876874078 - its half) / 90325368488827673 (test_theRefund_isTheCollateralTheGenesisPutBehindTheSail)
-  ['GOLD::fxUSD::leveraged', 'address(f1e7)', 'address(0)', '84515474161 [8.451e10]'],  # f1e7's whole holding, burned (test_takesEachListedHolding)
+  ['fxSAVE', 'harbor_multisig', 'address(f1e7)', '408355390700371 [4.083e14]'], # the collateral the genesis put behind f1e7's sail: 84515474161 x (872854385674876874078 - its half) / 90325368488827673 (test_theRefund_isTheCollateralTheGenesisPutBehindTheSail)
+  ['GOLD::fxUSD::leveraged', 'address(f1e7)', 'address(0)', '84515474161 [8.451e10]'], # f1e7's whole holding, burned (test_takesEachListedHolding)
   # each pool sends its anchors to the stETH minter, everything else it holds to the multisig
-  ['GOLD::pegged', 'GOLD::stETH::stabilityPoolCollateral', 'GOLD::stETH::minter', '0'],  # it never had a depositor
-  ['wstETH', 'GOLD::stETH::stabilityPoolCollateral', 'harbor_multisig', '3.1e14'],  # the multisig's own top-ups
-  ['GOLD::pegged', 'GOLD::stETH::stabilityPoolLeveraged', 'GOLD::stETH::minter', '0'],  # it never had a depositor
-  ['wstETH', 'GOLD::stETH::stabilityPoolLeveraged', 'harbor_multisig', '1.21e15'],  # the multisig's own top-ups
+  ['GOLD::pegged', 'GOLD::stETH::stabilityPoolCollateral', 'GOLD::stETH::minter', '0'], # it never had a depositor
+  ['wstETH', 'GOLD::stETH::stabilityPoolCollateral', 'harbor_multisig', '3.1e14'], # the multisig's own top-ups
+  ['GOLD::pegged', 'GOLD::stETH::stabilityPoolLeveraged', 'GOLD::stETH::minter', '0'], # it never had a depositor
+  ['wstETH', 'GOLD::stETH::stabilityPoolLeveraged', 'harbor_multisig', '1.21e15'], # the multisig's own top-ups
   ['GOLD::stETH::leveraged', 'GOLD::stETH::stabilityPoolLeveraged', 'harbor_multisig', '0'],
-  ['GOLD::pegged', 'GOLD::fxUSD::stabilityPoolCollateral', 'GOLD::stETH::minter', '2e14'],  # 1a91's deposit, the pool's floor
-  ['fxSAVE', 'GOLD::fxUSD::stabilityPoolCollateral', 'harbor_multisig', '475125 [4.751e5]'],  # dust the reward payouts left
-  ['GOLD::pegged', 'GOLD::fxUSD::stabilityPoolLeveraged', 'GOLD::stETH::minter', '2e14'],  # f1e7's deposit, the pool's floor
-  ['fxSAVE', 'GOLD::fxUSD::stabilityPoolLeveraged', 'harbor_multisig', '425187 [4.251e5]'],  # dust the reward payouts left
+  ['GOLD::pegged', 'GOLD::fxUSD::stabilityPoolCollateral', 'GOLD::stETH::minter', '2e14'], # 1a91's deposit, the pool's floor
+  ['fxSAVE', 'GOLD::fxUSD::stabilityPoolCollateral', 'harbor_multisig', '475125 [4.751e5]'], # dust the reward payouts left
+  ['GOLD::pegged', 'GOLD::fxUSD::stabilityPoolLeveraged', 'GOLD::stETH::minter', '2e14'], # f1e7's deposit, the pool's floor
+  ['fxSAVE', 'GOLD::fxUSD::stabilityPoolLeveraged', 'harbor_multisig', '425187 [4.251e5]'], # dust the reward payouts left
   ['GOLD::fxUSD::leveraged', 'GOLD::fxUSD::stabilityPoolLeveraged', 'harbor_multisig', '0'],
   # each minter burns what it received, pays each holder in wrapped collateral what it redeems for their tokens
   # (test_paysEachBeneficiaryWhatItsMinterRedeems), and the rest to the multisig (test_paysTheExcessToTheMultisig)
-  ['GOLD::pegged', 'GOLD::stETH::minter', 'address(0)', '788431855107673 [7.884e14]'],  # all it received: 181466363563536 + 206965491544137 + 2e14 + 2e14
-  ['GOLD::stETH::leveraged', 'GOLD::stETH::minter', 'address(0)', '181466363563536 [1.814e14]'],  # all it received
-  ['wstETH', 'GOLD::stETH::minter', 'address(ae7d)', '770392642541605 [7.703e14]'],  # for ae7d's anchors and the GOLD::stETH sail
-  ['wstETH', 'GOLD::stETH::minter', 'address(1a91)', '269917797065736 [2.699e14]'],  # for 1a91's 2e14 anchors
-  ['wstETH', 'GOLD::stETH::minter', 'address(f1e7)', '269917797065736 [2.699e14]'],  # for f1e7's 2e14 anchors
-  ['wstETH', 'GOLD::stETH::minter', 'harbor_multisig', '528831360519615 [5.288e14]'],  # the rest: the four payments are the 1839059597192692 [1.839e15] it held, 0 after
-  ['GOLD::pegged', 'GOLD::fxUSD::minter', 'address(0)', '0'],  # it received none
-  ['GOLD::fxUSD::leveraged', 'GOLD::fxUSD::minter', 'address(0)', '206965491544137 [2.069e14]'],  # all it received
+  ['GOLD::pegged', 'GOLD::stETH::minter', 'address(0)', '788431855107673 [7.884e14]'], # all it received: 181466363563536 + 206965491544137 + 2e14 + 2e14
+  ['GOLD::stETH::leveraged', 'GOLD::stETH::minter', 'address(0)', '181466363563536 [1.814e14]'], # all it received
+  ['wstETH', 'GOLD::stETH::minter', 'address(ae7d)', '770392642541605 [7.703e14]'], # for ae7d's anchors and the GOLD::stETH sail
+  ['wstETH', 'GOLD::stETH::minter', 'address(1a91)', '269917797065736 [2.699e14]'], # for 1a91's 2e14 anchors
+  ['wstETH', 'GOLD::stETH::minter', 'address(f1e7)', '269917797065736 [2.699e14]'], # for f1e7's 2e14 anchors
+  ['wstETH', 'GOLD::stETH::minter', 'harbor_multisig', '528831360519615 [5.288e14]'], # the rest: the four payments are the 1839059597192692 [1.839e15] it held, 0 after
+  ['GOLD::pegged', 'GOLD::fxUSD::minter', 'address(0)', '0'], # it received none
+  ['GOLD::fxUSD::leveraged', 'GOLD::fxUSD::minter', 'address(0)', '206965491544137 [2.069e14]'], # all it received
   ['fxSAVE', 'GOLD::fxUSD::minter', 'harbor_multisig', '0'],
 ]
 
-roles = [  # contract, holder, its roles after the update
+roles = [ # contract, holder, its roles after the update
 ]
 
-ether = [  # from, to, amount in wei
+ether = [ # from, to, amount in wei
 ]

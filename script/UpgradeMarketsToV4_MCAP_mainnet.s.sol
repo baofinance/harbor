@@ -16,10 +16,10 @@ contract UpgradeMarketsToV4_MCAP_mainnet is Script, UpgradeMarketToV4 {
     function build() internal override {
         // The config objects are script-side inputs, created outside the broadcast so they are not deployed.
         (, Config_MinterMarket[] memory markets) = pegNamed("MCAP");
-        EmptyAnchorUpgradeInput memory input = readEmptyAnchorUpgrade("MCAP", markets);
+        AnchorUpgradeInput memory input = readAnchorUpgrade("MCAP", markets);
 
         vm.startBroadcast();
-        upgradeEmptyAnchorToV4(input, "mainnet");
+        upgradeAnchorToV4(input, "mainnet");
         vm.stopBroadcast();
     }
 }

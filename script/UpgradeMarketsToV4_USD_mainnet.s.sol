@@ -15,10 +15,10 @@ contract UpgradeMarketsToV4_USD_mainnet is Script, UpgradeMarketToV4 {
     function build() internal override {
         // The config objects are script-side inputs, created outside the broadcast so they are not deployed.
         (, Config_MinterMarket[] memory markets) = pegNamed("USD");
-        EmptyAnchorUpgradeInput memory input = readEmptyAnchorUpgrade("USD", markets);
+        AnchorUpgradeInput memory input = readAnchorUpgrade("USD", markets);
 
         vm.startBroadcast();
-        upgradeEmptyAnchorToV4(input, "mainnet");
+        upgradeAnchorToV4(input, "mainnet");
         vm.stopBroadcast();
     }
 }

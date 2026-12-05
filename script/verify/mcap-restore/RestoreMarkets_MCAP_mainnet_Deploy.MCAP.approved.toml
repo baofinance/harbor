@@ -1,0 +1,8 @@
+names = [ # name, address
+]
+
+rules = [ # contract, reading, before, after: each a regular expression matching the whole field; then taken, how many changes the rule took
+]
+
+state = [ # contract, reading, value before, value after
+]

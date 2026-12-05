@@ -174,6 +174,6 @@ abstract contract AnchorEmptyingBatchChecks is AnchorEmptiedChecks, AnchorEmptyi
     // build's code, but a manager's restore, as the deploy check finds it; the execution replayed leaves each slot it
     // wrote as the node holds it.
     function test_readsTheAnchorsContracts() public {
-        checkTheBatch(_pointCheck(_read(_anchor())), MANAGERS_BEFORE_THEIR_PAUSE);
+        checkTheBatch(_pointCheck(_read(_anchor())), MANAGERS_BEFORE_THEIR_PAUSE, MANAGERS_BEFORE_THEIR_PAUSE);
     }
 }

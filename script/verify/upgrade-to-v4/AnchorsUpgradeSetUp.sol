@@ -14,6 +14,7 @@ import {ConfigMarket_USD_PAXG_mainnet} from "@harbor-script/config/markets/Confi
 import {ConfigMarket_USD_stETH_mainnet} from "@harbor-script/config/markets/ConfigMarket_USD_stETH_mainnet.sol";
 import {ConfigMarket_USD_tBTC_mainnet} from "@harbor-script/config/markets/ConfigMarket_USD_tBTC_mainnet.sol";
 import {ConfigMarket_USD_wBTC_mainnet} from "@harbor-script/config/markets/ConfigMarket_USD_wBTC_mainnet.sol";
+import {pegNamed} from "@harbor-script/src/AllMintersConfig.sol";
 import {AnchorEmptyingRun} from "@harbor-script/src/AnchorEmptyingRun.sol";
 import {RestoreMarketsRun} from "@harbor-script/src/RestoreMarketsRun.sol";
 import {TakenSail} from "@harbor-script/src/EmptyMarketsForSecondGenesis.sol";
@@ -23,55 +24,70 @@ import {UpgradeMarketToV4} from "@harbor-script/src/UpgradeMarketToV4.sol";
 
 import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 
-/// @notice The 1.4 upgrade of an anchor whose markets hold nothing, held by a test: its two steps, the batch then
-///         executed as the multisig executes it.
-contract EmptyAnchorUpgradeRun is UpgradeMarketToV4 {
+/// @notice The 1.4 upgrade of an anchor, held by a test: its two steps, the batch then executed as the multisig executes
+///         it.
+contract AnchorUpgradeRun is UpgradeMarketToV4 {
     constructor() {
         _setSaltPrefix("harbor_v1");
     }
 
-    function read(
-        string memory peg,
-        Config_MinterMarket[] memory markets
-    ) public returns (EmptyAnchorUpgradeInput memory) {
-        return readEmptyAnchorUpgrade(peg, markets);
+    function read(string memory peg, Config_MinterMarket[] memory markets) public returns (AnchorUpgradeInput memory) {
+        return readAnchorUpgrade(peg, markets);
     }
 
-    function upgrade(EmptyAnchorUpgradeInput memory input) public {
-        upgradeEmptyAnchorToV4(input, "mainnet");
+    function upgrade(AnchorUpgradeInput memory input) public {
+        upgradeAnchorToV4(input, "mainnet");
         _executeQueued();
     }
 }
 
-/// @title EmptyAnchorsUpgradeSetUp
-/// @notice An anchor whose markets are not live - GOLD or SILVER, emptied first, MCAP, restored first, or USD - on
-///         release 1.2, upgraded to release 1.4 by the upgrade's own builder, on a fork of mainnet, for the tests to
-///         check. GOLD's emptying takes its wallet's leveraged token against a refund, as its batch does.
-/// @dev Forked at `GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS` by the tests in `test/upgrade/`, one contract per anchor. The checks of the
-///      upgrade on a node (script/verify/upgrade-to-v4/) reach the state after its batch by selecting the block it ran
-///      in (`_upgraded`).
-abstract contract EmptyAnchorsUpgradeSetUp is Test, HarborForkBlocks {
+/// @title AnchorsUpgradeSetUp
+/// @notice A deployed anchor upgraded to release 1.4 by the upgrade's own builder, on a fork of mainnet, for the tests to
+///         check: BTC, ETH or EUR, live on release 1.3; GOLD or SILVER, emptied, and MCAP, restored, back on release
+///         1.2; or USD, never opened, on release 1.2.
+/// @dev Each check starts at the state the 1.4 batch finds (`_fork`), then reaches the state after it (`_upgraded`). The
+///      tests in `test/upgrade/`, one contract per anchor, start at `BEFORE_RELEASE_1_4`. The checks of the
+///      upgrade on a node (script/verify/upgrade-to-v4/) start at their reference block and select the block the batch
+///      ran in.
+abstract contract AnchorsUpgradeSetUp is Test, HarborForkBlocks {
     /// @dev What a genesis depositor puts in, and what a retail user trades with, in dollars of wrapped collateral.
     uint256 internal constant DOLLARS_IN_GENESIS = 100_000;
     uint256 internal constant DOLLARS_RETAIL = 1_000;
 
     AnchorEmptyingRun internal emptying;
     RestoreMarketsRun internal restoring;
-    EmptyAnchorUpgradeRun internal upgrade;
+    AnchorUpgradeRun internal upgrade;
 
     function setUp() public virtual {
-        _fork();
+        // Made before the fork is selected, whose state the emptying or the restore may reach with them.
         emptying = new AnchorEmptyingRun();
         vm.makePersistent(address(emptying));
         restoring = new RestoreMarketsRun();
         vm.makePersistent(address(restoring));
-        upgrade = new EmptyAnchorUpgradeRun();
+        upgrade = new AnchorUpgradeRun();
         vm.makePersistent(address(upgrade));
+        _fork();
     }
 
-    /// @dev Select the fork of mainnet the markets are upgraded on.
+    /// @dev Select the state the 1.4 batch finds: mainnet at `BEFORE_RELEASE_1_4`, then GOLD's or SILVER's
+    ///      emptying, or MCAP's restore, which mainnet has not run there: each built as its script builds it, then
+    ///      executed as the multisig executes it. GOLD's emptying takes its wallet's leveraged token against a refund, as
+    ///      its batch does.
     function _fork() internal virtual {
-        createSelectFork("mainnet", GOLD_SILVER_BEFORE_EMPTYING_FOR_SECOND_GENESIS);
+        createSelectFork("mainnet", BEFORE_RELEASE_1_4);
+        string memory peg = _peg();
+        bytes32 name = keccak256(bytes(peg));
+        if (name == keccak256("GOLD") || name == keccak256("SILVER")) {
+            (
+                Config_MinterMarket[] memory markets,
+                address[][] memory depositors,
+                TakenSail[][] memory taken
+            ) = name == keccak256("GOLD") ? goldMarkets() : silverMarkets();
+            emptying.build(emptying.read(peg, markets, depositors, taken));
+            emptying.execute(peg);
+        } else if (name == keccak256("MCAP")) {
+            restoring.restore(peg, restoring.read(_markets()));
+        }
     }
 
     /// @dev The anchor upgraded.
@@ -88,34 +104,22 @@ abstract contract EmptyAnchorsUpgradeSetUp is Test, HarborForkBlocks {
             markets = new Config_MinterMarket[](2);
             markets[0] = new ConfigMarket_MCAP_stETH_mainnet();
             markets[1] = new ConfigMarket_MCAP_fxUSD_mainnet();
-        } else {
+        } else if (name == keccak256("USD")) {
             markets = new Config_MinterMarket[](4);
             markets[0] = new ConfigMarket_USD_stETH_mainnet();
             markets[1] = new ConfigMarket_USD_PAXG_mainnet();
             markets[2] = new ConfigMarket_USD_tBTC_mainnet();
             markets[3] = new ConfigMarket_USD_wBTC_mainnet();
+        } else {
+            (, markets) = pegNamed(_peg());
         }
     }
 
-    /// @dev The anchor's markets after their 1.4 upgrade: here, emptied first where they hold anything and restored first
-    ///      where they are paused, back on release 1.2, then upgraded by the batches as the scripts build them, executed
-    ///      as the multisig executes them.
+    /// @dev The anchor's markets after their 1.4 upgrade: here, the batch built as the script builds it, then executed as
+    ///      the multisig executes it.
     function _upgraded() internal virtual returns (Config_MinterMarket[] memory markets) {
-        string memory peg = _peg();
-        bytes32 name = keccak256(bytes(peg));
-        if (name == keccak256("GOLD") || name == keccak256("SILVER")) {
-            address[][] memory depositors;
-            TakenSail[][] memory taken;
-            (markets, depositors, taken) = name == keccak256("GOLD") ? goldMarkets() : silverMarkets();
-            emptying.build(emptying.read(peg, markets, depositors, taken));
-            emptying.execute(peg);
-        } else if (name == keccak256("MCAP")) {
-            markets = _markets();
-            restoring.restore(peg, restoring.read(markets));
-        } else {
-            markets = _markets();
-        }
-        upgrade.upgrade(upgrade.read(peg, markets));
+        markets = _markets();
+        upgrade.upgrade(upgrade.read(_peg(), markets));
     }
 
     /// @dev `dollars` of `config`'s wrapped collateral.

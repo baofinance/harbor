@@ -7,10 +7,12 @@ part in it: [doc/gold-silver-second-genesis.md](../../../doc/gold-silver-second-
 
 ## What the batch does
 
-One Safe batch per anchor, read and built at the chain's head. The read refuses a market that holds anything, or whose
-genesis has ended.
+One Safe batch per anchor, read and built at the chain's head. The read takes an anchor that holds nothing, each genesis
+not ended, as MCAP's and USD's markets are; or one that holds something, each minter and manager on release 1.3. It
+refuses any other.
 
-1. The anchor token is upgraded to `PeggedToken_v1`, counting no market, and each market is listed on it.
+1. The anchor token is upgraded to `PeggedToken_v1`, listing each market by its minter, in the peg's order, counted at
+   the minter's count: zero on each of these markets.
 2. Each market's leveraged token, reserve pool, minter, two pools, manager and genesis are upgraded to their 1.4
    implementations: `MintableBurnableERC20_v2`, `ReservePool_v2`, `Minter_v4`, `StabilityPool_v3`,
    `StabilityPoolManager_v3` and `Genesis_v2`, from release 1.2: GOLD's and SILVER's once emptied, MCAP's once
@@ -21,18 +23,18 @@ genesis has ended.
 
 ## What the checks read
 
-Each check reads the node the deploy or the batch ran on, and compares it with mainnet at `MCAP_USD_BEFORE_RELEASE_1_4`
+Each check reads the node the deploy or the batch ran on, and compares it with mainnet at `BEFORE_RELEASE_1_4`
 (`script/HarborForkBlocks.sol`), a block before the upgrade at which MCAP's and USD's contracts read as they do until
 the batch. It deploys, builds and executes nothing. Each check first makes the read the batch is built from, as the
 script makes it, at the capture's block on mainnet, so `mainnet` needs archival access, for a local node too.
 
 `UpgradeMarketsToV4_<PEG>_mainnet_Deploy`, on the node as the deploy left it:
-- the changes to the anchor's contracts between `MCAP_USD_BEFORE_RELEASE_1_4` and that block, as the approved file
+- the changes to the anchor's contracts between `BEFORE_RELEASE_1_4` and that block, as the approved file
   holds them: the deploy writes none of them. Each implementation the batch installs is the build's code of its
   type, with each library it links;
 - the batch upgrades each of the anchor's contracts once, in the order the builder queues them, to an implementation
   the listing names by the contract's 1.4 type;
-- the read the batch is built from passes there: each market holds nothing, and its genesis has not ended.
+- the read the batch is built from passes there: the anchor holds nothing, and each genesis has not ended.
 
 `UpgradeMarketsToV4_<PEG>_mainnet_Batch`, at the block the batch ran in:
 - each implementation the batch installs is the build's code of its type, with each library it links, as the deploy

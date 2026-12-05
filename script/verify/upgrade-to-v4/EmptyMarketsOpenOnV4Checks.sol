@@ -15,17 +15,17 @@ import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {IHarborConfig} from "@harbor-script/config/IHarborConfig.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 
-import {EmptyAnchorsUpgradeSetUp} from "@harbor-script/verify/upgrade-to-v4/EmptyAnchorsUpgradeSetUp.sol";
+import {AnchorsUpgradeSetUp} from "@harbor-script/verify/upgrade-to-v4/AnchorsUpgradeSetUp.sol";
 import {MarketHarvestCheck} from "@harbor-script/verify/upgrade-to-v4/MarketHarvestCheck.sol";
 
 /// @title EmptyMarketsOpenOnV4Checks
-/// @notice An anchor's markets not live, upgraded to release 1.4 (`EmptyAnchorsUpgradeSetUp`): each refuses retail
-///         before its genesis ends, opens through its genesis, then mints and redeems each of its tokens and harvests at
-///         its config's terms.
-/// @dev Run by test/upgrade/EmptyMarketsOpenOnV4.t.sol, one contract per anchor, and on a node at the batch's block by
-///      the upgrade's batch check (script/verify/upgrade-to-v4/). Either needs archival access to mainnet at the
+/// @notice An anchor's markets not live, upgraded to release 1.4 (`AnchorsUpgradeSetUp`): each refuses retail before
+///         its genesis ends, opens through its genesis, then mints and redeems each of its tokens and harvests at its
+///         config's terms.
+/// @dev Run by test/upgrade/EmptyMarketsOpenOnV4.t.sol, one contract per anchor not live, and on a node at the batch's
+///      block by the upgrade's batch check (script/verify/upgrade-to-v4/). Either needs archival access to mainnet at the
 ///      capture's block.
-abstract contract EmptyMarketsOpenOnV4Checks is EmptyAnchorsUpgradeSetUp, MarketHarvestCheck {
+abstract contract EmptyMarketsOpenOnV4Checks is AnchorsUpgradeSetUp, MarketHarvestCheck {
     address internal keeper;
 
     function setUp() public virtual override {

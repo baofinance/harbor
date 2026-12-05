@@ -58,7 +58,7 @@ At that block's prices, the holders are owed $5.34 in wstETH, and the multisig $
 - **Each genesis contract as one before its first deposit**: not ended, no shares, no totals. `Genesis_v2` reads
   `Genesis_v1`'s storage, so the same contract, upgraded, runs the second genesis, and the Minter's zero-fee grant to
   its address stands.
-- **Each market listed on its anchor token**, with `addMarket`, once the token runs the fair-value
+- **Each market listed on its anchor token**, by its minter, counted at zero, as the token moves to the fair-value
   implementation.
 
 ## The zeroing (now)
@@ -135,14 +135,16 @@ Decided (2026-11-18): GOLD's batch takes the sail and refunds the collateral the
 
 The 1.4 upgrade is built by `script/src/UpgradeMarketToV4.sol`, one Safe batch per anchor, saved by the anchor's script:
 `script/UpgradeMarketsToV4_<PEG>_mainnet.s.sol`, for GOLD, SILVER, MCAP and USD. GOLD's and SILVER's run once their
-emptying has executed, and MCAP's once its restore has; the read refuses a market that holds anything. Each runs with
+emptying has executed, and MCAP's once its restore has; the read refuses an anchor that holds anything off release 1.3.
+Each runs with
 `lib/bao-base/run run-script UpgradeMarketsToV4_<PEG>_mainnet --salt harbor_v1 --network mainnet`, which saves the
 batch and executes nothing; the signers execute it in the Safe app. With `--local` the same command runs on a local
 node, where `lib/bao-base/run run-batch` executes the batch as the multisig. All six scripts, the two emptyings and the four upgrades, were
 rehearsed on a local fork of mainnet on 2026-11-18, each batch executed as the multisig.
 
-- The anchor token upgrades to `PeggedToken_v1`, counting no market, since its supply is zero, and each market is
-  listed on it with `addMarket`. `Minter_v4` reads its market's count from the token, so this comes first.
+- The anchor token upgrades to `PeggedToken_v1` with `initializeMarkets`, listing each market by its minter, counted
+  at the minter's count: zero, the token's supply zero. `Minter_v4` reads its market's count from the token, so this
+  comes first.
 - Each market's leveraged token, reserve pool, Minter, pools, manager and genesis upgrade to their 1.4
   implementations, from release 1.2. Emptied, they need no data migration. Each then takes the settings a deploy
   writes - the Minter's config loaded through the new loader, the manager's terms, every role - through the
@@ -159,7 +161,7 @@ the checks of each where it ran.
 
 MCAP's and USD's deploy and batch are checked on the node they ran on by
 [script/verify/upgrade-to-v4/](../script/verify/upgrade-to-v4/README.md), compared with mainnet at
-`MCAP_USD_BEFORE_RELEASE_1_4`: the batch check runs the end-state tests above at the batch's block, and its readings
+`BEFORE_RELEASE_1_4`: the batch check runs the end-state tests above at the batch's block, and its readings
 of the anchor's contracts must be as the reviewer approved them. Both were rehearsed with their checks on a local fork of mainnet on 2026-11-27. GOLD's
 and SILVER's get theirs once their emptying has executed on mainnet, against a block registered after it.
 

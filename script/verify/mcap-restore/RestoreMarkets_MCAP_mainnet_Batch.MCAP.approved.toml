@@ -1,0 +1,71 @@
+names = [ # name, address
+  ['BaoPauser_v1(2026-03)', '0xd8785d5C51aaDEb3AD1D015Cd67C8A34dBf58f61'], # proposed
+  ['Minter_v2(MCAP::fxUSD::minter)', '0x2010F81E9A27a6768dea33523bfeaDbBC0F46345'], # proposed
+  ['MCAP::fxUSD::leveraged', '0x410cA79c92665E7f502Cbc59e4f6edfCb97F5ddd'], # proposed
+  ['MCAP::pegged', '0x0C5CC55959DBDE5d9fa05064da754D6A298E9833'], # proposed
+  ['fxSAVE', '0x7743e50F534a7f9F1791DdE7dCD89F7783Eefc39'], # proposed
+  ['harbor_multisig', '0x9bABfC1A1952a6ed2caC1922BFfE80c0506364a2'], # proposed
+  ['fxUSD::MCAP::wrappedPriceAggregator', '0x88430c0F09A6D603c43E2816F2EA9Ab45dB7e1a8'], # proposed
+  ['MCAP::fxUSD::reservePool', '0xBC645796937B0883dAE66CE3f8211891Cbc0324C'], # proposed
+  ['MCAP::stETH::stabilityPoolManager', '0x1298ab1957ee023E228d57bE2db73494b649E52F'], # proposed
+  ['MCAP::fxUSD::minter', '0x3d3EAe3a4Ee52ef703216c62EFEC3157694606dE'], # proposed
+  ['MCAP::stETH::stabilityPoolCollateral', '0x4cFf4948A0EA73Ee109327b56da0bead8c323189'], # proposed
+  ['MCAP::stETH::leveraged', '0x4dc51cAa3551a9D01eebaA801c63b59A64028745'], # proposed
+  ['stETH::MCAP::wrappedPriceAggregator', '0x4fe6fa14db0D3C8a4709A4F3e37C1c862381859F'], # proposed
+  ['MCAP::stETH::stabilityPoolLeveraged', '0x505bfC99D2FB1A1424b2A4AA81303346df4f27E9'], # proposed
+  ['MCAP::fxUSD::stabilityPoolManager', '0x52DC69cbdC6Ef508b7419A456dD36967DAEfD538'], # proposed
+  ['MCAP::fxUSD::stabilityPoolCollateral', '0x7928a145Eed1374f5594c799290419B80fCd03f0'], # proposed
+  ['MCAP::fxUSD::genesis', '0x7Bfb831E6360D4600C7b9b200F8AcA6f89CecdA4'], # proposed
+  ['wstETH', '0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0'], # proposed
+  ['MCAP::fxUSD::stabilityPoolLeveraged', '0x8CF0C5F1394E137389D6dbfE91c56D00dEcdDAD8'], # proposed
+  ['MCAP::stETH::reservePool', '0x9B7fFA713d504F4DdC4f54c6dF6b1a9971d8B728'], # proposed
+  ['MCAP::stETH::genesis', '0xa6c02dE8E3150C6ffA9C80F98185d42653CB438d'], # proposed
+  ['MCAP::stETH::minter', '0xe37e34Ab0AaaabAc0e20c911349c1dEfAD0691B6'], # proposed
+  ['StabilityPool_v2(MCAP::fxUSD::stabilityPoolCollateral)', '0x9AED2267655aDA9C514454e93019201282B309e0'], # proposed
+  ['address(0)', '0x0000000000000000000000000000000000000000'], # proposed
+  ['StabilityPool_v2(MCAP::fxUSD::stabilityPoolLeveraged)', '0x95fbaEc01aE1646F7BD4C7ceFdF08328d4b848AE'], # proposed
+  ['StabilityPoolManager_v1(MCAP::fxUSD::stabilityPoolManager)', '0x6565718F0C203B4Dc59F51090472bDDD0fD54f80'], # proposed
+  ['Minter_v2(MCAP::stETH::minter)', '0x8E5e4726De2E0D881080242Aac491d86889853c0'], # proposed
+  ['StabilityPool_v2(MCAP::stETH::stabilityPoolCollateral)', '0xA72FC7dd6DEB1c039C71E79A1eDa9e640f9f2d6f'], # proposed
+  ['StabilityPool_v2(MCAP::stETH::stabilityPoolLeveraged)', '0x9002104eBA42Af428DF0Be8EdbE53be6F1b27D41'], # proposed
+  ['StabilityPoolManager_v1(MCAP::stETH::stabilityPoolManager)', '0x1F35232B40eeed56f7CD57c29f2d3F91000B6d64'], # proposed
+]
+
+rules = [ # contract, reading, before, after: each a regular expression matching the whole field; then taken, how many changes the rule took
+  # a UUPS implementation answers proxiableUUID() only when called directly, never through its proxy
+  ['MCAP::.*', 'proxiableUUID\(\)', '\(absent\)', 'reverted UUPSUnauthorizedCallContext\(\)', 8],
+  # each view the pauser hid answers again, none reverting, as before the pause: the same check compared with
+  # MANAGERS_BEFORE_THEIR_PAUSE read no change (2026-12-05)
+  ['MCAP::(fxUSD|stETH)::minter', '.*', '\(absent\)', '(?!reverted ).*', 86],
+  ['MCAP::(fxUSD|stETH)::stabilityPool(Collateral|Leveraged)', '.*', '\(absent\)', '(?!reverted ).*', 640],
+  ['MCAP::(fxUSD|stETH)::stabilityPoolManager', '.*', '\(absent\)', '(?!reverted ).*', 110],
+]
+
+state = [ # contract, reading, value before, value after
+  # each minter, pool and manager back on the implementation it ran before the pause
+  # (test_restoresEveryContractsImplementationBeforeThePause)
+  ['MCAP::fxUSD::minter', 'ERC-1967 implementation', 'BaoPauser_v1(2026-03) (BaoPauser_v1)', 'Minter_v2(MCAP::fxUSD::minter) (Minter_v2)'],
+
+  ['MCAP::fxUSD::stabilityPoolCollateral', 'ERC-1967 implementation', 'BaoPauser_v1(2026-03) (BaoPauser_v1)', 'StabilityPool_v2(MCAP::fxUSD::stabilityPoolCollateral) (StabilityPool_v2)'],
+
+  ['MCAP::fxUSD::stabilityPoolLeveraged', 'ERC-1967 implementation', 'BaoPauser_v1(2026-03) (BaoPauser_v1)', 'StabilityPool_v2(MCAP::fxUSD::stabilityPoolLeveraged) (StabilityPool_v2)'],
+
+  ['MCAP::fxUSD::stabilityPoolManager', 'ERC-1967 implementation', 'BaoPauser_v1(2026-03) (BaoPauser_v1)', 'StabilityPoolManager_v1(MCAP::fxUSD::stabilityPoolManager) (StabilityPoolManager_v1)'],
+
+  ['MCAP::stETH::minter', 'ERC-1967 implementation', 'BaoPauser_v1(2026-03) (BaoPauser_v1)', 'Minter_v2(MCAP::stETH::minter) (Minter_v2)'],
+
+  ['MCAP::stETH::stabilityPoolCollateral', 'ERC-1967 implementation', 'BaoPauser_v1(2026-03) (BaoPauser_v1)', 'StabilityPool_v2(MCAP::stETH::stabilityPoolCollateral) (StabilityPool_v2)'],
+
+  ['MCAP::stETH::stabilityPoolLeveraged', 'ERC-1967 implementation', 'BaoPauser_v1(2026-03) (BaoPauser_v1)', 'StabilityPool_v2(MCAP::stETH::stabilityPoolLeveraged) (StabilityPool_v2)'],
+
+  ['MCAP::stETH::stabilityPoolManager', 'ERC-1967 implementation', 'BaoPauser_v1(2026-03) (BaoPauser_v1)', 'StabilityPoolManager_v1(MCAP::stETH::stabilityPoolManager) (StabilityPoolManager_v1)'],
+]
+
+transfers = [ # token, from, to, amount in wei
+]
+
+roles = [ # contract, holder, its roles after the update
+]
+
+ether = [ # from, to, amount in wei
+]

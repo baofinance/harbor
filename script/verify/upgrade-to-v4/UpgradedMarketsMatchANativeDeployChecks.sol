@@ -10,11 +10,11 @@ import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
 import {pegNamed} from "@harbor-script/src/AllMintersConfig.sol";
 import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 import {HarborDeployRun} from "@harbor-script/src/HarborDeployRun.sol";
-import {EmptyAnchorsUpgradeSetUp} from "@harbor-script/verify/upgrade-to-v4/EmptyAnchorsUpgradeSetUp.sol";
+import {AnchorsUpgradeSetUp} from "@harbor-script/verify/upgrade-to-v4/AnchorsUpgradeSetUp.sol";
 import {MarketSettings} from "@harbor-script/verify/upgrade-to-v4/MarketSettings.sol";
 
 /// @title UpgradedMarketsMatchANativeDeployChecks
-/// @notice Each of an anchor's markets not live, upgraded to release 1.4 (`EmptyAnchorsUpgradeSetUp`), holds the
+/// @notice Each of an anchor's markets not live, upgraded to release 1.4 (`AnchorsUpgradeSetUp`), holds the
 ///         settings a native 1.4 deploy of the same markets holds: those of its anchor token, its minter with its
 ///         reserve pool and tokens, both its pools, its manager and its genesis - config, owners, roles, the addresses
 ///         each names, limits, windows, reward tokens and listings. A market that passes behaves as a native market
@@ -24,7 +24,7 @@ import {MarketSettings} from "@harbor-script/verify/upgrade-to-v4/MarketSettings
 ///      native deploy placed is read as the upgraded market's at the same deploy key. Every difference is logged before
 ///      the test fails. Run by test/upgrade/UpgradedMarketsMatchANativeDeploy.t.sol, one contract per anchor, and on a
 ///      node at the batch's block by the upgrade's batch check (script/verify/upgrade-to-v4/).
-abstract contract UpgradedMarketsMatchANativeDeployChecks is EmptyAnchorsUpgradeSetUp {
+abstract contract UpgradedMarketsMatchANativeDeployChecks is AnchorsUpgradeSetUp {
     /// @dev The salt prefix the native deploy runs under, beside the live one.
     string private constant NATIVE_SALT_PREFIX = "native_v4";
 
