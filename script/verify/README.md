@@ -65,7 +65,8 @@ lib/bao-base/run verify-batch <batch file> --network mainnet [--local] --block <
 - Its output goes to the terminal. To keep it, add `2>&1 | tee <file>`.
 
 GOLD's and SILVER's emptying have them: [gold-silver-emptying/](gold-silver-emptying/README.md). So do MCAP's restore,
-[mcap-restore/](mcap-restore/), and MCAP's and USD's 1.4 upgrade: [upgrade-to-v4/](upgrade-to-v4/README.md).
+[mcap-restore/](mcap-restore/), and the 1.4 upgrade of MCAP, USD, BTC, ETH and EUR:
+[upgrade-to-v4/](upgrade-to-v4/README.md).
 
 ## A batch on a local node, step by step
 
@@ -277,10 +278,10 @@ the pauser hid answering again. Run them as the steps above give, with `RestoreM
 
 ### [upgrade-to-v4/](upgrade-to-v4/)
 
-The upgrade of MCAP's two markets and USD's four to release 1.4, one Safe batch per anchor, by
-`script/UpgradeMarketsToV4_MCAP_mainnet.s.sol` and `script/UpgradeMarketsToV4_USD_mainnet.s.sol`: the checks of each
-script's deploy and of its batch, read on the node they ran on. What they check and how to run them:
-[upgrade-to-v4/README.md](upgrade-to-v4/README.md).
+The upgrade of an anchor's markets to release 1.4, one Safe batch per anchor, by
+`script/UpgradeMarketsToV4_<PEG>_mainnet.s.sol`: the checks of each script's deploy and of its batch, read on the node
+they ran on, for MCAP and USD, whose markets are empty, and for BTC, ETH and EUR, whose markets are live. What they
+check and how to run them: [upgrade-to-v4/README.md](upgrade-to-v4/README.md).
 
 ## Retired campaigns
 

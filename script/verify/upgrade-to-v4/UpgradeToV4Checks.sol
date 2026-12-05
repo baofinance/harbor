@@ -12,18 +12,23 @@ import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 
 import {CheckNamesLib} from "@harbor-script/verify/CheckNamesLib.sol";
+import {
+    AnchorTokenCountsEachMarketChecks
+} from "@harbor-script/verify/upgrade-to-v4/AnchorTokenCountsEachMarketChecks.sol";
 import {AnchorsUpgradeSetUp} from "@harbor-script/verify/upgrade-to-v4/AnchorsUpgradeSetUp.sol";
 import {EmptyMarketsOpenOnV4Checks} from "@harbor-script/verify/upgrade-to-v4/EmptyMarketsOpenOnV4Checks.sol";
+import {LiveMarketsCarryOnV4Checks} from "@harbor-script/verify/upgrade-to-v4/LiveMarketsCarryOnV4Checks.sol";
 import {
     UpgradedMarketsMatchANativeDeployChecks
 } from "@harbor-script/verify/upgrade-to-v4/UpgradedMarketsMatchANativeDeployChecks.sol";
 
 /// @title UpgradeToV4NodeChecks
 /// @notice What the checks of an anchor's 1.4 upgrade read on a node share: the anchor's contracts, the addresses their
-///         entries are read at, the block of mainnet they are compared with, and the upgrades the batch makes.
-/// @dev Each check reads the node and mainnet at `_referenceBlock()`, a block before the upgrade's deploy, at which the
-///      anchor's contracts read as they do until the batch; the runner compares the node's readings with the file the
-///      reviewer approved beside the check.
+///         entries are read at, the registered block of mainnet before the upgrade, and the upgrades the batch makes.
+/// @dev The runner compares a check's readings with the file the reviewer approved beside the check. An empty anchor's
+///      contracts change only by the upgrade, so its checks compare the node with mainnet at `_referenceBlock()`. A live
+///      anchor's change by its users' actions between any two blocks, so its deploy check replays the deploy's own
+///      transactions, and its batch check compares the node just after the batch's execution with the node just before.
 abstract contract UpgradeToV4NodeChecks is AnchorsUpgradeSetUp, NodeCheck {
     /// @dev An upgrade the batch makes, as the builder queues it: the contract's key, its proxy, and the 1.4 type it
     ///      upgrades to.
@@ -33,13 +38,11 @@ abstract contract UpgradeToV4NodeChecks is AnchorsUpgradeSetUp, NodeCheck {
         string contractType;
     }
 
-    /// @dev The block of mainnet each check compares the node with.
+    /// @dev A registered block of mainnet before the upgrade's deploy, at which each of the anchor's proxies runs the
+    ///      implementation the upgrade replaces: an implementation the batch installs that each proxy it goes into ran
+    ///      there restores that code, and is not compared with the build's. An empty anchor's contracts read there as
+    ///      they do until the batch.
     function _referenceBlock() internal pure virtual returns (uint256);
-
-    /// @dev Select the fork the checks start on: mainnet at the reference block.
-    function _fork() internal virtual override {
-        createSelectFork("mainnet", _referenceBlock());
-    }
 
     /// @dev The check of the proxies under the anchor's key, read at the multisig's and the treasury's addresses beside
     ///      those the check finds, with the names `CheckNamesLib` gives the anchor's markets, its readings in a folder
@@ -93,21 +96,11 @@ abstract contract UpgradeToV4NodeChecks is AnchorsUpgradeSetUp, NodeCheck {
 }
 
 /// @title UpgradeToV4DeployChecks
-/// @notice An anchor's 1.4 upgrade deployed, read on the node as the deploy left it: the anchor's contracts for
-///         approval, the batch upgrading each of them to the build's code of its 1.4 type, and the markets as the batch
-///         expects them.
-/// @dev verify-script runs `UpgradeMarketsToV4_<PEG>_mainnet_Deploy` (README.md).
+/// @notice An anchor's 1.4 upgrade deployed, read on the node as the deploy left it: the batch upgrading each of the
+///         anchor's contracts to an implementation of its 1.4 type, and the markets as the batch expects them.
 abstract contract UpgradeToV4DeployChecks is UpgradeToV4NodeChecks {
     function _fork() internal override {
         selectTheDeployBlock();
-    }
-
-    // The anchor's contracts, read at the reference block and as the deploy left the node, for the runner to compare
-    // with the approved file: the deploy writes none of them. Each implementation the batch installs is the build's
-    // code of its type, and so is each library it links, as the node holds them, but one each proxy ran at the
-    // reference block.
-    function test_readsTheAnchorsContracts() public {
-        checkTheDeploy(_pointCheck(), _referenceBlock(), _referenceBlock());
     }
 
     // The batch upgrades each of the anchor's contracts once, in the order the builder queues them, each to an
@@ -137,14 +130,43 @@ abstract contract UpgradeToV4DeployChecks is UpgradeToV4NodeChecks {
     }
 }
 
-/// @title UpgradeToV4BatchChecks
-/// @notice An anchor's 1.4 upgrade executed, read on the node just after the batch's execution: the end state CI
+/// @title EmptyAnchorUpgradeToV4DeployChecks
+/// @notice An empty anchor's 1.4 upgrade deployed: as `UpgradeToV4DeployChecks`, and the anchor's contracts read for
+///         approval against the reference block.
+/// @dev verify-script runs `UpgradeMarketsToV4_<PEG>_mainnet_Deploy` (README.md).
+abstract contract EmptyAnchorUpgradeToV4DeployChecks is UpgradeToV4DeployChecks {
+    // The anchor's contracts, read at the reference block and as the deploy left the node, for the runner to compare
+    // with the approved file: the deploy writes none of them. Each implementation the batch installs is the build's
+    // code of its type, and so is each library it links, as the node holds them, but one each proxy ran at the
+    // reference block.
+    function test_readsTheAnchorsContracts() public {
+        checkTheDeploy(_pointCheck(), _referenceBlock(), _referenceBlock());
+    }
+}
+
+/// @title LiveAnchorUpgradeToV4DeployChecks
+/// @notice A live anchor's 1.4 upgrade deployed: as `UpgradeToV4DeployChecks`, and the deploy's own transactions
+///         writing none of the anchor's contracts.
+/// @dev verify-script runs `UpgradeMarketsToV4_<PEG>_mainnet_Deploy` (README.md). The check writes no readings, so
+///      it has no approved file.
+abstract contract LiveAnchorUpgradeToV4DeployChecks is UpgradeToV4DeployChecks {
+    // The deploy's own transactions, replayed, write no slot of the anchor's contracts nor of any other proxy the
+    // listing names. Each implementation the batch installs is the build's code of its type, and so is each library it
+    // links, as the node holds them, but one each proxy ran at the reference block.
+    function test_writesNoneOfTheAnchorsContracts() public {
+        checkTheDeployWroteNoListedProxy(_pointCheck(), _referenceBlock());
+    }
+}
+
+/// @title EmptyAnchorUpgradeToV4BatchChecks
+/// @notice An empty anchor's 1.4 upgrade executed, read on the node just after the batch's execution: the end state CI
 ///         checks - each market refuses retail before its genesis ends, opens through it, mints, redeems and harvests
 ///         at its config's terms, and holds a native 1.4 deploy's settings - and the anchor's contracts with the
 ///         execution's transfers, role updates and ether, for the runner to compare with the approved file.
-/// @dev verify-batch runs `UpgradeMarketsToV4_<PEG>_mainnet_Batch` (README.md). The end-state checks reach the state
-///      after the batch by selecting the node just after its execution (`_upgraded`).
-abstract contract UpgradeToV4BatchChecks is
+/// @dev verify-batch runs `UpgradeMarketsToV4_<PEG>_mainnet_Batch` (README.md). Each check starts on mainnet at the
+///      reference block (`_fork`) and reaches the state after the batch by selecting the node just after its execution
+///      (`_upgraded`).
+abstract contract EmptyAnchorUpgradeToV4BatchChecks is
     EmptyMarketsOpenOnV4Checks,
     UpgradedMarketsMatchANativeDeployChecks,
     UpgradeToV4NodeChecks
@@ -153,8 +175,9 @@ abstract contract UpgradeToV4BatchChecks is
         super.setUp();
     }
 
-    function _fork() internal override(AnchorsUpgradeSetUp, UpgradeToV4NodeChecks) {
-        super._fork();
+    /// @dev The state the batch found: mainnet at the reference block.
+    function _fork() internal override {
+        createSelectFork("mainnet", _referenceBlock());
     }
 
     /// @dev The state after the batch: the node just after its execution.
@@ -168,5 +191,43 @@ abstract contract UpgradeToV4BatchChecks is
     // each library it links, is the build's code. The execution, replayed, writes each slot as the node holds it.
     function test_readsTheAnchorsContracts() public {
         checkTheBatch(_pointCheck(), _referenceBlock(), _referenceBlock());
+    }
+}
+
+/// @title LiveAnchorUpgradeToV4BatchChecks
+/// @notice A live anchor's 1.4 upgrade executed, read on the node just after the batch's execution and just before it:
+///         the end state CI checks too (`LiveMarketsCarryOnV4Checks`) - each holder holds what it held, each setting is
+///         kept but the minter's config, each market harvests at its config's terms, and anchors minted after the batch
+///         are counted as their market's and redeem through the anchor token - the token counting each market at its
+///         minter's count (`AnchorTokenCountsEachMarketChecks`), and the anchor's contracts with the execution's
+///         transfers, role updates and ether, for the runner to compare with the approved file.
+/// @dev verify-batch runs `UpgradeMarketsToV4_<PEG>_mainnet_Batch` (README.md). Each check starts on the node just
+///      before the batch's execution (`_fork`) and reaches the state after the batch by selecting the node just after
+///      it (`_upgraded`).
+abstract contract LiveAnchorUpgradeToV4BatchChecks is
+    LiveMarketsCarryOnV4Checks,
+    AnchorTokenCountsEachMarketChecks,
+    UpgradeToV4NodeChecks
+{
+    function setUp() public override(AnchorsUpgradeSetUp, LiveMarketsCarryOnV4Checks) {
+        super.setUp();
+    }
+
+    /// @dev The state the batch found: the node just before its execution.
+    function _fork() internal override {
+        vm.selectFork(forkBeforeTheTransactions());
+    }
+
+    /// @dev The state after the batch: the node just after its execution.
+    function _upgraded() internal override returns (Config_MinterMarket[] memory) {
+        selectAfterTheBatch();
+        return _markets();
+    }
+
+    // The anchor's contracts, read just before the batch's execution and just after it, with each slot the execution
+    // wrote, for the runner to compare with the approved file. Each implementation the batch installs, and each library
+    // it links, is the build's code. The execution, replayed, writes each slot as the node holds it.
+    function test_readsTheAnchorsContracts() public {
+        checkTheBatchAgainstTheNodeBefore(_pointCheck(), _referenceBlock());
     }
 }

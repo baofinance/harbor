@@ -12,8 +12,9 @@ import {AnchorsUpgradeSetUp} from "@harbor-script/verify/upgrade-to-v4/AnchorsUp
 /// @title AnchorTokenCountsEachMarketChecks
 /// @notice An anchor upgraded to release 1.4 (`AnchorsUpgradeSetUp`): its token lists each market of the peg, in the
 ///         peg's order, and counts each at what the market's minter counted before the batch.
-/// @dev Run by test/upgrade/AnchorTokenCountsEachMarket.t.sol, one contract per anchor. The minters' counts are read
-///      where the check starts, the state the batch finds.
+/// @dev Run by test/upgrade/AnchorTokenCountsEachMarket.t.sol, one contract per anchor, and on a node by a live
+///      anchor's batch check (`UpgradeToV4Checks.sol`). The minters' counts are read where the check starts, the state
+///      the batch finds.
 abstract contract AnchorTokenCountsEachMarketChecks is AnchorsUpgradeSetUp {
     // The anchor token lists each market of the peg by its minter, in the peg's order, which a redemption takes its
     // minimums in, and counts each at what its minter counted before the batch: a live market's anchor tokens

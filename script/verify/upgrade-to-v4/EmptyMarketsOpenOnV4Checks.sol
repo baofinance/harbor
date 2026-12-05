@@ -22,9 +22,9 @@ import {MarketHarvestCheck} from "@harbor-script/verify/upgrade-to-v4/MarketHarv
 /// @notice An anchor's markets not live, upgraded to release 1.4 (`AnchorsUpgradeSetUp`): each refuses retail before
 ///         its genesis ends, opens through its genesis, then mints and redeems each of its tokens and harvests at its
 ///         config's terms.
-/// @dev Run by test/upgrade/EmptyMarketsOpenOnV4.t.sol, one contract per anchor not live, and on a node at the batch's
-///      block by the upgrade's batch check (script/verify/upgrade-to-v4/). Either needs archival access to mainnet at the
-///      capture's block.
+/// @dev Run by test/upgrade/EmptyMarketsOpenOnV4.t.sol, one contract per anchor not live, and on a node just after
+///      the batch's execution by an empty anchor's batch check (`UpgradeToV4Checks.sol`). Either needs archival access
+///      to mainnet at the capture's block.
 abstract contract EmptyMarketsOpenOnV4Checks is AnchorsUpgradeSetUp, MarketHarvestCheck {
     address internal keeper;
 

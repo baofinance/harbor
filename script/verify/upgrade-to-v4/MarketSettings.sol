@@ -27,8 +27,8 @@ import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 ///         being listed on it, which is read instead. A release 1.3 market's minter, pools, manager and genesis read
 ///         alike; its anchor token lists no markets.
 /// @dev Held by `UpgradedMarketsMatchANativeDeploy`, which compares an upgraded market's settings with a native
-///      deploy's, and by `LiveMarketsCarryOnV4`, which compares a live market's settings and holdings before and after
-///      its upgrade. A market's contracts are found by the deploy's own address functions on `deployment`, the run that
+///      deploy's, and by `LiveMarketsCarryOnV4Checks`, which compares a live market's settings and holdings before and
+///      after its upgrade. A market's contracts are found by the deploy's own address functions on `deployment`, the run that
 ///      deployed or upgraded it, and by what those contracts name.
 contract MarketSettings {
     // The well-known forge cheatcode address, referenced directly: this is not a test contract.

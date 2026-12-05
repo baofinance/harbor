@@ -47,8 +47,8 @@ contract AnchorUpgradeRun is UpgradeMarketToV4 {
 ///         1.2; or USD, never opened, on release 1.2.
 /// @dev Each check starts at the state the 1.4 batch finds (`_fork`), then reaches the state after it (`_upgraded`). The
 ///      tests in `test/upgrade/`, one contract per anchor, start at `BEFORE_RELEASE_1_4`. The checks of the
-///      upgrade on a node (script/verify/upgrade-to-v4/) start at their reference block and select the block the batch
-///      ran in.
+///      upgrade on a node (`UpgradeToV4Checks.sol`) start at an empty anchor's reference block, or on the node just
+///      before a live anchor's batch's execution, and select the node just after it.
 abstract contract AnchorsUpgradeSetUp is Test, HarborForkBlocks {
     /// @dev What a genesis depositor puts in, and what a retail user trades with, in dollars of wrapped collateral.
     uint256 internal constant DOLLARS_IN_GENESIS = 100_000;

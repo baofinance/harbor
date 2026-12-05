@@ -17,21 +17,21 @@ import {IHarborConfig} from "@harbor-script/config/IHarborConfig.sol";
 import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 
+import {AnchorsUpgradeSetUp} from "@harbor-script/verify/upgrade-to-v4/AnchorsUpgradeSetUp.sol";
 import {MarketHarvestCheck} from "@harbor-script/verify/upgrade-to-v4/MarketHarvestCheck.sol";
 import {MarketSettings} from "@harbor-script/verify/upgrade-to-v4/MarketSettings.sol";
-import {
-    UpgradedMarketsMatchANativeDeployChecks
-} from "@harbor-script/verify/upgrade-to-v4/UpgradedMarketsMatchANativeDeployChecks.sol";
 
 /// @title LiveMarketsCarryOnV4Checks
 /// @notice An anchor's markets live on release 1.3, upgraded to release 1.4 (`AnchorsUpgradeSetUp`), carry on: each
 ///         holder holds what it held; each setting is as before, but each minter's config, which becomes its market
-///         config's, and as a native 1.4 deploy's (`UpgradedMarketsMatchANativeDeployChecks`); anchors minted before
-///         the batch redeem through the anchor token; a deposit made before it is withdrawn; and each market harvests
-///         at its config's terms.
-/// @dev Run by test/upgrade/LiveMarketsCarryOnV4.t.sol, one contract per live anchor. What a test does before the batch
-///      it does on the release 1.3 contracts the fork holds, before `_upgraded` builds and executes the batch.
-abstract contract LiveMarketsCarryOnV4Checks is UpgradedMarketsMatchANativeDeployChecks, MarketHarvestCheck {
+///         config's; each market harvests at its config's terms; and anchors minted after the batch are counted by the
+///         anchor token as their market's and redeem through it.
+/// @dev Run by test/upgrade/LiveMarketsCarryOnV4.t.sol, one contract per live anchor, beside the checks of what holders
+///      do before the batch; and on a node by a live anchor's batch check (`UpgradeToV4Checks.sol`), where the state the
+///      batch found and the state after it are two forks of the node. So a test reads after the batch through the
+///      markets `_upgraded` returns, made on the fork it selects, and a contract it makes before the batch to use after
+///      it is persistent.
+abstract contract LiveMarketsCarryOnV4Checks is AnchorsUpgradeSetUp, MarketHarvestCheck {
     /// @dev A redemption through the anchor token as the test expects it: the markets the token lists, in its order, and
     ///      the collateral each pays in; the anchors redeemed, and the supply before; each market's count before, and
     ///      its part; and the holder's balance of each market's collateral before.
@@ -56,10 +56,8 @@ abstract contract LiveMarketsCarryOnV4Checks is UpgradedMarketsMatchANativeDeplo
     // leveraged its genesis holds for its depositors, and whether its genesis has ended; and each pool's deposits and
     // each reward token it holds.
     function test_holdersKeepWhatTheyHeld() public {
-        Config_MinterMarket[] memory markets = _markets();
-        string memory before = _holdings("holdings before the batch", markets);
-        _upgraded();
-        string memory afterwards = _holdings("holdings after the batch", markets);
+        string memory before = _holdings("holdings before the batch", _markets());
+        string memory afterwards = _holdings("holdings after the batch", _upgraded());
         assertEq(
             new MarketSettings().differences(
                 MarketSettings.Records(_peg(), "after", afterwards, "before", before),
@@ -71,107 +69,26 @@ abstract contract LiveMarketsCarryOnV4Checks is UpgradedMarketsMatchANativeDeplo
         );
     }
 
-    // Anchors minted before the batch are redeemed through the anchor token after it: each market the token lists
-    // burns its part of them, its share of the anchors the token counts, taken in the token's order, and pays the
-    // holder its collateral.
-    function test_anAnchorHolderRedeemsThroughTheToken() public {
-        Config_MinterMarket[] memory markets = _markets();
+    // Anchors minted on a market's 1.4 minter after the batch are counted by the anchor token as that market's, and
+    // redeem through the token (`_redeemsThroughTheToken`).
+    function test_anAnchorMintedAfterTheBatchRedeemsThroughTheToken() public {
+        Config_MinterMarket[] memory markets = _upgraded();
         address holder = makeAddr("anchor holder");
         MarketAddresses memory a = upgrade.marketAddresses(markets[0]);
-        Redemption memory r;
-        {
-            uint256 collateral = _dollars(markets[0], DOLLARS_RETAIL);
-            _fund(a.wrappedCollateral, holder, a.minter, collateral);
-            vm.startPrank(holder);
-            r.anchors = IMinter(a.minter).mintPeggedToken(collateral, holder, 0);
-            vm.stopPrank();
-        }
-
-        _upgraded();
-        r.listed = IPeggedToken_v1(a.pegged).markets();
-        r.supply = IERC20(a.pegged).totalSupply();
-        r.tokens = new address[](r.listed.length);
-        r.counted = new uint256[](r.listed.length);
-        r.parts = new uint256[](r.listed.length);
-        r.held = new uint256[](r.listed.length);
-        uint256 cumulative;
-        for (uint256 i = 0; i < r.listed.length; ++i) {
-            r.tokens[i] = IMinter(r.listed[i]).WRAPPED_COLLATERAL_TOKEN();
-            r.counted[i] = IPeggedToken_v1(a.pegged).mintedBy(r.listed[i]);
-            cumulative += r.counted[i];
-            r.parts[i] =
-                Math.mulDiv(r.anchors, cumulative, r.supply) -
-                Math.mulDiv(r.anchors, cumulative - r.counted[i], r.supply);
-            r.held[i] = IERC20(r.tokens[i]).balanceOf(holder);
-            assertGt(r.parts[i], 0, "precondition: each market counts enough anchors to burn a part");
-        }
+        uint256 counted = IPeggedToken_v1(a.pegged).mintedBy(a.minter);
+        uint256 collateral = _dollars(markets[0], DOLLARS_RETAIL);
+        _fund(a.wrappedCollateral, holder, a.minter, collateral);
 
         vm.startPrank(holder);
-        uint256[] memory paid = IPeggedToken_v1(a.pegged).redeemForCollateral(
-            r.anchors,
-            holder,
-            new uint256[](r.listed.length)
-        );
+        uint256 anchors = IMinter(a.minter).mintPeggedToken(collateral, holder, 0);
         vm.stopPrank();
 
-        assertEq(IERC20(a.pegged).balanceOf(holder), 0, "the holder's anchors redeemed");
-        assertEq(IERC20(a.pegged).totalSupply(), r.supply - r.anchors, "the anchors burned");
-        for (uint256 i = 0; i < r.listed.length; ++i) {
-            assertEq(
-                IPeggedToken_v1(a.pegged).mintedBy(r.listed[i]),
-                r.counted[i] - r.parts[i],
-                "each market burns its part"
-            );
-            assertGt(paid[i], 0, "each market pays its collateral");
-            uint256 received;
-            for (uint256 j = 0; j < r.listed.length; ++j) {
-                if (r.tokens[j] == r.tokens[i]) {
-                    received += paid[j];
-                }
-            }
-            assertEq(
-                IERC20(r.tokens[i]).balanceOf(holder) - r.held[i],
-                received,
-                "the holder receives what each market pays in its collateral"
-            );
-        }
-    }
-
-    // A deposit made in each pool before the batch, with a withdrawal requested, is withdrawn in full after it inside
-    // the window requested: the pool pays its depositor the anchors it credited.
-    function test_aPoolDepositorWithdraws() public {
-        Config_MinterMarket[] memory markets = _markets();
-        address[] memory pools = new address[](2 * markets.length);
-        uint256[] memory credited = new uint256[](pools.length);
-        address pegged;
-        for (uint256 i = 0; i < markets.length; ++i) {
-            MarketAddresses memory a = upgrade.marketAddresses(markets[i]);
-            pegged = a.pegged;
-            (pools[2 * i], pools[2 * i + 1]) = (a.collateralPool, a.leveragedPool);
-            for (uint256 p = 2 * i; p < 2 * i + 2; ++p) {
-                address depositor = makeAddr(string.concat("depositor in ", vm.toString(pools[p])));
-                uint256 collateral = _dollars(markets[i], DOLLARS_RETAIL);
-                _fund(a.wrappedCollateral, depositor, a.minter, collateral);
-                vm.startPrank(depositor);
-                uint256 anchors = IMinter(a.minter).mintPeggedToken(collateral, depositor, 0);
-                IERC20(a.pegged).approve(pools[p], anchors);
-                credited[p] = IStabilityPool_v3(pools[p]).deposit(anchors, depositor, 0);
-                IStabilityPool_v3(pools[p]).requestWithdrawal();
-                vm.stopPrank();
-            }
-        }
-
-        _upgraded();
-        for (uint256 p = 0; p < pools.length; ++p) {
-            address depositor = makeAddr(string.concat("depositor in ", vm.toString(pools[p])));
-            (uint64 start, ) = IStabilityPool_v3(pools[p]).withdrawalRequest(depositor);
-            vm.warp(start);
-            vm.startPrank(depositor);
-            uint256 paid = IStabilityPool_v3(pools[p]).withdraw(type(uint256).max, depositor, 0);
-            vm.stopPrank();
-            assertEq(paid, credited[p], "the depositor is paid what the pool credited");
-            assertEq(IERC20(pegged).balanceOf(depositor), credited[p], "in anchors");
-        }
+        assertEq(
+            IPeggedToken_v1(a.pegged).mintedBy(a.minter),
+            counted + anchors,
+            "the token counts the mint as the market's"
+        );
+        _redeemsThroughTheToken(holder, anchors, a.pegged);
     }
 
     // Each market harvests at its config's terms after the batch, its pools holding deposits: below the bounty's
@@ -203,7 +120,9 @@ abstract contract LiveMarketsCarryOnV4Checks is UpgradedMarketsMatchANativeDeplo
     // and the anchor token's owner.
     function test_keepsItsSettings() public {
         Config_MinterMarket[] memory markets = _markets();
+        // Read on both sides of the batch.
         MarketSettings settings = new MarketSettings();
+        vm.makePersistent(address(settings));
         string[] memory before = new string[](5 * markets.length);
         for (uint256 i = 0; i < markets.length; ++i) {
             _readSettings(settings, "before", markets[i], before, 5 * i);
@@ -216,11 +135,11 @@ abstract contract LiveMarketsCarryOnV4Checks is UpgradedMarketsMatchANativeDeplo
         }
         address anchorOwner = IBaoOwnable(upgrade.peggedTokenAddress(_peg())).owner();
 
-        _upgraded();
+        Config_MinterMarket[] memory upgraded = _upgraded();
         string[] memory afterwards = new string[](before.length);
         uint256 differences;
-        for (uint256 i = 0; i < markets.length; ++i) {
-            string[] memory keys = _readSettings(settings, "after", markets[i], afterwards, 5 * i);
+        for (uint256 i = 0; i < upgraded.length; ++i) {
+            string[] memory keys = _readSettings(settings, "after", upgraded[i], afterwards, 5 * i);
             for (uint256 k = 0; k < keys.length; ++k) {
                 differences += settings.differences(
                     MarketSettings.Records(keys[k], "after", afterwards[5 * i + k], "before", before[5 * i + k]),
@@ -231,6 +150,57 @@ abstract contract LiveMarketsCarryOnV4Checks is UpgradedMarketsMatchANativeDeplo
         }
         assertEq(IBaoOwnable(upgrade.peggedTokenAddress(_peg())).owner(), anchorOwner, "the anchor token's owner");
         assertEq(differences, 0, "the settings logged above differ from before the batch");
+    }
+
+    /// @dev `holder` redeems `anchors`, all it holds, through the anchor token `pegged`: each market the token lists
+    ///      burns its part of them, its share of the anchors the token counts, taken in the token's order, and pays the
+    ///      holder its collateral.
+    function _redeemsThroughTheToken(address holder, uint256 anchors, address pegged) internal {
+        Redemption memory r;
+        r.anchors = anchors;
+        r.listed = IPeggedToken_v1(pegged).markets();
+        r.supply = IERC20(pegged).totalSupply();
+        r.tokens = new address[](r.listed.length);
+        r.counted = new uint256[](r.listed.length);
+        r.parts = new uint256[](r.listed.length);
+        r.held = new uint256[](r.listed.length);
+        uint256 cumulative;
+        for (uint256 i = 0; i < r.listed.length; ++i) {
+            r.tokens[i] = IMinter(r.listed[i]).WRAPPED_COLLATERAL_TOKEN();
+            r.counted[i] = IPeggedToken_v1(pegged).mintedBy(r.listed[i]);
+            cumulative += r.counted[i];
+            r.parts[i] =
+                Math.mulDiv(r.anchors, cumulative, r.supply) -
+                Math.mulDiv(r.anchors, cumulative - r.counted[i], r.supply);
+            r.held[i] = IERC20(r.tokens[i]).balanceOf(holder);
+            assertGt(r.parts[i], 0, "precondition: each market counts enough anchors to burn a part");
+        }
+
+        vm.startPrank(holder);
+        uint256[] memory paid = IPeggedToken_v1(pegged).redeemForCollateral(
+            r.anchors,
+            holder,
+            new uint256[](r.listed.length)
+        );
+        vm.stopPrank();
+
+        assertEq(IERC20(pegged).balanceOf(holder), 0, "the holder's anchors redeemed");
+        assertEq(IERC20(pegged).totalSupply(), r.supply - r.anchors, "the anchors burned");
+        for (uint256 i = 0; i < r.listed.length; ++i) {
+            assertEq(IPeggedToken_v1(pegged).mintedBy(r.listed[i]), r.counted[i] - r.parts[i], "each market burns its part");
+            assertGt(paid[i], 0, "each market pays its collateral");
+            uint256 received;
+            for (uint256 j = 0; j < r.listed.length; ++j) {
+                if (r.tokens[j] == r.tokens[i]) {
+                    received += paid[j];
+                }
+            }
+            assertEq(
+                IERC20(r.tokens[i]).balanceOf(holder) - r.held[i],
+                received,
+                "the holder receives what each market pays in its collateral"
+            );
+        }
     }
 
     /// @dev What the anchor's contracts hold, serialized into the JSON object `objectKey`, each market's entries named
