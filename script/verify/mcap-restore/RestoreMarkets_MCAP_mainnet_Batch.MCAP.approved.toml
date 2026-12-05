@@ -31,14 +31,14 @@ names = [ # name, address
   ['StabilityPoolManager_v1(MCAP::stETH::stabilityPoolManager)', '0x1F35232B40eeed56f7CD57c29f2d3F91000B6d64'], # proposed
 ]
 
-rules = [ # contract, reading, before, after: each a regular expression matching the whole field; then taken, how many changes the rule took
+rules = [ # contract, reading, before, after: each a regular expression matching the whole field, which can refer to a group an earlier one captures; then taken, how many changes the rule took
   # a UUPS implementation answers proxiableUUID() only when called directly, never through its proxy
   ['MCAP::.*', 'proxiableUUID\(\)', '\(absent\)', 'reverted UUPSUnauthorizedCallContext\(\)', 8],
   # each view the pauser hid answers again, none reverting, as before the pause: the same check compared with
   # MANAGERS_BEFORE_THEIR_PAUSE read no change (2026-12-05)
-  ['MCAP::(fxUSD|stETH)::minter', '.*', '\(absent\)', '(?!reverted ).*', 86],
-  ['MCAP::(fxUSD|stETH)::stabilityPool(Collateral|Leveraged)', '.*', '\(absent\)', '(?!reverted ).*', 640],
-  ['MCAP::(fxUSD|stETH)::stabilityPoolManager', '.*', '\(absent\)', '(?!reverted ).*', 110],
+  ['MCAP::(fxUSD|stETH)::minter', '.*', '\(absent\)', '(?!reverted ).*', 204],
+  ['MCAP::(fxUSD|stETH)::stabilityPool(Collateral|Leveraged)', '.*', '\(absent\)', '(?!reverted ).*', 646],
+  ['MCAP::(fxUSD|stETH)::stabilityPoolManager', '.*', '\(absent\)', '(?!reverted ).*', 114],
 ]
 
 state = [ # contract, reading, value before, value after
