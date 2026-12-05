@@ -2,7 +2,7 @@
 
 - **Network:** mainnet (chainId: 1)
 - **Salt:** harbor_v1
-- **Updated:** 2026-12-05 23:23:50 UTC
+- **Updated:** 2026-12-05 23:34:18 UTC
 - **State file:** deployments/mainnet/harbor_v1.state.json
 
 ## Verification Legend
@@ -171,6 +171,7 @@ awaiting proxy deployment).
 | [GOLD::stETH::stabilityPoolManager](https://etherscan.io/address/0x2FaBe53693B3f0b084C3b1001563f04f06F92340#code) | StabilityPoolManager_v1 | [✓](https://etherscan.io/address/0x2FaBe53693B3f0b084C3b1001563f04f06F92340#code) |
 | [BTC::fxUSD::minter](https://etherscan.io/address/0x3089421DED39761Cf326EC03521b08AAFbdBB444#code) | Minter_v1 | [✓](https://etherscan.io/address/0x3089421DED39761Cf326EC03521b08AAFbdBB444#code) |
 | [GOLD::fxUSD::stabilityPoolCollateral](https://etherscan.io/address/0x30C87c4bC03Fd331dd662291D08C2Fb70037bC5C#code) | StabilityPool_v1 | [✓](https://etherscan.io/address/0x30C87c4bC03Fd331dd662291D08C2Fb70037bC5C#code) |
+| [*](https://etherscan.io/address/0x3307c01e7d45bdDe71CE2cDf4b14a335B5269cb4#code) | Genesis_v1_Emptier | [✓](https://etherscan.io/address/0x3307c01e7d45bdDe71CE2cDf4b14a335B5269cb4#code) |
 | [GOLD::fxUSD::stabilityPoolLeveraged](https://etherscan.io/address/0x33Db7ED290eb2B8040396b759d25A79A3A7Ff88E#code) | StabilityPool_v1 | [✓](https://etherscan.io/address/0x33Db7ED290eb2B8040396b759d25A79A3A7Ff88E#code) |
 | [GOLD::stETH::stabilityPoolCollateral](https://etherscan.io/address/0x3CE39338f09Cc94EA8346ebe9267929E74da821F#code) | StabilityPool_v2 | [✓](https://etherscan.io/address/0x3CE39338f09Cc94EA8346ebe9267929E74da821F#code) |
 | [EUR::stETH::stabilityPoolLeveraged](https://etherscan.io/address/0x3D59162AEcd92Ca5EF89de64001F7190B0325cC0#code) | StabilityPool_v1 | [✓](https://etherscan.io/address/0x3D59162AEcd92Ca5EF89de64001F7190B0325cC0#code) |
@@ -179,6 +180,7 @@ awaiting proxy deployment).
 | [*](https://etherscan.io/address/0x4b8b554Faf412958FfAE424aA4c5a46a908aB09A#code) | StabilityPool_v3_Upgrader | [✓](https://etherscan.io/address/0x4b8b554Faf412958FfAE424aA4c5a46a908aB09A#code) |
 | [*](https://etherscan.io/address/0x508C9A213f4F91CFAB45aeeb70a3b3b9382c497f#code) | StabilityPool_v3_Upgrader | [✓](https://etherscan.io/address/0x508C9A213f4F91CFAB45aeeb70a3b3b9382c497f#code) |
 | [EUR::fxUSD::stabilityPoolCollateral](https://etherscan.io/address/0x509a33f3594E7dAb8ad8252915d562D01f9557f4#code) | StabilityPool_v2 | [✓](https://etherscan.io/address/0x509a33f3594E7dAb8ad8252915d562D01f9557f4#code) |
+| [*](https://etherscan.io/address/0x58DD367900DF4b350C30F36657A8Ca46dAcC75D3#code) | StabilityPool_v2_Emptier | [✓](https://etherscan.io/address/0x58DD367900DF4b350C30F36657A8Ca46dAcC75D3#code) |
 | [EUR::fxUSD::stabilityPoolCollateral](https://etherscan.io/address/0x5A2440034cc32A298e44B34247a83508ef42cCF4#code) | StabilityPool_v1 | [✓](https://etherscan.io/address/0x5A2440034cc32A298e44B34247a83508ef42cCF4#code) |
 | [BTC::stETH::stabilityPoolCollateral](https://etherscan.io/address/0x5AcEcff04Bb9e50630c96b083b367440CBdd9339#code) | StabilityPool_v2 | [✓](https://etherscan.io/address/0x5AcEcff04Bb9e50630c96b083b367440CBdd9339#code) |
 | [GOLD::fxUSD::stabilityPoolManager](https://etherscan.io/address/0x5c96077BB55376b66670B937F7bBdDBBc63A8564#code) | StabilityPoolManager_v1 | [✓](https://etherscan.io/address/0x5c96077BB55376b66670B937F7bBdDBBc63A8564#code) |
@@ -195,11 +197,13 @@ awaiting proxy deployment).
 | [BTC::fxUSD::stabilityPoolManager](https://etherscan.io/address/0x77C6665c67cbBB8cc1DB30213b5ab4449ef364F5#code) | StabilityPoolManager_v1 | [✓](https://etherscan.io/address/0x77C6665c67cbBB8cc1DB30213b5ab4449ef364F5#code) |
 | [GOLD::fxUSD::minter](https://etherscan.io/address/0x7Bcc5f7328892ff1Beef6B80E281884E5542e02E#code) | Minter_v2 | [✓](https://etherscan.io/address/0x7Bcc5f7328892ff1Beef6B80E281884E5542e02E#code) |
 | [BTC::fxUSD::stabilityPoolCollateral](https://etherscan.io/address/0x7C59d965BD7d26daCE3f85c35D56D7EebCe57EbF#code) | StabilityPool_v1 | [✓](https://etherscan.io/address/0x7C59d965BD7d26daCE3f85c35D56D7EebCe57EbF#code) |
+| [*](https://etherscan.io/address/0x7E043c426494b6909237bb02E9B838e54e690682#code) | MintableBurnableERC20_v1_Burner | [✓](https://etherscan.io/address/0x7E043c426494b6909237bb02E9B838e54e690682#code) |
 | [ETH::fxUSD::stabilityPoolCollateral](https://etherscan.io/address/0x7e2348c9FBf9008483fF61182095d3DE65b3e0b9#code) | StabilityPool_v2 | [✓](https://etherscan.io/address/0x7e2348c9FBf9008483fF61182095d3DE65b3e0b9#code) |
 | [ETH::fxUSD::minter](https://etherscan.io/address/0x813ddD349a459137dC2Bf36B8Dc57508B63b5bCF#code) | Minter_v1 | [✓](https://etherscan.io/address/0x813ddD349a459137dC2Bf36B8Dc57508B63b5bCF#code) |
 | [EUR::stETH::stabilityPoolCollateral](https://etherscan.io/address/0x84ce6c641FE73711fc20442ea3D7f618471C88e0#code) | StabilityPool_v2 | [✓](https://etherscan.io/address/0x84ce6c641FE73711fc20442ea3D7f618471C88e0#code) |
 | [EUR::fxUSD::stabilityPoolLeveraged](https://etherscan.io/address/0x85c911b1249f02947a7D66271089797788f967bC#code) | StabilityPool_v2 | [✓](https://etherscan.io/address/0x85c911b1249f02947a7D66271089797788f967bC#code) |
 | [SILVER::stETH::stabilityPoolLeveraged](https://etherscan.io/address/0x882698a4F0284e1DfBc2Ef7C55297bDd48a12eeb#code) | StabilityPool_v2 | [✓](https://etherscan.io/address/0x882698a4F0284e1DfBc2Ef7C55297bDd48a12eeb#code) |
+| [*](https://etherscan.io/address/0x8Ac03095fEa0739DF495cA65711b60480413B618#code) | Minter_v2_Emptier | [✓](https://etherscan.io/address/0x8Ac03095fEa0739DF495cA65711b60480413B618#code) |
 | [MCAP::stETH::minter](https://etherscan.io/address/0x8E5e4726De2E0D881080242Aac491d86889853c0#code) | Minter_v2 | [✓](https://etherscan.io/address/0x8E5e4726De2E0D881080242Aac491d86889853c0#code) |
 | [GOLD::stETH::stabilityPoolLeveraged](https://etherscan.io/address/0x8a2f8815463EA064Db1056D22d3a931793E8d5Aa#code) | StabilityPool_v2 | [✓](https://etherscan.io/address/0x8a2f8815463EA064Db1056D22d3a931793E8d5Aa#code) |
 | [MCAP::stETH::stabilityPoolLeveraged](https://etherscan.io/address/0x9002104eBA42Af428DF0Be8EdbE53be6F1b27D41#code) | StabilityPool_v2 | [✓](https://etherscan.io/address/0x9002104eBA42Af428DF0Be8EdbE53be6F1b27D41#code) |

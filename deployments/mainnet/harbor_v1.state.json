@@ -5,7 +5,7 @@
   "network": "mainnet",
   "chainId": 1,
   "baoFactory": "0xD696E56b3A054734d4C6DCBD32E11a278b0EC458",
-  "lastUpdated": "2026-12-05T22:56:59Z",
+  "lastUpdated": "2026-12-05T23:28:59Z",
   "implementations": {
     "0xd8785d5C51aaDEb3AD1D015Cd67C8A34dBf58f61": {
       "label": "BaoPauser_v1(2026-03)",
@@ -72,7 +72,7 @@
       "deploymentTime": "2026-11-12T20:03:59Z"
     },
     "0x6512986867C318BE1653480E4aA02f9c9154702F": {
-      "label": "Minter_v2_Emptier(2026-12)",
+      "label": "Minter_v2_Emptier(2026-12,0x6512)",
       "proxy": "*",
       "contractSource": "script/EmptyMarket_v2/Minter_v2_Emptier.sol",
       "contractType": "Minter_v2_Emptier",
@@ -81,7 +81,7 @@
       "deploymentTime": "2026-12-05T22:56:59Z"
     },
     "0x99a3f3d4385C4E04ba0f0653a9669B2b95E5629c": {
-      "label": "StabilityPool_v2_Emptier(2026-12)",
+      "label": "StabilityPool_v2_Emptier(2026-12,0x99a3)",
       "proxy": "*",
       "contractSource": "script/EmptyMarket_v2/StabilityPool_v2_Emptier.sol",
       "contractType": "StabilityPool_v2_Emptier",
@@ -90,13 +90,49 @@
       "deploymentTime": "2026-12-05T22:56:59Z"
     },
     "0x23618129B886325EfC1187c69e0b1d2cD13a7a7E": {
-      "label": "Genesis_v1_Emptier(2026-12)",
+      "label": "Genesis_v1_Emptier(2026-12,0x2361)",
       "proxy": "*",
       "contractSource": "script/EmptyMarket_v2/Genesis_v1_Emptier.sol",
       "contractType": "Genesis_v1_Emptier",
       "libraries": [],
       "commit": "c94dc257cf8870c07d74fd488d33cbece4eebf31",
       "deploymentTime": "2026-12-05T22:56:59Z"
+    },
+    "0x8Ac03095fEa0739DF495cA65711b60480413B618": {
+      "label": "Minter_v2_Emptier(2026-12,0x8ac0)",
+      "proxy": "*",
+      "contractSource": "script/EmptyMarket_v2/Minter_v2_Emptier.sol",
+      "contractType": "Minter_v2_Emptier",
+      "libraries": [],
+      "commit": "180c9afca1e09f3bfe33cd58dacd89d32509e9e7",
+      "deploymentTime": "2026-12-05T23:28:59Z"
+    },
+    "0x58DD367900DF4b350C30F36657A8Ca46dAcC75D3": {
+      "label": "StabilityPool_v2_Emptier(2026-12,0x58dd)",
+      "proxy": "*",
+      "contractSource": "script/EmptyMarket_v2/StabilityPool_v2_Emptier.sol",
+      "contractType": "StabilityPool_v2_Emptier",
+      "libraries": [],
+      "commit": "180c9afca1e09f3bfe33cd58dacd89d32509e9e7",
+      "deploymentTime": "2026-12-05T23:28:59Z"
+    },
+    "0x3307c01e7d45bdDe71CE2cDf4b14a335B5269cb4": {
+      "label": "Genesis_v1_Emptier(2026-12,0x3307)",
+      "proxy": "*",
+      "contractSource": "script/EmptyMarket_v2/Genesis_v1_Emptier.sol",
+      "contractType": "Genesis_v1_Emptier",
+      "libraries": [],
+      "commit": "180c9afca1e09f3bfe33cd58dacd89d32509e9e7",
+      "deploymentTime": "2026-12-05T23:28:59Z"
+    },
+    "0x7E043c426494b6909237bb02E9B838e54e690682": {
+      "label": "MintableBurnableERC20_v1_Burner(2026-12)",
+      "proxy": "*",
+      "contractSource": "script/EmptyMarket_v2/MintableBurnableERC20_v1_Burner.sol",
+      "contractType": "MintableBurnableERC20_v1_Burner",
+      "libraries": [],
+      "commit": "180c9afca1e09f3bfe33cd58dacd89d32509e9e7",
+      "deploymentTime": "2026-12-05T23:28:59Z"
     },
     "0x8d6B59B2D07C1e70BE2B167a4fD07807df133582": {
       "label": "MintableBurnableERC20_v1(BTC::pegged)",
