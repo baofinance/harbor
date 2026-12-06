@@ -122,10 +122,12 @@ $ lib/bao-base/run run-script Deploy_StabilityPool_v2_mainnet --network mainnet 
 $ lib/bao-base/run run-batch <each batch file the run names> --network mainnet --local
 ```
 
-`script/check-etherscan` generates an Etherscan verification report for all proxies and implementations:
+A live `run-script --broadcast` that deployed writes `deployments/<network>/<salt>.state.md`: what Etherscan holds
+verified of each proxy and implementation in the state file. bao-base's `etherscan-report` writes it alone, asking
+Etherscan only about what the previous report does not show verified, or about everything with `--all`:
 
 ```sh
-$ script/check-etherscan --network mainnet --salt harbor_v1
+$ lib/bao-base/run etherscan-report --network mainnet --salt harbor_v1
 ```
 
 Also note that config files for [wake](https://ackee.xyz/wake/docs/4.11.0/) are provided.
