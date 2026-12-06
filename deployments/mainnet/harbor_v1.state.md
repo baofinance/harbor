@@ -1,8 +1,8 @@
-# Harbor Minter Verification Report
+# Etherscan Verification Report
 
 - **Network:** mainnet (chainId: 1)
 - **Salt:** harbor_v1
-- **Updated:** 2026-12-05 23:34:18 UTC
+- **Updated:** 2026-12-06 11:57:25 UTC
 - **State file:** deployments/mainnet/harbor_v1.state.json
 
 ## Verification Legend
