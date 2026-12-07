@@ -13,7 +13,7 @@ src/minter/Genesis_v1.sol:Genesis_v1
 | genesisIsEnded           |   2349 | 2.349e+03 |
 | initialize               |  71243 | 7.124e+04 |
 | proxiableUUID            |    352 | 3.520e+02 |
-| upgradeToAndCall         |  10767 | 1.077e+04 |
+| upgradeToAndCall         |  10802 | 1.080e+04 |
 
 src/minter/Minter_v4.sol:Minter_v4
 | function name                                    |    max |   display |
@@ -32,12 +32,12 @@ src/minter/Minter_v4.sol:Minter_v4
 | donateWrappedCollateral                          |  85345 | 8.534e+04 |
 | feeReceiver                                      |   2464 | 2.464e+03 |
 | freeMintLeveragedToken                           | 163745 | 1.637e+05 |
-| freeMintPeggedToken                              | 190063 | 1.901e+05 |
+| freeMintPeggedToken                              | 209523 | 2.095e+05 |
 | freeRedeemDryRun                                 |  44498 | 4.450e+04 |
 | freeRedeemLeveragedToken                         | 100416 | 1.004e+05 |
 | freeRedeemPeggedToken                            | 110290 | 1.103e+05 |
 | grantRoles                                       |  28688 | 2.869e+04 |
-| harvestable                                      |  71626 | 7.163e+04 |
+| harvestable                                      |  91086 | 9.109e+04 |
 | hasAllRoles                                      |   2615 | 2.615e+03 |
 | hasAnyRole                                       |   2614 | 2.614e+03 |
 | impairment                                       |  22243 | 2.224e+04 |
@@ -46,31 +46,31 @@ src/minter/Minter_v4.sol:Minter_v4
 | leveragedMintable                                |  27934 | 2.793e+04 |
 | leveragedTokenBalance                            |  10435 | 1.044e+04 |
 | leveragedTokenPrice                              |  37947 | 3.795e+04 |
-| mintLeveragedToken                               | 187632 | 1.876e+05 |
+| mintLeveragedToken                               | 207092 | 2.071e+05 |
 | mintLeveragedTokenDryRun                         |  92529 | 9.253e+04 |
 | mintLeveragedTokenIncentiveRatio                 |  39540 | 3.954e+04 |
-| mintPeggedToken(uint256,address,uint256)         | 351944 | 3.519e+05 |
+| mintPeggedToken(uint256,address,uint256)         | 373725 | 3.737e+05 |
 | mintPeggedToken(uint256,address,uint256,uint256) | 168529 | 1.685e+05 |
 | mintPeggedTokenDryRun(uint256)                   | 109028 | 1.090e+05 |
 | mintPeggedTokenDryRun(uint256,uint256)           |  83827 | 8.383e+04 |
 | mintPeggedTokenIncentiveRatio                    |  38460 | 3.846e+04 |
 | owner                                            |   4656 | 4.656e+03 |
-| peggedTokenPrice                                 |  70030 | 7.003e+04 |
+| peggedTokenPrice                                 |  74490 | 7.449e+04 |
 | priceOracle                                      |   2472 | 2.472e+03 |
 | proxiableUUID                                    |    364 | 3.640e+02 |
 | recogniseImpairment                              |  31962 | 3.196e+04 |
-| redeemLeveragedToken                             | 177202 | 1.772e+05 |
+| redeemLeveragedToken                             | 196662 | 1.967e+05 |
 | redeemLeveragedTokenDryRun                       |  83472 | 8.347e+04 |
 | redeemLeveragedTokenIncentiveRatio               |  37540 | 3.754e+04 |
 | redeemPeggedForCollateralRatio                   |  35052 | 3.505e+04 |
-| redeemPeggedToken                                | 161218 | 1.612e+05 |
+| redeemPeggedToken                                | 172935 | 1.729e+05 |
 | redeemPeggedTokenDryRun                          |  74778 | 7.478e+04 |
 | redeemPeggedTokenIncentiveRatio                  |  38561 | 3.856e+04 |
 | reservePool                                      |   2411 | 2.411e+03 |
 | revokeRoles                                      |   9456 | 9.456e+03 |
 | rolesOf                                          |   2654 | 2.654e+03 |
 | supportsInterface                                |    998 | 9.980e+02 |
-| sweep                                            |  40396 | 4.040e+04 |
+| sweep                                            |  45698 | 4.570e+04 |
 | transferOwnership                                |   7855 | 7.855e+03 |
 | updateConfig                                     | 297865 | 2.979e+05 |
 | updateFeeReceiver                                |  28634 | 2.863e+04 |
@@ -89,9 +89,9 @@ src/minter/PeggedToken_v1.sol:PeggedToken_v1
 | burnFrom                   |  23778 | 2.378e+04 |
 | decimals                   |    288 | 2.880e+02 |
 | fairValue                  |  69553 | 6.955e+04 |
-| fairValueWithCallerPrice   |  46450 | 4.645e+04 |
+| fairValueWithCallerPrice   | 203502 | 2.035e+05 |
 | initialize                 | 163733 | 1.637e+05 |
-| initializeMarkets          | 141320 | 1.413e+05 |
+| initializeMarkets          | 258628 | 2.586e+05 |
 | marketOf                   |   2703 | 2.703e+03 |
 | markets                    |  11817 | 1.182e+04 |
 | mint                       |  52381 | 5.238e+04 |
@@ -102,7 +102,7 @@ src/minter/PeggedToken_v1.sol:PeggedToken_v1
 | permit                     |  57392 | 5.739e+04 |
 | previewRedeemForCollateral |  58338 | 5.834e+04 |
 | proxiableUUID              |    352 | 3.520e+02 |
-| redeemForCollateral        | 356672 | 3.567e+05 |
+| redeemForCollateral        | 766513 | 7.665e+05 |
 | setMarketMinting           |   9541 | 9.541e+03 |
 | supportsInterface          |    882 | 8.820e+02 |
 | symbol                     |   3251 | 3.251e+03 |
@@ -141,7 +141,7 @@ src/minter/StabilityPoolManager_v3.sol:StabilityPoolManager_v3
 | harvestBountyCeiling     |   2347 | 2.347e+03 |
 | harvestBountyRatio       |   2370 | 2.370e+03 |
 | harvestCutRatio          |   2349 | 2.349e+03 |
-| harvestable              |  79607 | 7.961e+04 |
+| harvestable              |  99067 | 9.907e+04 |
 | hasStabilityPool         |    559 | 5.590e+02 |
 | initialize               |  94298 | 9.430e+04 |
 | owner                    |   4633 | 4.633e+03 |

@@ -87,7 +87,13 @@ abstract contract DeployedMarket is BaoForkTest, HarborForkBlocks, MarketUnderTe
         // The block harbor's fork-block registry holds for these measurements.
         createSelectFork("mainnet", MCAP_FXUSD_MEASURED);
         // After the fork is selected, which would otherwise discard it.
-        productionRun = new HarborTestDeployRun(address(0), address(0), SALT_PREFIX, "mainnet", HarborTestDeployRun.Cut.Whole);
+        productionRun = new HarborTestDeployRun(
+            address(0),
+            address(0),
+            SALT_PREFIX,
+            "mainnet",
+            HarborTestDeployRun.Cut.Whole
+        );
 
         (, Config_MinterMarket[] memory markets) = mcapMintersConfig();
         Config_MinterMarket config = markets[0]; // MCAP::fxUSD

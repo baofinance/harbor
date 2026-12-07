@@ -629,7 +629,10 @@ abstract contract EmptyMarketsForSecondGenesis is HarborDeployer {
                     UUPSUpgradeable.upgradeToAndCall,
                     (
                         minterEmptier,
-                        abi.encodeCall(IMinter_v2_Emptier.emptyAndRestore, (market.minterImplementation, market.payments))
+                        abi.encodeCall(
+                            IMinter_v2_Emptier.emptyAndRestore,
+                            (market.minterImplementation, market.payments)
+                        )
                     )
                 ),
                 string.concat(

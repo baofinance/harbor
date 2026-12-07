@@ -10,9 +10,7 @@ import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 import {AnchorsUpgradeSetUp} from "@harbor-script/verify/upgrade-to-v4/AnchorsUpgradeSetUp.sol";
 import {LiveMarketsCarryOnV4Checks} from "@harbor-script/verify/upgrade-to-v4/LiveMarketsCarryOnV4Checks.sol";
-import {
-    UpgradedMarketsMatchANativeDeployChecks
-} from "@harbor-script/verify/upgrade-to-v4/UpgradedMarketsMatchANativeDeployChecks.sol";
+import {UpgradedMarketsMatchANativeDeployChecks} from "@harbor-script/verify/upgrade-to-v4/UpgradedMarketsMatchANativeDeployChecks.sol";
 
 /// @title LiveMarketsCarryOnV4Test
 /// @notice A live anchor's markets upgraded to release 1.4 on a fork of mainnet at `BEFORE_RELEASE_1_4`: the checks a

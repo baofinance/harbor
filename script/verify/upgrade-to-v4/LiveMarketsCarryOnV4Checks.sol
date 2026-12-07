@@ -187,7 +187,11 @@ abstract contract LiveMarketsCarryOnV4Checks is AnchorsUpgradeSetUp, MarketHarve
         assertEq(IERC20(pegged).balanceOf(holder), 0, "the holder's anchors redeemed");
         assertEq(IERC20(pegged).totalSupply(), r.supply - r.anchors, "the anchors burned");
         for (uint256 i = 0; i < r.listed.length; ++i) {
-            assertEq(IPeggedToken_v1(pegged).mintedBy(r.listed[i]), r.counted[i] - r.parts[i], "each market burns its part");
+            assertEq(
+                IPeggedToken_v1(pegged).mintedBy(r.listed[i]),
+                r.counted[i] - r.parts[i],
+                "each market burns its part"
+            );
             assertGt(paid[i], 0, "each market pays its collateral");
             uint256 received;
             for (uint256 j = 0; j < r.listed.length; ++j) {
@@ -221,14 +225,24 @@ abstract contract LiveMarketsCarryOnV4Checks is AnchorsUpgradeSetUp, MarketHarve
                 string.concat(market, "leveragedSupply"),
                 vm.toString(IERC20(a.leveraged).totalSupply())
             );
-            _serializeBalance(objectKey, string.concat(market, "minter_wrappedCollateral"), a.wrappedCollateral, a.minter);
+            _serializeBalance(
+                objectKey,
+                string.concat(market, "minter_wrappedCollateral"),
+                a.wrappedCollateral,
+                a.minter
+            );
             _serializeBalance(
                 objectKey,
                 string.concat(market, "reservePool_wrappedCollateral"),
                 a.wrappedCollateral,
                 reservePool
             );
-            _serializeBalance(objectKey, string.concat(market, "genesis_wrappedCollateral"), a.wrappedCollateral, genesis);
+            _serializeBalance(
+                objectKey,
+                string.concat(market, "genesis_wrappedCollateral"),
+                a.wrappedCollateral,
+                genesis
+            );
             _serializeBalance(objectKey, string.concat(market, "genesis_anchors"), a.pegged, genesis);
             _serializeBalance(objectKey, string.concat(market, "genesis_leveraged"), a.leveraged, genesis);
             vm.serializeString(
@@ -244,7 +258,11 @@ abstract contract LiveMarketsCarryOnV4Checks is AnchorsUpgradeSetUp, MarketHarve
 
     /// @dev What the pool at `pool` holds, serialized into the JSON object `objectKey` under `prefix`: its deposits, and
     ///      its balance of each reward token it distributes.
-    function _poolHoldings(string memory objectKey, string memory prefix, address pool) private returns (string memory) {
+    function _poolHoldings(
+        string memory objectKey,
+        string memory prefix,
+        address pool
+    ) private returns (string memory) {
         string memory json = vm.serializeString(
             objectKey,
             string.concat(prefix, "deposits"),
@@ -252,7 +270,12 @@ abstract contract LiveMarketsCarryOnV4Checks is AnchorsUpgradeSetUp, MarketHarve
         );
         address[] memory tokens = IMultipleRewardDistributor(pool).activeRewardTokens();
         for (uint256 t = 0; t < tokens.length; ++t) {
-            json = _serializeBalance(objectKey, string.concat(prefix, "holds_", vm.toString(tokens[t])), tokens[t], pool);
+            json = _serializeBalance(
+                objectKey,
+                string.concat(prefix, "holds_", vm.toString(tokens[t])),
+                tokens[t],
+                pool
+            );
         }
         return json;
     }

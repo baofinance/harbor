@@ -12,15 +12,11 @@ import {HarborDeployer} from "@harbor-script/src/HarborDeployer.sol";
 import {MarketAddresses} from "@harbor-script/src/MarketAddresses.sol";
 
 import {CheckNamesLib} from "@harbor-script/verify/CheckNamesLib.sol";
-import {
-    AnchorTokenCountsEachMarketChecks
-} from "@harbor-script/verify/upgrade-to-v4/AnchorTokenCountsEachMarketChecks.sol";
+import {AnchorTokenCountsEachMarketChecks} from "@harbor-script/verify/upgrade-to-v4/AnchorTokenCountsEachMarketChecks.sol";
 import {AnchorsUpgradeSetUp} from "@harbor-script/verify/upgrade-to-v4/AnchorsUpgradeSetUp.sol";
 import {EmptyMarketsOpenOnV4Checks} from "@harbor-script/verify/upgrade-to-v4/EmptyMarketsOpenOnV4Checks.sol";
 import {LiveMarketsCarryOnV4Checks} from "@harbor-script/verify/upgrade-to-v4/LiveMarketsCarryOnV4Checks.sol";
-import {
-    UpgradedMarketsMatchANativeDeployChecks
-} from "@harbor-script/verify/upgrade-to-v4/UpgradedMarketsMatchANativeDeployChecks.sol";
+import {UpgradedMarketsMatchANativeDeployChecks} from "@harbor-script/verify/upgrade-to-v4/UpgradedMarketsMatchANativeDeployChecks.sol";
 
 /// @title UpgradeToV4NodeChecks
 /// @notice What the checks of an anchor's 1.4 upgrade read on a node share: the anchor's contracts, the addresses their

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
-import {
-    AnchorTokenCountsEachMarketChecks
-} from "@harbor-script/verify/upgrade-to-v4/AnchorTokenCountsEachMarketChecks.sol";
+import {AnchorTokenCountsEachMarketChecks} from "@harbor-script/verify/upgrade-to-v4/AnchorTokenCountsEachMarketChecks.sol";
 
 /// @title AnchorTokenCountsEachMarketBtcTest
 /// @notice BTC's markets, live on release 1.3, upgraded to release 1.4 on a fork of mainnet at

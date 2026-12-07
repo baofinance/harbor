@@ -78,11 +78,10 @@ abstract contract AnchorsUpgradeSetUp is Test, HarborForkBlocks {
         string memory peg = _peg();
         bytes32 name = keccak256(bytes(peg));
         if (name == keccak256("GOLD") || name == keccak256("SILVER")) {
-            (
-                Config_MinterMarket[] memory markets,
-                address[][] memory depositors,
-                TakenSail[][] memory taken
-            ) = name == keccak256("GOLD") ? goldMarkets() : silverMarkets();
+            (Config_MinterMarket[] memory markets, address[][] memory depositors, TakenSail[][] memory taken) = name ==
+                keccak256("GOLD")
+                ? goldMarkets()
+                : silverMarkets();
             emptying.build(emptying.read(peg, markets, depositors, taken));
             emptying.execute(peg);
         } else if (name == keccak256("MCAP")) {

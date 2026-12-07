@@ -51,7 +51,10 @@ contract AnchorUpgradeReadTest is BaoForkTest, HarborForkBlocks {
         vm.stopPrank();
         assertTrue(IGenesis(genesis).genesisIsEnded(), "the last market's genesis has ended");
         assertEq(IERC20(upgrade.peggedTokenAddress("USD")).totalSupply(), 0, "USD's anchor token is not held");
-        bytes memory refusal = abi.encodeWithSelector(UpgradeMarketToV4.GenesisHasEnded.selector, upgrade.genesisKey(last));
+        bytes memory refusal = abi.encodeWithSelector(
+            UpgradeMarketToV4.GenesisHasEnded.selector,
+            upgrade.genesisKey(last)
+        );
 
         vm.expectRevert(refusal);
         upgrade.read("USD", markets);

@@ -401,7 +401,9 @@ contract HarborDeployRunCutsTest is BaoForkTest, HarborForkBlocks, Deploy_ETH_Mi
 
     /// @dev Deploys the market with a run made with `cut`, returning the run and every address the factory deployed to
     ///      while it ran.
-    function _deployCut(HarborTestDeployRun.Cut cut) private returns (HarborTestDeployRun run, address[] memory deployed) {
+    function _deployCut(
+        HarborTestDeployRun.Cut cut
+    ) private returns (HarborTestDeployRun run, address[] memory deployed) {
         run = new HarborTestDeployRun(makeAddr("cutsRunOwner"), makeAddr("cutsRunTreasury"), "cuts", "mainnet", cut);
         run.ensureFactory();
         Config_MinterMarket[] memory marketsToDeploy = new Config_MinterMarket[](1);

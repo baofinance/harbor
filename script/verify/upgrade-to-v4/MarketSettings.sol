@@ -59,7 +59,18 @@ contract MarketSettings {
             string memory value = _vm.parseJsonString(records.first, path);
             if (!_vm.keyExistsJson(records.second, path)) {
                 console.log(
-                    string.concat(records.label, " ", keys[k], ": ", records.firstName, " ", value, ", ", records.secondName, " has none")
+                    string.concat(
+                        records.label,
+                        " ",
+                        keys[k],
+                        ": ",
+                        records.firstName,
+                        " ",
+                        value,
+                        ", ",
+                        records.secondName,
+                        " has none"
+                    )
                 );
                 ++count;
             } else {
@@ -72,7 +83,19 @@ contract MarketSettings {
                 }
                 if (keccak256(bytes(value)) != keccak256(bytes(other))) {
                     console.log(
-                        string.concat(records.label, " ", keys[k], ": ", records.firstName, " ", value, ", ", records.secondName, " ", other)
+                        string.concat(
+                            records.label,
+                            " ",
+                            keys[k],
+                            ": ",
+                            records.firstName,
+                            " ",
+                            value,
+                            ", ",
+                            records.secondName,
+                            " ",
+                            other
+                        )
                     );
                     ++count;
                 }
@@ -83,7 +106,18 @@ contract MarketSettings {
             string memory path = string.concat(".", keys[k]);
             if (!_vm.keyExistsJson(records.first, path)) {
                 console.log(
-                    string.concat(records.label, " ", keys[k], ": ", records.secondName, " ", _vm.parseJsonString(records.second, path), ", ", records.firstName, " has none")
+                    string.concat(
+                        records.label,
+                        " ",
+                        keys[k],
+                        ": ",
+                        records.secondName,
+                        " ",
+                        _vm.parseJsonString(records.second, path),
+                        ", ",
+                        records.firstName,
+                        " has none"
+                    )
                 );
                 ++count;
             }
@@ -299,7 +333,11 @@ contract MarketSettings {
             _vm.toString(IGenesis(genesis).WRAPPED_COLLATERAL_TOKEN())
         );
         _vm.serializeString(objectKey, "genesis_peggedToken", _vm.toString(IGenesis(genesis).PEGGED_TOKEN()));
-        json = _vm.serializeString(objectKey, "genesis_leveragedToken", _vm.toString(IGenesis(genesis).LEVERAGED_TOKEN()));
+        json = _vm.serializeString(
+            objectKey,
+            "genesis_leveragedToken",
+            _vm.toString(IGenesis(genesis).LEVERAGED_TOKEN())
+        );
     }
 
     /// @dev Serialize `key` as `target`, a contract the minter names; `key`_owner as its owner; and `key`_rolesOf_minter

@@ -223,7 +223,13 @@ abstract contract RebalanceDilutionFork is DeployedMarket {
     function setUp() public virtual {
         createSelectForkAtTransaction("mainnet", exploitTransaction());
         // After the fork is selected, which would otherwise discard it.
-        productionRun = new HarborTestDeployRun(address(0), address(0), SALT_PREFIX, "mainnet", HarborTestDeployRun.Cut.Whole);
+        productionRun = new HarborTestDeployRun(
+            address(0),
+            address(0),
+            SALT_PREFIX,
+            "mainnet",
+            HarborTestDeployRun.Cut.Whole
+        );
         exploitedMarket = exploitMarket();
         reader = new MarketReaderV2Lineage(ConfigTokenNames(address(exploitedMarket)));
         market = productionRun.deployedMarketAddresses(exploitedMarket);

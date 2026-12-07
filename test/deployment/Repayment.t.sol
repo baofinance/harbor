@@ -18,7 +18,13 @@ contract RepaymentDeployTest is BaoTest {
     address internal token;
 
     function setUp() public {
-        run = new HarborTestDeployRun(RUN_OWNER, RUN_TREASURY, "test_repayment", "mainnet", HarborTestDeployRun.Cut.Whole);
+        run = new HarborTestDeployRun(
+            RUN_OWNER,
+            RUN_TREASURY,
+            "test_repayment",
+            "mainnet",
+            HarborTestDeployRun.Cut.Whole
+        );
         run.ensureFactory();
         token = address(new MockERC20("wrapped staked ether", "wstETH", 18));
     }

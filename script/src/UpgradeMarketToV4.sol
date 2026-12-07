@@ -229,7 +229,10 @@ abstract contract UpgradeMarketToV4 is
             key,
             abi.encodeCall(
                 UUPSUpgradeable.upgradeToAndCall,
-                (deployPeggedTokenImplementation(state, key), abi.encodeCall(IPeggedToken_v1.initializeMarkets, (minters)))
+                (
+                    deployPeggedTokenImplementation(state, key),
+                    abi.encodeCall(IPeggedToken_v1.initializeMarkets, (minters))
+                )
             ),
             string.concat(
                 "upgrade to PeggedToken_v1, counting ",
