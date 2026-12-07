@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
+import {Script} from "forge-std/Script.sol";
+
 import {HarborDeployStack} from "@harbor-script/src/HarborDeployStack.sol";
 import {ConfigPeg} from "@harbor-script/config/pegs/ConfigPeg.sol";
 import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
@@ -29,7 +31,9 @@ import {Config_MinterMarket} from "@harbor-script/config/ConfigBase.sol";
 ///      The run calls `factory.deploy`, so it must be a factory operator before it deploys: a test's run registers
 ///      itself (`HarborTestDeployRun.ensureFactory`), and a check registers the run it holds
 ///      (`BaoFactoryForkLib.registerOperator`).
-contract HarborDeployRun is HarborDeployStack {
+///
+///      `Script` marks it, for forge, as code scripts and tests run and nothing deploys, so `forge build --sizes` omits it.
+contract HarborDeployRun is Script, HarborDeployStack {
     /// @dev Who owns every proxy this run deploys, and who its `onlyOwner` calls must come from once the run
     ///      has handed ownership over. Production returns the Harbor multisig; a test names its own so it can
     ///      prank as it.

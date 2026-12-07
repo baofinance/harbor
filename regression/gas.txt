@@ -47,7 +47,7 @@ src/minter/Minter_v4.sol:Minter_v4
 | leveragedTokenBalance                            |  10435 | 1.044e+04 |
 | leveragedTokenPrice                              |  37947 | 3.795e+04 |
 | mintLeveragedToken                               | 207092 | 2.071e+05 |
-| mintLeveragedTokenDryRun                         |  92529 | 9.253e+04 |
+| mintLeveragedTokenDryRun                         |  92234 | 9.223e+04 |
 | mintLeveragedTokenIncentiveRatio                 |  39540 | 3.954e+04 |
 | mintPeggedToken(uint256,address,uint256)         | 373725 | 3.737e+05 |
 | mintPeggedToken(uint256,address,uint256,uint256) | 168529 | 1.685e+05 |

@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
+import {Script} from "forge-std/Script.sol";
 import {LibString} from "@solady/utils/LibString.sol";
 import {SaltString} from "@bao-script/deployment/SaltString.sol";
 
 /// @notice Base contract for all Harbor configuration contracts.
 /// @dev Config contracts provide keys via methods, not string parsing.
-abstract contract ConfigBase {
+///      `Script` marks it, for forge, as code scripts and tests run and nothing deploys, so `forge build --sizes` omits it.
+abstract contract ConfigBase is Script {
     /// @notice Get the key for this config.
     /// @return The key string.
     function key() public view virtual returns (string memory);

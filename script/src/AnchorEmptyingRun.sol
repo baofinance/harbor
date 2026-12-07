@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
+import {Script} from "forge-std/Script.sol";
 import {console} from "forge-std/Test.sol";
 import {LibString} from "@solady/utils/LibString.sol";
 
@@ -13,7 +14,8 @@ import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 
 /// @notice The emptying as the scripts run it, held by a test: its read and its build, then the batch executed as the
 ///         multisig executes it.
-contract AnchorEmptyingRun is EmptyMarketsForSecondGenesis, HarborForkBlocks {
+/// @dev   `Script` marks it, for forge, as code scripts and tests run and nothing deploys, so `forge build --sizes` omits it.
+contract AnchorEmptyingRun is Script, EmptyMarketsForSecondGenesis, HarborForkBlocks {
     constructor() {
         _setSaltPrefix("harbor_v1");
     }

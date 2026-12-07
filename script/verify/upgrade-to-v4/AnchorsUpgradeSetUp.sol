@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity >=0.8.28 <0.9.0;
 
+import {Script} from "forge-std/Script.sol";
 import {Test} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
@@ -26,7 +27,8 @@ import {HarborForkBlocks} from "@harbor-script/HarborForkBlocks.sol";
 
 /// @notice The 1.4 upgrade of an anchor, held by a test: its two steps, the batch then executed as the multisig executes
 ///         it.
-contract AnchorUpgradeRun is UpgradeMarketToV4 {
+/// @dev   `Script` marks it, for forge, as code scripts and tests run and nothing deploys, so `forge build --sizes` omits it.
+contract AnchorUpgradeRun is Script, UpgradeMarketToV4 {
     constructor() {
         _setSaltPrefix("harbor_v1");
     }
